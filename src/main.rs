@@ -1,14 +1,23 @@
 extern crate gl;
 extern crate glfw;
 
-use glfw::{Action, Context, Key, ffi::glfwTerminate};
+use glfw::{Action, Context, Key};
+
+use crate::{shaders::Shader, sprite::Sprite};
+
+pub mod sprite;
+pub mod shaders {
+    pub use shaders::*;
+
+    mod shaders;
+}
 
 fn main() {
     use glfw::fail_on_errors;
     let mut glfw = glfw::init(fail_on_errors!()).unwrap();
 
     let (mut window, events) = glfw
-        .create_window(300, 300, "Bacteria", glfw::WindowMode::Windowed)
+        .create_window(900, 900, "Bacteria", glfw::WindowMode::Windowed)
         .expect("failed to create GLFW window");
 
     window.make_current();
@@ -17,16 +26,12 @@ fn main() {
 
     unsafe {
         window.set_framebuffer_size_callback(|_, width, height| gl::Viewport(0, 0, width, height));
-
-        let mut vao = 0;
-        gl::GenVertexArrays(1, &mut vao);
-        assert_ne!(vao, 0);
-
-        let mut vbo = 0;
-        gl::GenBuffers(1, &mut vbo);
-        assert_ne!(vbo, 0);
-        gl::BindBuffer(gl::ARRAY_BUFFER, vbo);
     }
+
+    println!("compiling shaders");
+    let shader = Shader::new();
+
+    let mut player = Sprite::default();
 
     while !window.should_close() {
         window.swap_buffers();
@@ -36,6 +41,8 @@ fn main() {
             gl::Clear(gl::COLOR_BUFFER_BIT);
         }
 
+        player.draw(&shader);
+
         glfw.poll_events();
         for (_, event) in glfw::flush_messages(&events) {
             println!("{:?}", event);
@@ -43,6 +50,9 @@ fn main() {
             match event {
                 glfw::WindowEvent::Key(Key::Escape, _, Action::Press, _) => {
                     window.set_should_close(true);
+                }
+                glfw::WindowEvent::Key(Key::R, _, Action::Press, _) => {
+                    player.rotation += 0.1;
                 }
                 _ => {}
             }
