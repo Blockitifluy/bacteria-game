@@ -1,8 +1,27 @@
-use std::ffi::CString;
+use std::{ffi::CString, mem::offset_of};
 
 use ultraviolet::Vec2;
 
-use crate::shaders::Shader;
+use crate::graphics::{Shader, texture::Texture};
+
+pub struct Vertex {
+    pub position: Vec2,
+    pub coord: Vec2,
+}
+impl Vertex {
+    pub fn new(position: Vec2, coord: Vec2) -> Self {
+        Self { position, coord }
+    }
+}
+
+impl Default for Vertex {
+    fn default() -> Self {
+        Self {
+            position: Vec2::zero(),
+            coord: Vec2::zero(),
+        }
+    }
+}
 
 pub trait Directional {
     fn front(&self) -> Vec2;
@@ -18,28 +37,34 @@ pub struct Sprite {
     vbo: u32,
     ebo: u32,
 
+    pub texture: Texture,
     pub rotation: f32,
     pub z_index: i32,
     pub position: Vec2,
     pub scale: Vec2,
 }
 impl Sprite {
-    pub fn new(position: Vec2, rotation: f32, scale: Vec2, z_index: i32) -> Self {
+    pub fn new(position: Vec2, rotation: f32, scale: Vec2, z_index: i32, texture: Texture) -> Self {
         let mut sprite = Self {
             rotation,
             position,
             z_index,
             scale,
+            texture,
             vao: 0,
             vbo: 0,
             ebo: 0,
         };
 
-        sprite.make_buffers();
+        sprite.gen_buffers();
         sprite
     }
 
-    fn make_buffers(&mut self) {
+    pub fn new_from_texture(texture: Texture) -> Self {
+        Self::new(Vec2::zero(), 0.0, Vec2::one(), 0, texture)
+    }
+
+    fn gen_buffers(&mut self) {
         let verts = Self::square_vertices();
         let indices = Self::square_indices();
 
@@ -73,10 +98,21 @@ impl Sprite {
                 2,
                 gl::FLOAT,
                 gl::FALSE,
-                (2 * size_of::<f32>()).try_into().unwrap(),
-                std::ptr::null(),
+                size_of::<Vertex>() as i32,
+                offset_of!(Vertex, position) as *const _,
             );
             gl::EnableVertexAttribArray(0);
+
+            gl::VertexAttribPointer(
+                1,
+                2,
+                gl::FLOAT,
+                gl::FALSE,
+                size_of::<Vertex>() as i32,
+                offset_of!(Vertex, coord) as *const _,
+            );
+            gl::EnableVertexAttribArray(1);
+
             gl::BindBuffer(gl::ARRAY_BUFFER, 0);
             gl::BindVertexArray(0);
         }
@@ -90,8 +126,6 @@ impl Sprite {
 
         unsafe {
             shader.use_prog();
-            gl::BindVertexArray(self.vao);
-            gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, std::ptr::null());
 
             gl::Uniform1f(shader.get_uniform_location(&rotation_name), self.rotation);
             gl::Uniform2f(
@@ -104,16 +138,22 @@ impl Sprite {
                 self.position.x,
                 self.position.y,
             );
+
             gl::Uniform1i(shader.get_uniform_location(&zindex_name), self.z_index);
+            gl::ActiveTexture(gl::TEXTURE0);
+            gl::BindTexture(gl::TEXTURE_2D, self.texture.0);
+
+            gl::BindVertexArray(self.vao);
+            gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, std::ptr::null());
         }
     }
 
-    pub fn square_vertices() -> [Vec2; 4] {
+    pub fn square_vertices() -> [Vertex; 4] {
         [
-            Vec2::new(0.5, 0.5),
-            Vec2::new(0.5, -0.5),
-            Vec2::new(-0.5, -0.5),
-            Vec2::new(-0.5, 0.5),
+            Vertex::new(Vec2::new(0.5, 0.5), Vec2::one()),
+            Vertex::new(Vec2::new(0.5, -0.5), Vec2::unit_x()),
+            Vertex::new(Vec2::new(-0.5, -0.5), Vec2::zero()),
+            Vertex::new(Vec2::new(-0.5, 0.5), Vec2::unit_y()),
         ]
     }
 
@@ -134,12 +174,6 @@ impl Sprite {
     }
 }
 
-impl Default for Sprite {
-    fn default() -> Self {
-        Self::new(Vec2::zero(), 0.0, Vec2::one(), 0)
-    }
-}
-
 impl Directional for Sprite {
     fn front(&self) -> Vec2 {
         Vec2::new(self.rotation.sin(), self.rotation.cos())
@@ -152,5 +186,15 @@ impl Directional for Sprite {
             (self.rotation + PI / 2.0).sin(),
             (self.rotation + PI / 2.0).cos(),
         )
+    }
+}
+
+impl Drop for Sprite {
+    fn drop(&mut self) {
+        unsafe {
+            gl::DeleteVertexArrays(1, &self.vao);
+            gl::DeleteBuffers(1, &self.vbo);
+            gl::DeleteBuffers(1, &self.ebo);
+        }
     }
 }

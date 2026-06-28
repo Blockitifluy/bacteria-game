@@ -1,15 +1,21 @@
 extern crate gl;
 extern crate glfw;
 
+use std::ffi::CString;
+
 use glfw::{Action, Context, Key};
 
-use crate::{shaders::Shader, sprite::Sprite};
+use crate::{
+    graphics::{Shader, texture::Texture},
+    sprite::Sprite,
+};
 
 pub mod sprite;
-pub mod shaders {
-    pub use shaders::*;
+pub mod graphics {
+    pub use shader::Shader;
 
-    mod shaders;
+    pub mod shader;
+    pub mod texture;
 }
 
 fn main() {
@@ -26,18 +32,29 @@ fn main() {
 
     unsafe {
         window.set_framebuffer_size_callback(|_, width, height| gl::Viewport(0, 0, width, height));
+        gl::Enable(gl::TEXTURE_2D);
     }
 
     println!("compiling shaders");
     let shader = Shader::new();
 
-    let mut player = Sprite::default();
+    let test_texture = include_bytes!("resources/test.png");
+
+    let test_texture = Texture::from_bytes(test_texture).expect("couldn't load texture");
+
+    let mut player = Sprite::new_from_texture(test_texture);
+
+    unsafe {
+        let texture0_name = CString::new("texture0").unwrap();
+        shader.use_prog();
+        gl::Uniform1i(shader.get_uniform_location(&texture0_name), 0);
+    }
 
     while !window.should_close() {
         window.swap_buffers();
 
         unsafe {
-            gl::ClearColor(0.0, 0.0, 0.0, 0.0);
+            gl::ClearColor(1.0, 0.0, 1.0, 1.0);
             gl::Clear(gl::COLOR_BUFFER_BIT);
         }
 
