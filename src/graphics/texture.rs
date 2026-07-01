@@ -11,7 +11,7 @@ impl Texture {
         let bitmap: Bitmap = imagine::png::png_try_bitmap_rgba(b, false)?;
 
         unsafe {
-            gl::GenTextures(1, &mut texture);
+            gl::GenTextures(1, &raw mut texture);
             assert_ne!(texture, 0);
             gl::BindTexture(TEXTURE_2D, texture);
 
@@ -45,6 +45,20 @@ impl Texture {
             );
             gl::GenerateMipmap(TEXTURE_2D);
             Ok(Self(texture))
+        }
+    }
+
+    pub fn get_texture_size(&self) -> (i32, i32) {
+        unsafe {
+            gl::BindTexture(gl::TEXTURE_2D, self.0);
+
+            let (mut width, mut height) = (0, 0);
+            gl::GetTexLevelParameteriv(gl::TEXTURE_2D, 0, gl::TEXTURE_WIDTH, &mut width);
+            gl::GetTexLevelParameteriv(gl::TEXTURE_2D, 0, gl::TEXTURE_HEIGHT, &mut height);
+
+            gl::BindTexture(gl::TEXTURE0, 0);
+
+            (width, height)
         }
     }
 }

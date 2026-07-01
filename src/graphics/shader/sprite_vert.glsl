@@ -16,5 +16,9 @@ void main()
   rot_cos = cos(rotation);
 
   tex_coord = aCoord;
-  gl_Position = vec4(scaled.x * rot_cos - scaled.y * rot_sin, scaled.x * rot_sin + scaled.y * rot_cos, z_index, 1.0);
+  gl_Position = vec4(
+      scaled.x * rot_cos - scaled.y * rot_sin + position.x,
+      scaled.x * rot_sin + scaled.y * rot_cos + position.y,
+      z_index, 1.0
+    );
 }
