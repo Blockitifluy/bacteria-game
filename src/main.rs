@@ -14,8 +14,8 @@ use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 use ultraviolet::Vec2;
 
 use crate::{
-    graphics::{Shader, texture::Texture},
-    sprite::{Drawable, Sprite},
+    graphics::{Drawable, Shader, texture::Texture},
+    sprite::Sprite,
     tile::{
         tiledef::{Atlas, TileDef},
         tilemesh::TileMesh,
@@ -24,9 +24,11 @@ use crate::{
 
 pub mod sprite;
 pub mod graphics {
+    pub use drawable::Drawable;
     pub use shader::Shader;
     pub use texture::Texture;
 
+    pub mod drawable;
     pub mod shader;
     pub mod texture;
 }
@@ -61,11 +63,6 @@ fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
     (glfw, window, events)
 }
 
-fn load_uniforms(shader: &Shader) {
-    shader.use_prog();
-    shader.uniformi_name(c"texture0", 0);
-}
-
 fn load_atlas<'a>(atlas_texture: &'a Texture) -> (Atlas<'a>, HashMap<String, TileDef>) {
     let atlas = Atlas::from_texture(&atlas_texture, 32, 32);
 
@@ -91,6 +88,8 @@ fn make_sprite_shader() -> Shader {
 
     let sprite_shader = Shader::new(&frag_source, &vert_source);
 
+    sprite_shader.uniformi_name(c"texture0", 0);
+
     sprite_shader
 }
 
@@ -98,10 +97,11 @@ fn make_tilemap_shader() -> Shader {
     let frag_source = CString::new(include_str!("graphics/shader/tile_frag.glsl")).unwrap();
     let vert_source = CString::new(include_str!("graphics/shader/tile_vert.glsl")).unwrap();
 
-    let atlas_shader = Shader::new(&frag_source, &vert_source);
-    atlas_shader.uniformi_name(c"altas", 0);
+    let tilemap_shader = Shader::new(&frag_source, &vert_source);
+    tilemap_shader.uniformi_name(c"altas", 0);
+    tilemap_shader.uniformi_name(c"tilemap", 1);
 
-    atlas_shader
+    tilemap_shader
 }
 
 fn main() {
@@ -123,7 +123,7 @@ fn main() {
     println!("\n tilemap shader:");
     let tilemap_shader = make_tilemap_shader();
 
-    let tilemesh = TileMesh::new(&atlas, [0; 1024]);
+    let tilemesh = TileMesh::new(&atlas, [1; 1024]);
 
     // Loading Sprites
     let mut player = Sprite::new_from_texture(&test_texture);
@@ -132,8 +132,6 @@ fn main() {
     let mut test_object = Sprite::new_from_texture(&test_texture);
     test_object.z_index = 1;
     test_object.scale = Vec2::new(0.2, 0.2);
-
-    load_uniforms(&sprite_shader);
 
     let speed = 1.0;
 
