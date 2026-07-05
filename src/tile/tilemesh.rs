@@ -1,4 +1,4 @@
-use std::{mem::offset_of, ptr};
+use std::{error, fmt, ptr};
 
 use ultraviolet::Vec2;
 
@@ -6,6 +6,8 @@ use crate::{
     graphics::{Shader, drawable::*},
     tile::tiledef::Atlas,
 };
+
+pub type TileID = i16;
 
 pub const TILEMESH_DIMESIONS: Vec2 = Vec2::new(32.0, 32.0);
 pub const TILEMESH_AREA: usize = 32 * 32;
@@ -16,105 +18,63 @@ pub struct TileMesh<'a> {
     vbo: u32,
     ebo: u32,
     tile_texture: u32,
+    tile_buffer: u32,
+    tile_data: Vec<TileID>,
 }
 
 impl<'a> TileMesh<'a> {
-    pub fn new(atlas: &'a Atlas<'a>, tile_data: [i32; TILEMESH_AREA]) -> Self {
+    pub fn new(atlas: &'a Atlas<'a>, tile_data: Vec<TileID>) -> Result<Self, TileMeshError> {
+        if tile_data.len() != TILEMESH_AREA {
+            return Err(TileMeshError::InvalidSize);
+        }
+
         let mut mesh = Self {
             atlas,
             tile_texture: 0,
+            tile_buffer: 0,
             vao: 0,
             vbo: 0,
             ebo: 0,
+            tile_data,
         };
-        mesh.assign_buffers(tile_data);
+        mesh.assign_buffers();
 
-        mesh
+        Ok(mesh)
     }
 
-    fn assign_buffers(&mut self, tile_data: [i32; TILEMESH_AREA]) {
-        let verts = square_vertices();
-        let indices = square_indices();
-
+    fn create_tilemap_texture(&mut self) {
         unsafe {
-            // texture
+            // tile buffer
+            gl::CreateBuffers(1, &mut self.tile_buffer);
+            assert_ne!(self.tile_buffer, 0);
+            gl::BindBuffer(gl::TEXTURE_BUFFER, self.tile_buffer);
+
+            gl::BufferData(
+                gl::TEXTURE_BUFFER,
+                size_of_val(&self.tile_data).cast_signed(),
+                self.tile_data.as_ptr().cast(),
+                gl::STATIC_DRAW,
+            );
+
+            // tile texture
             gl::GenTextures(1, &raw mut self.tile_texture);
             assert_ne!(self.tile_texture, 0);
-            gl::BindTexture(gl::TEXTURE_1D_ARRAY, self.tile_texture);
-            gl::TexStorage2D(gl::TEXTURE_1D_ARRAY, 0, gl::R32I, TILEMESH_AREA as i32, 1);
-            gl::TexSubImage2D(
-                gl::TEXTURE_1D_ARRAY,
-                0,
-                0,
-                0,
-                0,
-                TILEMESH_AREA as i32,
-                gl::R32I,
-                gl::UNSIGNED_BYTE,
-                &raw const tile_data as *const std::os::raw::c_void,
-            );
+            gl::BindTexture(gl::TEXTURE_BUFFER, self.tile_texture);
+            gl::TexBuffer(gl::TEXTURE_BUFFER, gl::R16I, self.tile_buffer);
 
-            gl::TexParameteri(
-                gl::TEXTURE_2D_ARRAY,
-                gl::TEXTURE_MIN_FILTER,
-                gl::LINEAR.cast_signed(),
-            );
-            gl::TexParameteri(
-                gl::TEXTURE_2D_ARRAY,
-                gl::TEXTURE_MAG_FILTER,
-                gl::LINEAR.cast_signed(),
-            );
-            gl::TexParameteri(
-                gl::TEXTURE_2D_ARRAY,
-                gl::TEXTURE_WRAP_S,
-                gl::CLAMP_TO_EDGE.cast_signed(),
-            );
-            gl::TexParameteri(
-                gl::TEXTURE_2D_ARRAY,
-                gl::TEXTURE_WRAP_T,
-                gl::CLAMP_TO_EDGE.cast_signed(),
-            );
-
-            // vao, vbo and ebo
-            gl::GenVertexArrays(1, &mut self.vao);
-            assert_ne!(self.vao, 0);
-            gl::GenBuffers(1, &raw mut self.vbo);
-            gl::GenBuffers(1, &raw mut self.ebo);
-            gl::BindVertexArray(self.vao);
-
-            assert_ne!(self.vbo, 0);
-            assert_ne!(self.ebo, 0);
-
-            gl::BindBuffer(gl::ARRAY_BUFFER, self.vbo);
-            gl::BufferData(
-                gl::ARRAY_BUFFER,
-                size_of_val(&verts).cast_signed(),
-                verts.as_ptr().cast(),
-                gl::STATIC_DRAW,
-            );
-
-            gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, self.ebo);
-            gl::BufferData(
-                gl::ELEMENT_ARRAY_BUFFER,
-                size_of_val(&indices).cast_signed(),
-                indices.as_ptr().cast(),
-                gl::STATIC_DRAW,
-            );
-
-            gl::VertexAttribPointer(
-                0,
-                2,
-                gl::FLOAT,
-                gl::FALSE,
-                // Some wasted bytes for assigning Vertex with the coord propetry
-                size_of::<Vertex>() as i32,
-                offset_of!(Vertex, position) as *const _,
-            );
-            gl::EnableVertexAttribArray(0);
-
-            gl::BindBuffer(gl::ARRAY_BUFFER, 0);
-            gl::BindVertexArray(0)
+            gl::BindBuffer(gl::TEXTURE_BUFFER, 0);
+            gl::BindTexture(gl::TEXTURE_BUFFER, 0);
         }
+    }
+
+    fn assign_buffers(&mut self) {
+        self.create_tilemap_texture();
+
+        // vao, vbo and ebo
+        let quad = create_quad_vao();
+        self.vao = quad.vao;
+        self.vbo = quad.vbo;
+        self.ebo = quad.ebo;
     }
 }
 
@@ -131,10 +91,29 @@ impl Drawable for TileMesh<'_> {
 
             // Tilemap
             gl::ActiveTexture(gl::TEXTURE1);
-            gl::BindTexture(gl::TEXTURE_1D_ARRAY, self.tile_texture);
+            gl::BindTexture(gl::TEXTURE_BUFFER, self.tile_texture);
+
+            shader.uniformi_name(c"atlas", 0);
+            shader.uniformi_name(c"tilemap", 1);
 
             gl::BindVertexArray(self.vao);
             gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, ptr::null());
+            gl::BindVertexArray(0);
         }
     }
 }
+
+#[derive(Debug)]
+pub enum TileMeshError {
+    InvalidSize,
+}
+
+impl fmt::Display for TileMeshError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidSize => write!(f, "invalid size for tiles"),
+        }
+    }
+}
+
+impl error::Error for TileMeshError {}

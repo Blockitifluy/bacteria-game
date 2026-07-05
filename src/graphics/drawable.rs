@@ -1,3 +1,5 @@
+use std::mem::offset_of;
+
 use crate::graphics::Shader;
 use ultraviolet::Vec2;
 
@@ -15,6 +17,70 @@ pub fn square_vertices() -> [Vertex; 4] {
 #[must_use]
 pub const fn square_indices() -> [u32; 6] {
     [0, 1, 3, 1, 2, 3]
+}
+
+#[derive(Default)]
+pub struct Quad {
+    pub vao: u32,
+    pub vbo: u32,
+    pub ebo: u32,
+}
+pub fn create_quad_vao() -> Quad {
+    let mut quad = Quad::default();
+    let verts = square_vertices();
+    let indices = square_indices();
+
+    unsafe {
+        gl::GenVertexArrays(1, &mut quad.vao);
+        assert_ne!(quad.vao, 0);
+        gl::GenBuffers(1, &raw mut quad.vbo);
+        gl::GenBuffers(1, &raw mut quad.ebo);
+        gl::BindVertexArray(quad.vao);
+
+        assert_ne!(quad.vbo, 0);
+        assert_ne!(quad.ebo, 0);
+
+        gl::BindBuffer(gl::ARRAY_BUFFER, quad.vbo);
+        gl::BufferData(
+            gl::ARRAY_BUFFER,
+            size_of_val(&verts).cast_signed(),
+            verts.as_ptr().cast(),
+            gl::STATIC_DRAW,
+        );
+
+        gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, quad.ebo);
+        gl::BufferData(
+            gl::ELEMENT_ARRAY_BUFFER,
+            size_of_val(&indices).cast_signed(),
+            indices.as_ptr().cast(),
+            gl::STATIC_DRAW,
+        );
+
+        gl::VertexAttribPointer(
+            0,
+            2,
+            gl::FLOAT,
+            gl::FALSE,
+            size_of::<Vertex>() as i32,
+            offset_of!(Vertex, position) as *const _,
+        );
+        gl::EnableVertexAttribArray(0);
+
+        gl::VertexAttribPointer(
+            1,
+            2,
+            gl::FLOAT,
+            gl::FALSE,
+            size_of::<Vertex>() as i32,
+            offset_of!(Vertex, coord) as *const _,
+        );
+        gl::EnableVertexAttribArray(1);
+
+        gl::BindBuffer(gl::ARRAY_BUFFER, 0);
+        gl::BindVertexArray(0);
+    }
+
+    quad
 }
 
 pub struct Vertex {

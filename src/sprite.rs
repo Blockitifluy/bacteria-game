@@ -1,4 +1,4 @@
-use std::{mem::offset_of, ptr};
+use std::ptr;
 
 use ultraviolet::Vec2;
 
@@ -78,58 +78,10 @@ impl<'a> Sprite<'a> {
     }
 
     fn gen_buffers(&mut self) {
-        let verts = square_vertices();
-        let indices = square_indices();
-
-        unsafe {
-            gl::GenVertexArrays(1, &raw mut self.vao);
-            assert_ne!(self.vao, 0);
-            gl::GenBuffers(1, &raw mut self.vbo);
-            gl::GenBuffers(1, &raw mut self.ebo);
-            gl::BindVertexArray(self.vao);
-
-            assert_ne!(self.vbo, 0);
-            assert_ne!(self.ebo, 0);
-
-            gl::BindBuffer(gl::ARRAY_BUFFER, self.vbo);
-            gl::BufferData(
-                gl::ARRAY_BUFFER,
-                size_of_val(&verts).cast_signed(),
-                verts.as_ptr().cast(),
-                gl::STATIC_DRAW,
-            );
-
-            gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, self.ebo);
-            gl::BufferData(
-                gl::ELEMENT_ARRAY_BUFFER,
-                size_of_val(&indices).cast_signed(),
-                indices.as_ptr().cast(),
-                gl::STATIC_DRAW,
-            );
-
-            gl::VertexAttribPointer(
-                0,
-                2,
-                gl::FLOAT,
-                gl::FALSE,
-                size_of::<Vertex>() as i32,
-                offset_of!(Vertex, position) as *const _,
-            );
-            gl::EnableVertexAttribArray(0);
-
-            gl::VertexAttribPointer(
-                1,
-                2,
-                gl::FLOAT,
-                gl::FALSE,
-                size_of::<Vertex>() as i32,
-                offset_of!(Vertex, coord) as *const _,
-            );
-            gl::EnableVertexAttribArray(1);
-
-            gl::BindBuffer(gl::ARRAY_BUFFER, 0);
-            gl::BindVertexArray(0);
-        }
+        let quad = create_quad_vao();
+        self.vao = quad.vao;
+        self.vbo = quad.vbo;
+        self.ebo = quad.ebo;
     }
 
     /// Vertices of a square mesh

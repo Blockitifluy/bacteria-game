@@ -8,7 +8,11 @@
 extern crate gl;
 extern crate glfw;
 
-use std::{collections::HashMap, ffi::CString};
+use std::{
+    collections::HashMap,
+    ffi::{CStr, CString, c_void},
+    ptr,
+};
 
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 use ultraviolet::Vec2;
@@ -37,6 +41,63 @@ pub mod tile {
     pub mod tilemesh;
 }
 
+extern "system" fn debug_callback(
+    source: gl::types::GLenum,
+    gltype: gl::types::GLenum,
+    id: gl::types::GLuint,
+    severity: gl::types::GLenum,
+    _length: gl::types::GLsizei,
+    message: *const gl::types::GLchar,
+    _user_param: *mut c_void,
+) {
+    // Skip noisy messages if desired
+    // if severity == gl::DEBUG_SEVERITY_NOTIFICATION { return; }
+
+    let message_str = unsafe { CStr::from_ptr(message).to_str().unwrap_or("Invalid UTF-8") };
+
+    let source_str = match source {
+        gl::DEBUG_SOURCE_API => "API",
+        gl::DEBUG_SOURCE_WINDOW_SYSTEM => "Window System",
+        gl::DEBUG_SOURCE_SHADER_COMPILER => "Shader Compiler",
+        gl::DEBUG_SOURCE_THIRD_PARTY => "Third Party",
+        gl::DEBUG_SOURCE_APPLICATION => "Application",
+        gl::DEBUG_SOURCE_OTHER => "Other",
+        _ => "Unknown",
+    };
+
+    let type_str = match gltype {
+        gl::DEBUG_TYPE_ERROR => "ERROR",
+        gl::DEBUG_TYPE_DEPRECATED_BEHAVIOR => "Deprecated",
+        gl::DEBUG_TYPE_UNDEFINED_BEHAVIOR => "Undefined",
+        gl::DEBUG_TYPE_PORTABILITY => "Portability",
+        gl::DEBUG_TYPE_PERFORMANCE => "Performance",
+        gl::DEBUG_TYPE_OTHER => "Other",
+        gl::DEBUG_TYPE_MARKER => "Marker",
+        gl::DEBUG_TYPE_PUSH_GROUP => "Push Group",
+        gl::DEBUG_TYPE_POP_GROUP => "Pop Group",
+        _ => "Unknown",
+    };
+
+    let severity_str = match severity {
+        gl::DEBUG_SEVERITY_HIGH => "HIGH",
+        gl::DEBUG_SEVERITY_MEDIUM => "MEDIUM",
+        gl::DEBUG_SEVERITY_LOW => "LOW",
+        gl::DEBUG_SEVERITY_NOTIFICATION => "NOTIFICATION",
+        _ => "Unknown",
+    };
+
+    // Print to console
+    println!(
+        "[GL Debug] Source: {}, Type: {}, Severity: {}, ID: {}, Message: {}",
+        source_str, type_str, severity_str, id, message_str
+    );
+
+    // Optionally break on errors (set a breakpoint here in debugger)
+    if severity == gl::DEBUG_SEVERITY_HIGH || gltype == gl::DEBUG_TYPE_ERROR {
+        panic!("OpenGL error: {}", message_str);
+    }
+}
+
 fn bool_to_f32(x: bool) -> f32 {
     i32::from(x) as f32
 }
@@ -57,14 +118,17 @@ fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
     unsafe {
         window.set_framebuffer_size_callback(|_, width, height| gl::Viewport(0, 0, width, height));
         gl::Enable(gl::TEXTURE_2D);
-        // gl::Enable(gl::DEPTH_TEST);
+        gl::Enable(gl::DEBUG_OUTPUT);
+        gl::Enable(gl::DEBUG_OUTPUT_SYNCHRONOUS);
+        gl::DebugMessageCallback(Some(debug_callback), ptr::null_mut());
+        gl::Enable(gl::DEPTH_TEST);
     }
 
     (glfw, window, events)
 }
 
 fn load_atlas<'a>(atlas_texture: &'a Texture) -> (Atlas<'a>, HashMap<String, TileDef>) {
-    let atlas = Atlas::from_texture(&atlas_texture, 32, 32);
+    let atlas = Atlas::from_texture(atlas_texture, 32, 32);
 
     let defs = HashMap::from([
         ("empty".to_owned(), TileDef { atlas_index: 0 }),
@@ -83,23 +147,22 @@ struct MoveDir {
 }
 
 fn make_sprite_shader() -> Shader {
-    let frag_source = CString::new(include_str!("graphics/shader/sprite_frag.glsl")).unwrap();
-    let vert_source = CString::new(include_str!("graphics/shader/sprite_vert.glsl")).unwrap();
+    let frag_source = CString::new(include_str!("graphics/shader/sprite.frag")).unwrap();
+    let vert_source = CString::new(include_str!("graphics/shader/sprite.vert")).unwrap();
 
     let sprite_shader = Shader::new(&frag_source, &vert_source);
-
+    sprite_shader.use_prog();
     sprite_shader.uniformi_name(c"texture0", 0);
 
     sprite_shader
 }
 
 fn make_tilemap_shader() -> Shader {
-    let frag_source = CString::new(include_str!("graphics/shader/tile_frag.glsl")).unwrap();
-    let vert_source = CString::new(include_str!("graphics/shader/tile_vert.glsl")).unwrap();
+    let frag_source = CString::new(include_str!("graphics/shader/tile.frag")).unwrap();
+    let vert_source = CString::new(include_str!("graphics/shader/tile.vert")).unwrap();
 
     let tilemap_shader = Shader::new(&frag_source, &vert_source);
-    tilemap_shader.uniformi_name(c"altas", 0);
-    tilemap_shader.uniformi_name(c"tilemap", 1);
+    tilemap_shader.use_prog();
 
     tilemap_shader
 }
@@ -113,7 +176,7 @@ fn main() {
         Texture::from_bytes(include_bytes!("resources/test.png")).expect("couldn't load texture");
 
     let atlas_texture = Texture::from_bytes(include_bytes!("resources/ship_atlas.png")).unwrap();
-    let (atlas, tile_defs) = load_atlas(&atlas_texture);
+    let (atlas, _tile_defs) = load_atlas(&atlas_texture);
 
     // Sprite
     println!("\n sprite shader:");
@@ -123,7 +186,7 @@ fn main() {
     println!("\n tilemap shader:");
     let tilemap_shader = make_tilemap_shader();
 
-    let tilemesh = TileMesh::new(&atlas, [1; 1024]);
+    let tilemesh = TileMesh::new(&atlas, [1; 1024].to_vec()).unwrap();
 
     // Loading Sprites
     let mut player = Sprite::new_from_texture(&test_texture);
@@ -148,7 +211,7 @@ fn main() {
 
         unsafe {
             gl::ClearColor(1.0, 0.0, 1.0, 1.0);
-            gl::Clear(gl::COLOR_BUFFER_BIT);
+            gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
         }
 
         test_object.draw(&sprite_shader);
