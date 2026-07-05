@@ -1,9 +1,17 @@
 use imagine::{Bitmap, ImagineError};
 
+/// A 2D texture.
 #[derive(Debug)]
 pub struct Texture(pub u32);
 
 impl Texture {
+    /// Creates `self` from bytes.
+    /// # Parameters
+    /// - `b`: the buffer for the image
+    /// # Returns
+    /// `self`
+    /// # Errors
+    /// - [`ImagineError`]: returned when b is an invalid non-PNG image.
     pub fn from_bytes(b: &[u8]) -> Result<Self, ImagineError> {
         use gl::TEXTURE_2D;
 
@@ -48,6 +56,9 @@ impl Texture {
         }
     }
 
+    /// Gets the image size of `self`.
+    /// # Returns
+    /// The height and width in pixels
     pub fn get_texture_size(&self) -> (i32, i32) {
         unsafe {
             gl::BindTexture(gl::TEXTURE_2D, self.0);

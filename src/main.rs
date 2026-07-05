@@ -1,10 +1,8 @@
+//! Bacteria is a single player top-down survival game, where you are on a mission to rescue a ship with an anomaly roaming the area. Your mission: eliminate it or take it with you.
 #![warn(clippy::complexity)]
 #![warn(clippy::correctness)]
 #![warn(clippy::nursery)]
-// #![warn(clippy::pedantic)]
-// #![warn(clippy::perf)]
-// #![warn(clippy::style)]
-// #![warn(clippy::suspicious)]
+#![warn(missing_docs)]
 extern crate gl;
 extern crate glfw;
 
@@ -22,22 +20,30 @@ use crate::{
     sprite::Sprite,
     tile::{
         tiledef::{Atlas, TileDef},
-        tilemesh::TileMesh,
+        tilemesh::{TILEMESH_DIMENSIONS, TileMesh},
     },
 };
 
+/// A sprite used for rendering moving objects.
 pub mod sprite;
+/// Module related to rendering graphics.
 pub mod graphics {
     pub use drawable::Drawable;
     pub use shader::Shader;
     pub use texture::Texture;
 
+    /// A trait used for drawing objects to the window.
     pub mod drawable;
+    /// A shader; a program used for drawing objects to a screen.
     pub mod shader;
+    /// A 2D texture
     pub mod texture;
 }
+/// Tile related objects.
 pub mod tile {
+    /// Definitions for an object and an tile atlas texture.
     pub mod tiledef;
+    /// The tilemesh. Used to render tiles.
     pub mod tilemesh;
 }
 
@@ -50,8 +56,9 @@ extern "system" fn debug_callback(
     message: *const gl::types::GLchar,
     _user_param: *mut c_void,
 ) {
-    // Skip noisy messages if desired
-    // if severity == gl::DEBUG_SEVERITY_NOTIFICATION { return; }
+    if severity == gl::DEBUG_SEVERITY_NOTIFICATION {
+        return;
+    }
 
     let message_str = unsafe { CStr::from_ptr(message).to_str().unwrap_or("Invalid UTF-8") };
 
@@ -105,6 +112,7 @@ fn bool_to_f32(x: bool) -> f32 {
 fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
     use glfw::fail_on_errors;
     let mut glfw = glfw::init(fail_on_errors!()).unwrap();
+    glfw.window_hint(glfw::WindowHint::ContextVersion(3, 3));
 
     let (mut window, events) = glfw
         .create_window(900, 900, "Bacteria", glfw::WindowMode::Windowed)
@@ -128,11 +136,27 @@ fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
 }
 
 fn load_atlas<'a>(atlas_texture: &'a Texture) -> (Atlas<'a>, HashMap<String, TileDef>) {
-    let atlas = Atlas::from_texture(atlas_texture, 32, 32);
+    let atlas = Atlas::from_texture(
+        atlas_texture,
+        TILEMESH_DIMENSIONS.x as i32,
+        TILEMESH_DIMENSIONS.y as i32,
+    );
 
     let defs = HashMap::from([
-        ("empty".to_owned(), TileDef { atlas_index: 0 }),
-        ("test_blue".to_owned(), TileDef { atlas_index: 1 }),
+        (
+            "empty".to_owned(),
+            TileDef {
+                atlas_index: 0,
+                is_collidable: false,
+            },
+        ),
+        (
+            "test_blue".to_owned(),
+            TileDef {
+                atlas_index: 1,
+                is_collidable: false,
+            },
+        ),
     ]);
 
     (atlas, defs)

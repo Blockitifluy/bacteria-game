@@ -3,6 +3,7 @@ use std::mem::offset_of;
 use crate::graphics::Shader;
 use ultraviolet::Vec2;
 
+/// Vertices of a square mesh.
 #[must_use]
 pub fn square_vertices() -> [Vertex; 4] {
     [
@@ -19,12 +20,20 @@ pub const fn square_indices() -> [u32; 6] {
     [0, 1, 3, 1, 2, 3]
 }
 
+/// The return type for [`create_quad_vao`].
 #[derive(Default)]
 pub struct Quad {
+    /// Vertex Array Object
     pub vao: u32,
+    /// Vertex Buffer Object
     pub vbo: u32,
+    /// Element Buffer Object
     pub ebo: u32,
 }
+
+/// Creates a new quad vao.
+/// # Returns
+/// vao, vbo, ebo
 pub fn create_quad_vao() -> Quad {
     let mut quad = Quad::default();
     let verts = square_vertices();
@@ -83,11 +92,19 @@ pub fn create_quad_vao() -> Quad {
     quad
 }
 
+/// A vertex used for rendering a sprite.
 pub struct Vertex {
+    /// The 2D position of the vertex.
     pub position: Vec2,
+    /// The coordinate for a texture.
     pub coord: Vec2,
 }
+
 impl Vertex {
+    /// Creates a new `self`.
+    /// # Parameters
+    /// - `position`: the 2D position of the vertex
+    /// - `coord`: the coordinate for a texture
     #[must_use]
     pub const fn new(position: Vec2, coord: Vec2) -> Self {
         Self { position, coord }
@@ -103,6 +120,7 @@ impl Default for Vertex {
     }
 }
 
+/// Used for drawing an object using a shader.
 pub trait Drawable {
     /// Draws `self` using the provided [`Shader`].
     /// # Parameters

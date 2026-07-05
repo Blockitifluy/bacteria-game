@@ -3,6 +3,7 @@ use std::ffi::CStr;
 use gl::types;
 use ultraviolet::Vec2;
 
+/// A shader; A program used to draw pixels from a mesh.
 pub struct Shader(u32);
 
 macro_rules! shader_err {
@@ -37,6 +38,12 @@ impl Shader {
     }
 
     #[must_use]
+    /// Creates a new shader from the fragment and vertex source code.
+    /// # Parameters
+    /// - `frag_source`: the fragment source code,
+    /// - `vert_shader`: the vertex source code
+    /// # Self
+    /// `Self`
     pub fn new(frag_source: &CStr, vert_source: &CStr) -> Self {
         let mut success = 0;
         let mut info_log: [u8; 512] = [0; 512];
@@ -72,17 +79,28 @@ impl Shader {
         }
     }
 
+    /// Uses the shader program.
     pub fn use_prog(&self) {
         unsafe {
             gl::UseProgram(self.0);
         }
     }
 
+    /// Gets the uniform location of the `name`.
+    /// # Parameters
+    /// - `name`: the name of the uniform
+    /// # Returns
+    /// The uniform location
     #[must_use]
+    #[inline]
     pub fn get_uniform_location(&self, name: &CStr) -> i32 {
         unsafe { gl::GetUniformLocation(self.0, name.as_ptr()) }
     }
 
+    /// Sets the integer uniform (`value`) to `value`.
+    /// # Parameters
+    /// - `name`: the name of the uniform
+    /// - `value`: the value that to uniform is set to
     #[inline]
     pub fn uniformi_name(&self, name: &CStr, value: i32) {
         unsafe {
@@ -90,6 +108,10 @@ impl Shader {
         }
     }
 
+    /// Sets the integer uniform (`value`) to `value`.
+    /// # Parameters
+    /// - `name`: the name of the uniform
+    /// - `value`: the value that to uniform is set to
     #[inline]
     pub fn uniformf_name(&self, name: &CStr, value: f32) {
         unsafe {
@@ -97,6 +119,10 @@ impl Shader {
         }
     }
 
+    /// Sets the integer uniform (`value`) to `value`.
+    /// # Parameters
+    /// - `name`: the name of the uniform
+    /// - `value`: the value that to uniform is set to
     #[inline]
     pub fn uniform2f_name(&self, name: &CStr, value: Vec2) {
         unsafe {

@@ -1,14 +1,25 @@
 use crate::graphics::Texture;
 
+/// A texture representing a tile atlas.
 #[derive(Debug)]
 pub struct Atlas<'a> {
+    /// The texture
     pub texture: &'a Texture,
+    /// The width of `Self` in tiles.
     pub width_tiles: i32,
+    /// The height of `Self` in tiles.
     pub height_tiles: i32,
 }
 
 impl<'a> Atlas<'a> {
-    pub fn from_texture(texture: &'a Texture, width_tiles: i32, height_tiles: i32) -> Self {
+    /// Creates `Self` from a texture.
+    /// # Parameters
+    /// - `texture`,
+    /// - `width_tiles`: the width in tiles,
+    /// - `height_tiles`: the height in tiles
+    /// # Returns
+    /// `Self`
+    pub const fn from_texture(texture: &'a Texture, width_tiles: i32, height_tiles: i32) -> Self {
         Self {
             texture,
             width_tiles,
@@ -16,26 +27,36 @@ impl<'a> Atlas<'a> {
         }
     }
 
-    pub fn get_num_row_and_column(&self) -> (i32, i32) {
+    /// Gets the pixel dimensions of a tile.
+    /// # Returns
+    /// The width and height
+    pub fn get_pixel_dim(&self) -> (i32, i32) {
         let (width, height) = self.texture.get_texture_size();
         (width / self.width_tiles, height / self.height_tiles)
     }
 
-    pub fn get_tile_from_index(&self, i: i32) -> Option<(i32, i32)> {
-        let (rtile, ctile) = self.get_num_row_and_column();
+    /// Gets the tile coordinate from the index.
+    /// # Parameters
+    /// - `i`: the index
+    /// # Returns
+    /// The tile x and y, returns [`None`] if the index is out of range.
+    pub const fn get_coord_from_index(&self, i: i32) -> Option<(i32, i32)> {
+        let row = i % self.width_tiles;
+        let column = i / self.width_tiles;
 
-        let row = i % rtile;
-        let column = i / rtile;
-
-        if column > ctile {
+        if column > self.height_tiles {
             None
         } else {
-            Some((row * self.width_tiles, column * self.height_tiles))
+            Some((row, column))
         }
     }
 }
 
+/// The definition for the tile.
 #[derive(Debug)]
 pub struct TileDef {
+    /// The texture index of the [`Atlas`].
     pub atlas_index: i32,
+    /// Is the tile collidable
+    pub is_collidable: bool,
 }

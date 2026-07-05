@@ -7,12 +7,19 @@ use crate::{
     tile::tiledef::Atlas,
 };
 
+/// The integer type used for storing tile's IDs.
 pub type TileID = i16;
 
-pub const TILEMESH_DIMESIONS: Vec2 = Vec2::new(32.0, 32.0);
+/// The dimensions of the [`TileMesh`]. In terms of tiles as measurement.
+pub const TILEMESH_DIMENSIONS: Vec2 = Vec2::new(32.0, 32.0);
+/// The area of the [`TileMesh`]. In terms of tiles as measurement.
+///
+/// This value should be equal to `TILEMESH_DIMENSIONS.x * TILEMESH_DIMENSIONS.y`.
 pub const TILEMESH_AREA: usize = 32 * 32;
 
+/// A mesh rendering tiles from an [`TileMesh::atlas`] texture.
 pub struct TileMesh<'a> {
+    /// The atlas for the tiles
     pub atlas: &'a Atlas<'a>,
     vao: u32,
     vbo: u32,
@@ -23,6 +30,15 @@ pub struct TileMesh<'a> {
 }
 
 impl<'a> TileMesh<'a> {
+    /// Creates a new [`TileMesh`] from an atlas and tile_data.
+    /// # Parameters
+    /// - `atlas`: a texture containing tile textures,
+    /// - `tile_data`: The tile data for the Mesh. The length has to be equal to [`TILEMESH_AREA`].
+    /// # Returns
+    /// `Self`
+    /// # Errors
+    /// - [`TileMeshError::InvalidSize`]: when tile_data's length is not equal to
+    ///   [`TILEMESH_AREA`].
     pub fn new(atlas: &'a Atlas<'a>, tile_data: Vec<TileID>) -> Result<Self, TileMeshError> {
         if tile_data.len() != TILEMESH_AREA {
             return Err(TileMeshError::InvalidSize);
@@ -76,6 +92,17 @@ impl<'a> TileMesh<'a> {
         self.vbo = quad.vbo;
         self.ebo = quad.ebo;
     }
+
+    /// Gets `Self`'s tile data, as a slice
+    /// # Lifetime
+    /// For performance, the tile data is returned as a slice.
+    ///
+    /// To own the tile slice: use `to_owned()`.
+    /// # Returns
+    /// A slice of [`TileID`].
+    pub fn get_tile_data(&'a self) -> &'a [TileID] {
+        &self.tile_data
+    }
 }
 
 impl Drawable for TileMesh<'_> {
@@ -103,8 +130,10 @@ impl Drawable for TileMesh<'_> {
     }
 }
 
+/// Errors relating to [`TileMesh`].
 #[derive(Debug)]
 pub enum TileMeshError {
+    /// Returns when [`TileMesh::tile_data`]'s length is not equal to [`TILEMESH_AREA`]
     InvalidSize,
 }
 

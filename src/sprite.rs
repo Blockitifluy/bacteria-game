@@ -21,15 +21,23 @@ pub trait Directional {
     }
 }
 
+/// The sprite object. Used for objects that can move.
 pub struct Sprite<'a> {
     vao: u32,
     vbo: u32,
     ebo: u32,
 
+    /// The texture that the image is using.
     pub texture: &'a Texture,
+    /// The rotation of the sprite.
     pub rotation: f32,
+    /// The depth of the sprite.
+    ///
+    /// Lower indexes render at the top.
     pub z_index: i32,
+    /// The 2D position of the [`Sprite`].
     pub position: Vec2,
+    /// The 2D scale transformation of the [`Sprite`].
     pub scale: Vec2,
 }
 impl<'a> Sprite<'a> {
@@ -67,7 +75,7 @@ impl<'a> Sprite<'a> {
 
     /// Creates a new sprite with only setting the texture.
     ///
-    /// With `position`, `scale`, ect. being set to it's default values.
+    /// With `position`, `scale`, etc. being set to it's default values.
     /// # Parameters
     /// - `texture`: the set texture
     /// # Returns

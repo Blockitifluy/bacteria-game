@@ -26,7 +26,7 @@ void main()
 
   int tile_value = int(texelFetch(tilemap, tile_index).r);
 
-  // if (tile_value == 0) discard;
+  if (tile_value == 0) discard;
 
   ivec2 atlas_size = textureSize(atlas, 0);
   int tiles_per_row = atlas_size.x / TILE_DIMENSION;
@@ -39,6 +39,6 @@ void main()
 
   vec2 uv = (top_left_pixel + local_pixel) / vec2(atlas_size);
 
-  // FragColor = texture(atlas, uv);
-  FragColor = vec4(float(tile_index) / 1024.0, 0.0, 0.0, 1.0);
+  FragColor = texture(atlas, uv);
+  // FragColor = vec4(float(tile_index) / 1024.0, 0.0, 0.0, 1.0);
 }
