@@ -20,7 +20,7 @@ use crate::{
     sprite::Sprite,
     tile::{
         tiledef::{Atlas, TileDef},
-        tilemesh::{TILEMESH_DIMENSIONS, TileMesh},
+        tilemesh::{TILEMESH_AREA, TILEMESH_DIMENSIONS, TileMesh},
     },
 };
 
@@ -210,7 +210,7 @@ fn main() {
     println!("\n tilemap shader:");
     let tilemap_shader = make_tilemap_shader();
 
-    let tilemesh = TileMesh::new(&atlas, [1; 1024].to_vec()).unwrap();
+    let tilemesh = TileMesh::new(&atlas, vec![1; TILEMESH_AREA]).unwrap();
 
     // Loading Sprites
     let mut player = Sprite::new_from_texture(&test_texture);

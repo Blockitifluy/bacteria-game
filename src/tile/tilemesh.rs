@@ -11,11 +11,11 @@ use crate::{
 pub type TileID = i16;
 
 /// The dimensions of the [`TileMesh`]. In terms of tiles as measurement.
-pub const TILEMESH_DIMENSIONS: Vec2 = Vec2::new(32.0, 32.0);
+pub const TILEMESH_DIMENSIONS: Vec2 = Vec2::new(10.0, 10.0);
 /// The area of the [`TileMesh`]. In terms of tiles as measurement.
 ///
 /// This value should be equal to `TILEMESH_DIMENSIONS.x * TILEMESH_DIMENSIONS.y`.
-pub const TILEMESH_AREA: usize = 32 * 32;
+pub const TILEMESH_AREA: usize = 10 * 10;
 
 /// A mesh rendering tiles from an [`TileMesh::atlas`] texture.
 pub struct TileMesh<'a> {
@@ -67,7 +67,7 @@ impl<'a> TileMesh<'a> {
 
             gl::BufferData(
                 gl::TEXTURE_BUFFER,
-                size_of_val(&self.tile_data).cast_signed(),
+                (self.tile_data.len() * size_of::<i16>()).cast_signed(),
                 self.tile_data.as_ptr().cast(),
                 gl::STATIC_DRAW,
             );
@@ -110,8 +110,6 @@ impl Drawable for TileMesh<'_> {
         shader.use_prog();
 
         unsafe {
-            shader.use_prog();
-
             // Atlas texture
             gl::ActiveTexture(gl::TEXTURE0);
             gl::BindTexture(gl::TEXTURE_2D, self.atlas.texture.0);

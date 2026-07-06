@@ -2,11 +2,11 @@
 out vec4 FragColor;
 
 uniform sampler2D atlas;
-uniform samplerBuffer tilemap;
+uniform isamplerBuffer tilemap;
 
 in vec2 coord;
 
-const int TILE_DIMENSION = 32;
+const int TILE_DIMENSION = 10;
 const int ATLAS_LENGTH = 1024;
 
 void main()
@@ -24,9 +24,9 @@ void main()
 
   int tile_index = tile_coord.x + tile_coord.y * TILE_DIMENSION;
 
-  int tile_value = int(texelFetch(tilemap, tile_index).r);
+  int tile_value = texelFetch(tilemap, tile_index).r;
 
-  if (tile_value == 0) discard;
+  // if (tile_value == 0) discard;
 
   ivec2 atlas_size = textureSize(atlas, 0);
   int tiles_per_row = atlas_size.x / TILE_DIMENSION;
@@ -35,10 +35,9 @@ void main()
   int atlas_row = tile_value / tiles_per_row;
   vec2 top_left_pixel = vec2(atlas_col, atlas_row) * TILE_DIMENSION;
 
-  vec2 local_pixel = fract(position) * TILE_DIMENSION;
+  vec2 local_pixel = coord * TILE_DIMENSION;
 
   vec2 uv = (top_left_pixel + local_pixel) / vec2(atlas_size);
 
   FragColor = texture(atlas, uv);
-  // FragColor = vec4(float(tile_index) / 1024.0, 0.0, 0.0, 1.0);
 }
