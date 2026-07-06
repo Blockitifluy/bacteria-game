@@ -16,11 +16,12 @@ use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 use ultraviolet::Vec2;
 
 use crate::{
+    controller::{Controller, player::create_player},
     graphics::{Drawable, Shader, texture::Texture},
     sprite::Sprite,
     tile::{
         tiledef::{Atlas, TileDef},
-        tilemesh::{TILEMESH_AREA, TILEMESH_DIMENSIONS, TileID, TileMesh},
+        tilemesh::{TILEMESH_AREA, TILEMESH_LENGTH, TileID, TileMesh},
     },
 };
 
@@ -38,6 +39,14 @@ pub mod graphics {
     pub mod shader;
     /// A 2D texture
     pub mod texture;
+}
+/// Module relating controlling sprites
+pub mod controller {
+    pub use lib::*;
+
+    mod lib;
+    /// Controlling the player sprite
+    pub mod player;
 }
 /// Tile related objects.
 pub mod tile {
@@ -105,10 +114,6 @@ extern "system" fn debug_callback(
     }
 }
 
-fn bool_to_f32(x: bool) -> f32 {
-    i32::from(x) as f32
-}
-
 fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
     use glfw::fail_on_errors;
     let mut glfw = glfw::init(fail_on_errors!()).unwrap();
@@ -136,11 +141,7 @@ fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
 }
 
 fn load_atlas<'a>(atlas_texture: &'a Texture) -> (Atlas<'a>, HashMap<String, TileDef>) {
-    let atlas = Atlas::from_texture(
-        atlas_texture,
-        TILEMESH_DIMENSIONS.x as i32,
-        TILEMESH_DIMENSIONS.y as i32,
-    );
+    let atlas = Atlas::from_texture(atlas_texture, TILEMESH_LENGTH, TILEMESH_LENGTH);
 
     let defs = HashMap::from([
         (
@@ -160,14 +161,6 @@ fn load_atlas<'a>(atlas_texture: &'a Texture) -> (Atlas<'a>, HashMap<String, Til
     ]);
 
     (atlas, defs)
-}
-
-#[derive(Default)]
-struct MoveDir {
-    forward: bool,
-    backward: bool,
-    right: bool,
-    left: bool,
 }
 
 fn make_sprite_shader() -> Shader {
@@ -192,13 +185,25 @@ fn make_tilemap_shader() -> Shader {
 }
 
 fn gen_checker() -> Vec<TileID> {
-    let mut checker = Vec::with_capacity(TILEMESH_AREA);
+    let mut checker = Vec::with_capacity(TILEMESH_AREA as usize);
 
     for i in 0..TILEMESH_AREA {
-        checker.push(((i + i / 10) % 2) as TileID);
+        checker.push((i % 2 + 1) as TileID);
     }
 
     checker
+}
+
+/// The current context of the game.
+///
+/// Shouldn't be changed by a [`Controller`].
+pub struct GameContext {
+    /// The time between frames
+    pub delta: f64,
+    /// The current events of the frame.
+    ///
+    /// Including: keyboard inputs
+    pub window_events: Vec<WindowEvent>,
 }
 
 fn main() {
@@ -224,23 +229,24 @@ fn main() {
     let tilemesh = TileMesh::new(&atlas, gen_checker()).unwrap();
 
     // Loading Sprites
-    let mut player = Sprite::new_from_texture(&test_texture);
-    player.scale = Vec2::new(0.5, 0.5);
+    let mut player = create_player(&test_texture);
 
     let mut test_object = Sprite::new_from_texture(&test_texture);
     test_object.z_index = 1;
     test_object.scale = Vec2::new(0.2, 0.2);
 
-    let speed = 1.0;
-
-    let mut move_dir = MoveDir::default();
-
     let mut time = glfw.get_time();
+    let mut game_context = GameContext {
+        delta: 0.0,
+        window_events: Vec::<WindowEvent>::new(),
+    };
 
     while !window.should_close() {
         let current_time = glfw.get_time();
         let delta = current_time - time;
         time = current_time;
+
+        game_context.delta = delta;
 
         window.swap_buffers();
 
@@ -253,8 +259,6 @@ fn main() {
         player.draw(&sprite_shader);
         tilemesh.draw(&tilemap_shader);
 
-        // let mut cursor_pos = Vec2::zero();
-
         glfw.poll_events();
         for (_, event) in glfw::flush_messages(&events) {
             use WindowEvent::Key as WKey;
@@ -262,35 +266,13 @@ fn main() {
                 WKey(Key::Escape, _, Action::Press, _) => {
                     window.set_should_close(true);
                 }
-                WKey(Key::R, _, Action::Press, _) => {
-                    player.rotation += 45f32.to_radians();
+                key => {
+                    game_context.window_events.push(key);
                 }
-                WKey(Key::W, _, action, _) => {
-                    move_dir.forward = action == Action::Press;
-                }
-                WKey(Key::S, _, action, _) => {
-                    move_dir.backward = action == Action::Press;
-                }
-                WKey(Key::A, _, action, _) => {
-                    move_dir.left = action == Action::Press;
-                }
-                WKey(Key::D, _, action, _) => {
-                    move_dir.right = action == Action::Press;
-                }
-                // WindowEvent::CursorPos(x, y) => {
-                //     cursor_pos = Vec2::new(x as f32, y as f32);
-                // }
-                _ => {}
             }
         }
 
-        let total_forward = bool_to_f32(move_dir.forward) - bool_to_f32(move_dir.backward);
-        let total_right = bool_to_f32(move_dir.right) - bool_to_f32(move_dir.left);
-
-        let direction = Vec2::new(total_right, total_forward);
-
-        if direction != Vec2::zero() {
-            player.position += direction.normalized() * speed * delta as f32;
-        }
+        player.update(&game_context);
+        game_context.window_events.clear();
     }
 }

@@ -1,7 +1,5 @@
 use std::{error, fmt, ptr};
 
-use ultraviolet::Vec2;
-
 use crate::{
     graphics::{Shader, drawable::*},
     tile::tiledef::Atlas,
@@ -11,11 +9,11 @@ use crate::{
 pub type TileID = i16;
 
 /// The dimensions of the [`TileMesh`]. In terms of tiles as measurement.
-pub const TILEMESH_DIMENSIONS: Vec2 = Vec2::new(10.0, 10.0);
+pub const TILEMESH_LENGTH: i32 = 5;
 /// The area of the [`TileMesh`]. In terms of tiles as measurement.
 ///
-/// This value should be equal to `TILEMESH_DIMENSIONS.x * TILEMESH_DIMENSIONS.y`.
-pub const TILEMESH_AREA: usize = 10 * 10;
+/// This value should be equal to `TILEMESH_LENGTH * TILEMESH_LENGTH`.
+pub const TILEMESH_AREA: i32 = TILEMESH_LENGTH * TILEMESH_LENGTH;
 
 /// A mesh rendering tiles from an [`TileMesh::atlas`] texture.
 pub struct TileMesh<'a> {
@@ -40,7 +38,7 @@ impl<'a> TileMesh<'a> {
     /// - [`TileMeshError::InvalidSize`]: when tile_data's length is not equal to
     ///   [`TILEMESH_AREA`].
     pub fn new(atlas: &'a Atlas<'a>, tile_data: Vec<TileID>) -> Result<Self, TileMeshError> {
-        if tile_data.len() != TILEMESH_AREA {
+        if tile_data.len() != TILEMESH_AREA as usize {
             return Err(TileMeshError::InvalidSize);
         }
 
@@ -120,6 +118,7 @@ impl Drawable for TileMesh<'_> {
 
             shader.uniformi_name(c"atlas", 0);
             shader.uniformi_name(c"tilemap", 1);
+            shader.uniformi_name(c"tile_length", TILEMESH_LENGTH);
 
             gl::BindVertexArray(self.vao);
             gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, ptr::null());

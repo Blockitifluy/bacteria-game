@@ -3,20 +3,20 @@ out vec4 FragColor;
 
 uniform sampler2D atlas;
 uniform isamplerBuffer tilemap;
+uniform int tile_length;
 
 in vec2 coord;
 
-const int TILE_DIMENSION = 10;
 const int MAP_SIZE = 32;
 
 int index_from_coord(ivec2 tile_coord)
 {
-  return tile_coord.x + tile_coord.y * TILE_DIMENSION;
+  return tile_coord.x + tile_coord.y * tile_length;
 }
 
 bool tile_coord_out_of_range(ivec2 tile_coord)
 {
-  return tile_coord.x < 0 || tile_coord.y < 0 || tile_coord.x >= TILE_DIMENSION || tile_coord.y >= TILE_DIMENSION;
+  return tile_coord.x < 0 || tile_coord.y < 0 || tile_coord.x >= tile_length || tile_coord.y >= tile_length;
 }
 
 vec2 get_top_left(int tile_value)
@@ -30,14 +30,14 @@ vec2 get_uv(int tile_value, vec2 coord)
 {
   vec2 top_left_pixel = get_top_left(tile_value);
 
-  vec2 rel_coord = mod(coord * TILE_DIMENSION, vec2(1.0)) / MAP_SIZE;
+  vec2 rel_coord = mod(coord * tile_length, vec2(1.0)) / MAP_SIZE;
   vec2 uv = top_left_pixel + rel_coord;
   return uv;
 }
 
 void main()
 {
-  vec2 position = coord * TILE_DIMENSION;
+  vec2 position = coord * tile_length;
   ivec2 tile_coord = ivec2(floor(position));
 
   if (tile_coord_out_of_range(tile_coord)) {

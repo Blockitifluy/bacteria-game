@@ -1,0 +1,64 @@
+use ultraviolet::Vec2;
+
+use crate::GameContext;
+
+fn bool_to_f32(x: bool) -> f32 {
+    i32::from(x) as f32
+}
+
+/// A helper struct for computing movement from 2 axes.
+#[derive(Default)]
+pub struct MoveDir {
+    /// Is moving forwards
+    pub forward: bool,
+    /// Is moving backwards
+    pub backward: bool,
+    /// Is moving rightwards
+    pub right: bool,
+    /// Is moving leftwards
+    pub left: bool,
+}
+
+impl MoveDir {
+    /// The x direction.
+    ///
+    /// If both directions ([`MoveDir::left`] and [`MoveDir::right`]) are pressed, then it returns
+    /// `0.0`.
+    /// # Returns
+    /// x direction
+    pub fn total_forward(&self) -> f32 {
+        bool_to_f32(self.forward) - bool_to_f32(self.backward)
+    }
+
+    /// The y direction.
+    ///
+    /// If both directions ([`MoveDir::`] and [`MoveDir::right`]) are pressed, then it returns
+    /// `0.0`.
+    /// # Returns
+    /// x direction
+    pub fn total_right(&self) -> f32 {
+        bool_to_f32(self.right) - bool_to_f32(self.left)
+    }
+
+    /// The movement direction.
+    /// # Returns
+    /// movement direction normalized
+    pub fn total_direction(&self) -> Vec2 {
+        self.total_direction_unnormalized().normalized()
+    }
+
+    /// The unnormalised movement direction.
+    /// # Returns
+    /// movement direction unnormalized
+    pub fn total_direction_unnormalized(&self) -> Vec2 {
+        Vec2::new(self.total_right(), self.total_forward())
+    }
+}
+
+/// A controller that updates every frame.
+pub trait Controller {
+    /// Updates the controller.
+    /// # Parameters
+    /// - `context`: the unmutable game context
+    fn update(&mut self, context: &GameContext);
+}
