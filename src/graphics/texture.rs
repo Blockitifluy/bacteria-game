@@ -12,11 +12,11 @@ impl Texture {
     /// `self`
     /// # Errors
     /// - [`ImagineError`]: returned when b is an invalid non-PNG image.
-    pub fn from_bytes(b: &[u8]) -> Result<Self, ImagineError> {
+    pub fn from_bytes(b: &[u8], flip: bool) -> Result<Self, ImagineError> {
         use gl::TEXTURE_2D;
 
         let mut texture = 0;
-        let bitmap: Bitmap = imagine::png::png_try_bitmap_rgba(b, false)?;
+        let bitmap: Bitmap = imagine::png::png_try_bitmap_rgba(b, flip)?;
 
         unsafe {
             gl::GenTextures(1, &raw mut texture);
@@ -25,9 +25,6 @@ impl Texture {
 
             gl::TexParameteri(TEXTURE_2D, gl::TEXTURE_WRAP_S, gl::REPEAT.cast_signed());
             gl::TexParameteri(TEXTURE_2D, gl::TEXTURE_WRAP_T, gl::REPEAT.cast_signed());
-
-            // let border_color = [1.0, 1.0, 0.0, 1.0];
-            // gl::TexParameterfv(TEXTURE_2D, gl::TEXTURE_BORDER_COLOR, border_color.as_ptr());
 
             gl::TexParameteri(
                 TEXTURE_2D,

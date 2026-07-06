@@ -20,7 +20,7 @@ use crate::{
     sprite::Sprite,
     tile::{
         tiledef::{Atlas, TileDef},
-        tilemesh::{TILEMESH_AREA, TILEMESH_DIMENSIONS, TileMesh},
+        tilemesh::{TILEMESH_AREA, TILEMESH_DIMENSIONS, TileID, TileMesh},
     },
 };
 
@@ -101,7 +101,7 @@ extern "system" fn debug_callback(
 
     // Optionally break on errors (set a breakpoint here in debugger)
     if severity == gl::DEBUG_SEVERITY_HIGH || gltype == gl::DEBUG_TYPE_ERROR {
-        panic!("OpenGL error: {}", message_str);
+        // panic!("OpenGL error: {}", message_str);
     }
 }
 
@@ -191,15 +191,26 @@ fn make_tilemap_shader() -> Shader {
     tilemap_shader
 }
 
+fn gen_checker() -> Vec<TileID> {
+    let mut checker = Vec::with_capacity(TILEMESH_AREA);
+
+    for i in 0..TILEMESH_AREA {
+        checker.push(((i + i / 10) % 2) as TileID);
+    }
+
+    checker
+}
+
 fn main() {
     let (mut glfw, mut window, events) = init_glfw();
 
     println!("compiling shaders");
     // Loading textures
-    let test_texture =
-        Texture::from_bytes(include_bytes!("resources/test.png")).expect("couldn't load texture");
+    let test_texture = Texture::from_bytes(include_bytes!("resources/test.png"), false)
+        .expect("couldn't load texture");
 
-    let atlas_texture = Texture::from_bytes(include_bytes!("resources/ship_atlas.png")).unwrap();
+    let atlas_texture =
+        Texture::from_bytes(include_bytes!("resources/ship_atlas.png"), true).unwrap();
     let (atlas, _tile_defs) = load_atlas(&atlas_texture);
 
     // Sprite
@@ -210,7 +221,7 @@ fn main() {
     println!("\n tilemap shader:");
     let tilemap_shader = make_tilemap_shader();
 
-    let tilemesh = TileMesh::new(&atlas, vec![1; TILEMESH_AREA]).unwrap();
+    let tilemesh = TileMesh::new(&atlas, gen_checker()).unwrap();
 
     // Loading Sprites
     let mut player = Sprite::new_from_texture(&test_texture);
