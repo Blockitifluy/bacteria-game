@@ -104,8 +104,7 @@ extern "system" fn debug_callback(
 
     // Print to console
     println!(
-        "[GL Debug] Source: {}, Type: {}, Severity: {}, ID: {}, Message: {}",
-        source_str, type_str, severity_str, id, message_str
+        "[GL Debug] Source: {source_str}, Type: {type_str}, Severity: {severity_str}, ID: {id}, Message: {message_str}"
     );
 
     // Optionally break on errors (set a breakpoint here in debugger)
@@ -140,7 +139,7 @@ fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
     (glfw, window, events)
 }
 
-fn load_atlas<'a>(atlas_texture: &'a Texture) -> (Atlas<'a>, HashMap<String, TileDef>) {
+fn load_atlas(atlas_texture: &Texture) -> (Atlas<'_>, HashMap<String, TileDef>) {
     let atlas = Atlas::from_texture(atlas_texture, TILEMESH_LENGTH, TILEMESH_LENGTH);
 
     let defs = HashMap::from([
@@ -164,8 +163,10 @@ fn load_atlas<'a>(atlas_texture: &'a Texture) -> (Atlas<'a>, HashMap<String, Til
 }
 
 fn make_sprite_shader() -> Shader {
-    let frag_source = CString::new(include_str!("graphics/shader/sprite.frag")).unwrap();
-    let vert_source = CString::new(include_str!("graphics/shader/sprite.vert")).unwrap();
+    let frag_source = CString::new(include_str!("graphics/shader/sprite.frag"))
+        .expect("sprite frag shader failed to compile");
+    let vert_source = CString::new(include_str!("graphics/shader/sprite.vert"))
+        .expect("sprite vert shader failed to compile");
 
     let sprite_shader = Shader::new(&frag_source, &vert_source);
     sprite_shader.use_prog();
@@ -175,8 +176,10 @@ fn make_sprite_shader() -> Shader {
 }
 
 fn make_tilemap_shader() -> Shader {
-    let frag_source = CString::new(include_str!("graphics/shader/tile.frag")).unwrap();
-    let vert_source = CString::new(include_str!("graphics/shader/tile.vert")).unwrap();
+    let frag_source = CString::new(include_str!("graphics/shader/tile.frag"))
+        .expect("tile frag shader failed to compile");
+    let vert_source = CString::new(include_str!("graphics/shader/tile.vert"))
+        .expect("tile vert shader failed to compile");
 
     let tilemap_shader = Shader::new(&frag_source, &vert_source);
     tilemap_shader.use_prog();
@@ -226,7 +229,7 @@ fn main() {
     println!("\n tilemap shader:");
     let tilemap_shader = make_tilemap_shader();
 
-    let tilemesh = TileMesh::new(&atlas, gen_checker()).unwrap();
+    let tilemesh = TileMesh::new(&atlas, gen_checker()).expect("couldn't generate tilemesh");
 
     // Loading Sprites
     let mut player = create_player(&test_texture);

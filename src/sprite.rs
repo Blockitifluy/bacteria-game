@@ -2,7 +2,7 @@ use std::ptr;
 
 use ultraviolet::Vec2;
 
-use crate::graphics::{Shader, drawable::*, texture::Texture};
+use crate::graphics::{Shader, drawable::{create_quad_vao, Drawable}, texture::Texture};
 
 /// Trait used for getting the directional values of a rotation.
 pub trait Directional {

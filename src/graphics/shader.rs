@@ -30,7 +30,7 @@ impl Shader {
             gl::ShaderSource(shader, 1, &source.as_ptr(), std::ptr::null());
             gl::CompileShader(shader);
 
-            gl::GetShaderiv(shader, gl::COMPILE_STATUS, &mut success);
+            gl::GetShaderiv(shader, gl::COMPILE_STATUS, &raw mut success);
             shader_err!(shader, "shader compile error: {}", success, info_log);
 
             shader
@@ -64,7 +64,7 @@ impl Shader {
             gl::AttachShader(shader_program, frag_shader);
             gl::LinkProgram(shader_program);
 
-            gl::GetProgramiv(shader_program, gl::LINK_STATUS, &mut success);
+            gl::GetProgramiv(shader_program, gl::LINK_STATUS, &raw mut success);
             shader_err!(
                 shader_program,
                 "shader compile error: {}",

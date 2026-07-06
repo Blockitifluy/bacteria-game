@@ -30,7 +30,7 @@ vec2 get_uv(int tile_value, vec2 coord)
 {
   vec2 top_left_pixel = get_top_left(tile_value);
 
-  vec2 rel_coord = mod(coord * tile_length, vec2(1.0)) / MAP_SIZE;
+  vec2 rel_coord = mod(coord * tile_length, 1.0) / MAP_SIZE;
   vec2 uv = top_left_pixel + rel_coord;
   return uv;
 }

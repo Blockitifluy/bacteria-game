@@ -26,6 +26,7 @@ impl MoveDir {
     /// `0.0`.
     /// # Returns
     /// x direction
+    #[must_use]
     pub fn total_forward(&self) -> f32 {
         bool_to_f32(self.forward) - bool_to_f32(self.backward)
     }
@@ -36,6 +37,7 @@ impl MoveDir {
     /// `0.0`.
     /// # Returns
     /// x direction
+    #[must_use]
     pub fn total_right(&self) -> f32 {
         bool_to_f32(self.right) - bool_to_f32(self.left)
     }
@@ -43,6 +45,7 @@ impl MoveDir {
     /// The movement direction.
     /// # Returns
     /// movement direction normalized
+    #[must_use]
     pub fn total_direction(&self) -> Vec2 {
         self.total_direction_unnormalized().normalized()
     }
@@ -50,6 +53,7 @@ impl MoveDir {
     /// The unnormalised movement direction.
     /// # Returns
     /// movement direction unnormalized
+    #[must_use]
     pub fn total_direction_unnormalized(&self) -> Vec2 {
         Vec2::new(self.total_right(), self.total_forward())
     }

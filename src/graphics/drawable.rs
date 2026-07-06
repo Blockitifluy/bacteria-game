@@ -34,13 +34,14 @@ pub struct Quad {
 /// Creates a new quad vao.
 /// # Returns
 /// vao, vbo, ebo
+#[must_use]
 pub fn create_quad_vao() -> Quad {
     let mut quad = Quad::default();
     let verts = square_vertices();
     let indices = square_indices();
 
     unsafe {
-        gl::GenVertexArrays(1, &mut quad.vao);
+        gl::GenVertexArrays(1, &raw mut quad.vao);
         assert_ne!(quad.vao, 0);
         gl::GenBuffers(1, &raw mut quad.vbo);
         gl::GenBuffers(1, &raw mut quad.ebo);

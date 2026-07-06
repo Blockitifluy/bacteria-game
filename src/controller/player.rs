@@ -12,7 +12,8 @@ use ultraviolet::Vec2;
 /// - `texture`: the texture assigned to the player sprite
 /// # Return
 /// The player controller
-pub fn create_player<'a>(texture: &'a Texture) -> PlayerController<'a> {
+#[must_use]
+pub fn create_player(texture: &Texture) -> PlayerController<'_> {
     let mut player = Sprite::new_from_texture(texture);
     player.scale = Vec2::new(0.25, 0.25);
 
@@ -32,7 +33,18 @@ pub struct PlayerController<'a> {
     move_dir: MoveDir,
 }
 
-impl<'a> Controller for PlayerController<'a> {
+impl PlayerController<'_> {
+    fn move_player(&mut self, context: &GameContext) {
+        let direction = self.move_dir.total_direction_unnormalized();
+
+        if direction != Vec2::zero() {
+            self.player_sprite.position +=
+                direction.normalized() * self.speed * context.delta as f32;
+        }
+    }
+}
+
+impl Controller for PlayerController<'_> {
     fn update(&mut self, context: &GameContext) {
         for key in &context.window_events {
             use WindowEvent::Key as WKey;
@@ -56,12 +68,7 @@ impl<'a> Controller for PlayerController<'a> {
             }
         }
 
-        let direction = self.move_dir.total_direction_unnormalized();
-
-        if direction != Vec2::zero() {
-            self.player_sprite.position +=
-                direction.normalized() * self.speed * context.delta as f32;
-        }
+        self.move_player(context);
     }
 }
 

@@ -56,13 +56,14 @@ impl Texture {
     /// Gets the image size of `self`.
     /// # Returns
     /// The height and width in pixels
+    #[must_use]
     pub fn get_texture_size(&self) -> (i32, i32) {
         unsafe {
             gl::BindTexture(gl::TEXTURE_2D, self.0);
 
             let (mut width, mut height) = (0, 0);
-            gl::GetTexLevelParameteriv(gl::TEXTURE_2D, 0, gl::TEXTURE_WIDTH, &mut width);
-            gl::GetTexLevelParameteriv(gl::TEXTURE_2D, 0, gl::TEXTURE_HEIGHT, &mut height);
+            gl::GetTexLevelParameteriv(gl::TEXTURE_2D, 0, gl::TEXTURE_WIDTH, &raw mut width);
+            gl::GetTexLevelParameteriv(gl::TEXTURE_2D, 0, gl::TEXTURE_HEIGHT, &raw mut height);
 
             gl::BindTexture(gl::TEXTURE0, 0);
 
@@ -74,7 +75,7 @@ impl Texture {
 impl Drop for Texture {
     fn drop(&mut self) {
         unsafe {
-            gl::DeleteTextures(1, &self.0);
+            gl::DeleteTextures(1, &raw const self.0);
         }
     }
 }

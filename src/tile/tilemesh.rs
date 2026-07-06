@@ -1,7 +1,7 @@
 use std::{error, fmt, ptr};
 
 use crate::{
-    graphics::{Shader, drawable::*},
+    graphics::{Shader, drawable::{create_quad_vao, Drawable}},
     tile::tiledef::Atlas,
 };
 
@@ -28,14 +28,14 @@ pub struct TileMesh<'a> {
 }
 
 impl<'a> TileMesh<'a> {
-    /// Creates a new [`TileMesh`] from an atlas and tile_data.
+    /// Creates a new [`TileMesh`] from an atlas and `tile_data`.
     /// # Parameters
     /// - `atlas`: a texture containing tile textures,
     /// - `tile_data`: The tile data for the Mesh. The length has to be equal to [`TILEMESH_AREA`].
     /// # Returns
     /// `Self`
     /// # Errors
-    /// - [`TileMeshError::InvalidSize`]: when tile_data's length is not equal to
+    /// - [`TileMeshError::InvalidSize`]: when `tile_data`'s length is not equal to
     ///   [`TILEMESH_AREA`].
     pub fn new(atlas: &'a Atlas<'a>, tile_data: Vec<TileID>) -> Result<Self, TileMeshError> {
         if tile_data.len() != TILEMESH_AREA as usize {
@@ -59,7 +59,7 @@ impl<'a> TileMesh<'a> {
     fn create_tilemap_texture(&mut self) {
         unsafe {
             // tile buffer
-            gl::CreateBuffers(1, &mut self.tile_buffer);
+            gl::CreateBuffers(1, &raw mut self.tile_buffer);
             assert_ne!(self.tile_buffer, 0);
             gl::BindBuffer(gl::TEXTURE_BUFFER, self.tile_buffer);
 
@@ -98,6 +98,7 @@ impl<'a> TileMesh<'a> {
     /// To own the tile slice: use `to_owned()`.
     /// # Returns
     /// A slice of [`TileID`].
+    #[must_use]
     pub fn get_tile_data(&'a self) -> &'a [TileID] {
         &self.tile_data
     }

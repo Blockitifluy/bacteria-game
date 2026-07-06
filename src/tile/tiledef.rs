@@ -19,6 +19,7 @@ impl<'a> Atlas<'a> {
     /// - `height_tiles`: the height in tiles
     /// # Returns
     /// `Self`
+    #[must_use]
     pub const fn from_texture(texture: &'a Texture, width_tiles: i32, height_tiles: i32) -> Self {
         Self {
             texture,
@@ -30,6 +31,7 @@ impl<'a> Atlas<'a> {
     /// Gets the pixel dimensions of a tile.
     /// # Returns
     /// The width and height
+    #[must_use]
     pub fn get_pixel_dim(&self) -> (i32, i32) {
         let (width, height) = self.texture.get_texture_size();
         (width / self.width_tiles, height / self.height_tiles)
@@ -40,6 +42,7 @@ impl<'a> Atlas<'a> {
     /// - `i`: the index
     /// # Returns
     /// The tile x and y, returns [`None`] if the index is out of range.
+    #[must_use]
     pub const fn get_coord_from_index(&self, i: i32) -> Option<(i32, i32)> {
         let row = i % self.width_tiles;
         let column = i / self.width_tiles;
