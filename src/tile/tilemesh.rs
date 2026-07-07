@@ -1,7 +1,12 @@
 use std::{error, fmt, ptr};
 
+use ultraviolet::Vec2;
+
 use crate::{
-    graphics::{Shader, drawable::{create_quad_vao, Drawable}},
+    graphics::{
+        Shader,
+        drawable::{Drawable, create_quad_vao},
+    },
     tile::tiledef::Atlas,
 };
 
@@ -9,7 +14,7 @@ use crate::{
 pub type TileID = i16;
 
 /// The dimensions of the [`TileMesh`]. In terms of tiles as measurement.
-pub const TILEMESH_LENGTH: i32 = 5;
+pub const TILEMESH_LENGTH: i32 = 10;
 /// The area of the [`TileMesh`]. In terms of tiles as measurement.
 ///
 /// This value should be equal to `TILEMESH_LENGTH * TILEMESH_LENGTH`.
@@ -85,13 +90,13 @@ impl<'a> TileMesh<'a> {
         self.create_tilemap_texture();
 
         // vao, vbo and ebo
-        let quad = create_quad_vao();
+        let quad = create_quad_vao(Vec2::one() * 2.0);
         self.vao = quad.vao;
         self.vbo = quad.vbo;
         self.ebo = quad.ebo;
     }
 
-    /// Gets `Self`'s tile data, as a slice
+    /// Gets `Self`'s tile data, as a slice.
     /// # Lifetime
     /// For performance, the tile data is returned as a slice.
     ///
@@ -101,6 +106,17 @@ impl<'a> TileMesh<'a> {
     #[must_use]
     pub fn get_tile_data(&'a self) -> &'a [TileID] {
         &self.tile_data
+    }
+
+    /// Gets `Self`'s tile data, as a mutable slice.
+    /// # Lifetime
+    /// For performance, the tile data is returned as a mutable slice.
+    ///
+    /// To own the tile slice: use `to_owned()`.
+    /// # Returns
+    /// A mutable slice of [`TileID`].
+    pub fn get_tile_data_mut(&'a mut self) -> &'a mut [TileID] {
+        &mut self.tile_data
     }
 }
 

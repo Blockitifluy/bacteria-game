@@ -9,5 +9,6 @@ out vec2 coord;
 void main()
 {
   coord = aCoord;
+  coord.y = 1.0 - coord.y;
   gl_Position = view * vec4(aPosition, 0.0, 1.0);
 }

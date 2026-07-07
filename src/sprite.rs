@@ -2,7 +2,11 @@ use std::ptr;
 
 use ultraviolet::Vec2;
 
-use crate::graphics::{Shader, drawable::{create_quad_vao, Drawable}, texture::Texture};
+use crate::graphics::{
+    Shader,
+    drawable::{Drawable, create_quad_vao},
+    texture::Texture,
+};
 
 /// Trait used for getting the directional values of a rotation.
 pub trait Directional {
@@ -86,7 +90,7 @@ impl<'a> Sprite<'a> {
     }
 
     fn gen_buffers(&mut self) {
-        let quad = create_quad_vao();
+        let quad = create_quad_vao(Vec2::one());
         self.vao = quad.vao;
         self.vbo = quad.vbo;
         self.ebo = quad.ebo;

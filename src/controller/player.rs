@@ -15,7 +15,7 @@ use ultraviolet::{Mat4, Vec2};
 /// The player controller
 #[must_use]
 pub fn create_player(texture: &Texture) -> PlayerController<'_> {
-    let mut camera = Camera::default();
+    let camera = Camera::default();
 
     let mut player = Sprite::new_from_texture(texture);
     player.scale = Vec2::new(0.25, 0.25);
@@ -32,11 +32,13 @@ pub fn create_player(texture: &Texture) -> PlayerController<'_> {
 
 /// Controllers the player sprite.
 pub struct PlayerController<'a> {
-    /// The walk speed
+    /// The maximum walk speed
     pub max_speed: f32,
+    /// The acceleration
     pub acceleration: f32,
     /// The player sprite
     pub player_sprite: Sprite<'a>,
+    /// The controlled camera
     pub camera: Camera,
     current_speed: f32,
     move_dir: MoveDir,
@@ -47,16 +49,16 @@ impl PlayerController<'_> {
         let direction = self.move_dir.total_direction_unnormalized();
         let f_delta = context.delta as f32;
 
-        if direction != Vec2::zero() {
+        if direction == Vec2::zero() {
+            self.current_speed = 0f32.max(self.acceleration.mul_add(-f_delta, self.current_speed));
+        } else {
             let move_dir = direction.normalized() * self.current_speed * f_delta;
 
             self.current_speed = self
                 .max_speed
-                .min(self.current_speed + self.acceleration * f_delta);
+                .min(self.acceleration.mul_add(f_delta, self.current_speed));
             self.player_sprite.position += move_dir;
             self.camera.view = Mat4::identity().translated(&-self.player_sprite.position.xyz());
-        } else {
-            self.current_speed = 0f32.max(self.current_speed - self.acceleration * f_delta);
         }
     }
 }

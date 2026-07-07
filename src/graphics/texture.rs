@@ -8,6 +8,8 @@ impl Texture {
     /// Creates `self` from bytes.
     /// # Parameters
     /// - `b`: the buffer for the image
+    /// # Panics
+    /// Panics when the texture isn't set correctly.
     /// # Returns
     /// `self`
     /// # Errors

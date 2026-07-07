@@ -5,12 +5,12 @@ use ultraviolet::Vec2;
 
 /// Vertices of a square mesh.
 #[must_use]
-pub fn square_vertices() -> [Vertex; 4] {
+pub fn square_vertices(scale: Vec2) -> [Vertex; 4] {
     [
-        Vertex::new(Vec2::new(0.5, 0.5), Vec2::one()),
-        Vertex::new(Vec2::new(0.5, -0.5), Vec2::unit_x()),
-        Vertex::new(Vec2::new(-0.5, -0.5), Vec2::zero()),
-        Vertex::new(Vec2::new(-0.5, 0.5), Vec2::unit_y()),
+        Vertex::new(Vec2::new(0.5, 0.5) * scale, Vec2::one()),
+        Vertex::new(Vec2::new(0.5, -0.5) * scale, Vec2::unit_x()),
+        Vertex::new(Vec2::new(-0.5, -0.5) * scale, Vec2::zero()),
+        Vertex::new(Vec2::new(-0.5, 0.5) * scale, Vec2::unit_y()),
     ]
 }
 
@@ -32,12 +32,14 @@ pub struct Quad {
 }
 
 /// Creates a new quad vao.
+/// # Panics
+/// Panics when either vao, vbo and ebo aren't set correctly.
 /// # Returns
 /// vao, vbo, ebo
 #[must_use]
-pub fn create_quad_vao() -> Quad {
+pub fn create_quad_vao(scale: Vec2) -> Quad {
     let mut quad = Quad::default();
-    let verts = square_vertices();
+    let verts = square_vertices(scale);
     let indices = square_indices();
 
     unsafe {

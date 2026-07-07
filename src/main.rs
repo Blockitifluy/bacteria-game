@@ -2,6 +2,12 @@
 #![warn(clippy::complexity)]
 #![warn(clippy::correctness)]
 #![warn(clippy::nursery)]
+#![warn(clippy::pedantic)]
+#![warn(clippy::style)]
+#![allow(clippy::cast_possible_truncation)]
+#![allow(clippy::struct_excessive_bools)]
+#![allow(clippy::cast_precision_loss)]
+#![allow(clippy::cast_possible_wrap)]
 #![warn(missing_docs)]
 extern crate gl;
 extern crate glfw;
@@ -16,7 +22,6 @@ use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 use ultraviolet::{UVec2, Vec2};
 
 use crate::{
-    camera::Camera,
     controller::{Controller, player::create_player},
     graphics::{Drawable, Shader, texture::Texture},
     sprite::Sprite,
@@ -28,6 +33,8 @@ use crate::{
 
 /// Game camera
 pub mod camera;
+/// Collision hitbox
+pub mod hitbox;
 /// A sprite used for rendering moving objects.
 pub mod sprite;
 /// Module related to rendering graphics.
