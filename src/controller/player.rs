@@ -1,11 +1,12 @@
 use crate::{
     GameContext,
+    camera::Camera,
     controller::{Controller, MoveDir},
     graphics::{Drawable, Texture},
     sprite::Sprite,
 };
 use glfw::{Action, Key, WindowEvent};
-use ultraviolet::Vec2;
+use ultraviolet::{Mat4, Vec2};
 
 /// Creates a new player
 /// # Parameters
@@ -14,12 +15,17 @@ use ultraviolet::Vec2;
 /// The player controller
 #[must_use]
 pub fn create_player(texture: &Texture) -> PlayerController<'_> {
+    let mut camera = Camera::default();
+
     let mut player = Sprite::new_from_texture(texture);
     player.scale = Vec2::new(0.25, 0.25);
 
     PlayerController {
-        speed: 1.0,
+        max_speed: 1.0,
+        current_speed: 0.0,
+        acceleration: 1.5,
         player_sprite: player,
+        camera,
         move_dir: MoveDir::default(),
     }
 }
@@ -27,19 +33,30 @@ pub fn create_player(texture: &Texture) -> PlayerController<'_> {
 /// Controllers the player sprite.
 pub struct PlayerController<'a> {
     /// The walk speed
-    pub speed: f32,
+    pub max_speed: f32,
+    pub acceleration: f32,
     /// The player sprite
     pub player_sprite: Sprite<'a>,
+    pub camera: Camera,
+    current_speed: f32,
     move_dir: MoveDir,
 }
 
 impl PlayerController<'_> {
     fn move_player(&mut self, context: &GameContext) {
         let direction = self.move_dir.total_direction_unnormalized();
+        let f_delta = context.delta as f32;
 
         if direction != Vec2::zero() {
-            self.player_sprite.position +=
-                direction.normalized() * self.speed * context.delta as f32;
+            let move_dir = direction.normalized() * self.current_speed * f_delta;
+
+            self.current_speed = self
+                .max_speed
+                .min(self.current_speed + self.acceleration * f_delta);
+            self.player_sprite.position += move_dir;
+            self.camera.view = Mat4::identity().translated(&-self.player_sprite.position.xyz());
+        } else {
+            self.current_speed = 0f32.max(self.current_speed - self.acceleration * f_delta);
         }
     }
 }

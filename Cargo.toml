@@ -8,4 +8,7 @@ bytemuck = "1.25.0"
 gl = "0.14.0"
 glfw = "0.62.0"
 imagine = "0.5.3"
-ultraviolet = "0.10.0"
+ultraviolet = { version = "0.10.0", features = ["int"]}
+
+[profile.release]
+lto = true

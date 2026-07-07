@@ -1,7 +1,7 @@
 use std::ffi::CStr;
 
 use gl::types;
-use ultraviolet::Vec2;
+use ultraviolet::{Mat4, Vec2};
 
 /// A shader; A program used to draw pixels from a mesh.
 pub struct Shader(u32);
@@ -97,7 +97,7 @@ impl Shader {
         unsafe { gl::GetUniformLocation(self.0, name.as_ptr()) }
     }
 
-    /// Sets the integer uniform (`value`) to `value`.
+    /// Sets the integer uniform (`name`) to `value`.
     /// # Parameters
     /// - `name`: the name of the uniform
     /// - `value`: the value that to uniform is set to
@@ -108,7 +108,7 @@ impl Shader {
         }
     }
 
-    /// Sets the integer uniform (`value`) to `value`.
+    /// Sets the float uniform (`name`) to `value`.
     /// # Parameters
     /// - `name`: the name of the uniform
     /// - `value`: the value that to uniform is set to
@@ -119,7 +119,7 @@ impl Shader {
         }
     }
 
-    /// Sets the integer uniform (`value`) to `value`.
+    /// Sets the [`Vec2`] uniform (`name`) to `value`.
     /// # Parameters
     /// - `name`: the name of the uniform
     /// - `value`: the value that to uniform is set to
@@ -127,6 +127,22 @@ impl Shader {
     pub fn uniform2f_name(&self, name: &CStr, value: Vec2) {
         unsafe {
             gl::Uniform2f(self.get_uniform_location(name), value.x, value.y);
+        }
+    }
+
+    #[inline]
+    /// Sets the integer uniform (`name`) to `value`.
+    /// # Parameters
+    /// - `name`: the name of the uniform
+    /// - `value`: the value that to uniform is set to
+    pub fn uniform_mat4_name(&self, name: &CStr, value: Mat4) {
+        unsafe {
+            gl::UniformMatrix4fv(
+                self.get_uniform_location(name),
+                1,
+                gl::FALSE,
+                value.as_ptr(),
+            );
         }
     }
 }

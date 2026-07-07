@@ -13,9 +13,10 @@ use std::{
 };
 
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
-use ultraviolet::Vec2;
+use ultraviolet::{UVec2, Vec2};
 
 use crate::{
+    camera::Camera,
     controller::{Controller, player::create_player},
     graphics::{Drawable, Shader, texture::Texture},
     sprite::Sprite,
@@ -25,6 +26,8 @@ use crate::{
     },
 };
 
+/// Game camera
+pub mod camera;
 /// A sprite used for rendering moving objects.
 pub mod sprite;
 /// Module related to rendering graphics.
@@ -113,18 +116,26 @@ extern "system" fn debug_callback(
     }
 }
 
+const WINDOW_SIZE: UVec2 = UVec2::new(900, 900);
+
 fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
     use glfw::fail_on_errors;
     let mut glfw = glfw::init(fail_on_errors!()).unwrap();
     glfw.window_hint(glfw::WindowHint::ContextVersion(3, 3));
 
     let (mut window, events) = glfw
-        .create_window(900, 900, "Bacteria", glfw::WindowMode::Windowed)
+        .create_window(
+            WINDOW_SIZE.x,
+            WINDOW_SIZE.y,
+            "Bacteria",
+            glfw::WindowMode::Windowed,
+        )
         .expect("failed to create GLFW window");
 
     window.make_current();
     window.set_key_polling(true);
     window.set_cursor_pos_polling(true);
+    window.set_size_polling(true);
     gl::load_with(|s| glfw.get_proc_address_raw(s).unwrap() as *const std::os::raw::c_void);
 
     unsafe {
@@ -207,6 +218,8 @@ pub struct GameContext {
     ///
     /// Including: keyboard inputs
     pub window_events: Vec<WindowEvent>,
+    /// The current size of the window
+    pub window_size: UVec2,
 }
 
 fn main() {
@@ -238,10 +251,12 @@ fn main() {
     test_object.z_index = 1;
     test_object.scale = Vec2::new(0.2, 0.2);
 
+    // Camera
     let mut time = glfw.get_time();
     let mut game_context = GameContext {
         delta: 0.0,
         window_events: Vec::<WindowEvent>::new(),
+        window_size: WINDOW_SIZE,
     };
 
     while !window.should_close() {
@@ -258,8 +273,14 @@ fn main() {
             gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
         }
 
+        sprite_shader.use_prog();
+        sprite_shader.uniform_mat4_name(c"view", player.camera.view);
+
         test_object.draw(&sprite_shader);
         player.draw(&sprite_shader);
+
+        tilemap_shader.use_prog();
+        tilemap_shader.uniform_mat4_name(c"view", player.camera.view);
         tilemesh.draw(&tilemap_shader);
 
         glfw.poll_events();
@@ -269,6 +290,11 @@ fn main() {
                 WKey(Key::Escape, _, Action::Press, _) => {
                     window.set_should_close(true);
                 }
+                WindowEvent::Size(width, height) => unsafe {
+                    gl::Viewport(0, 0, width, height);
+                    game_context.window_size =
+                        UVec2::new(width.cast_unsigned(), height.cast_unsigned());
+                },
                 key => {
                     game_context.window_events.push(key);
                 }

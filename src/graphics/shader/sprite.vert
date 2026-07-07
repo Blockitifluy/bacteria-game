@@ -7,6 +7,8 @@ uniform vec2 scale;
 uniform vec2 position;
 uniform int z_index;
 
+uniform mat4 view;
+
 out vec2 tex_coord;
 
 void main()
@@ -16,9 +18,11 @@ void main()
   rot_cos = cos(rotation);
 
   tex_coord = aCoord;
-  gl_Position = vec4(
+
+  vec4 local_position = vec4(
       scaled.x * rot_cos - scaled.y * rot_sin + position.x,
       scaled.x * rot_sin + scaled.y * rot_cos + position.y,
       z_index, 1.0
     );
+  gl_Position = view * local_position;
 }
