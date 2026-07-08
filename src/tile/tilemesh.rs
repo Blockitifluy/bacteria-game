@@ -122,13 +122,49 @@ impl<'a> TileMesh<'a> {
         &self.tile_data
     }
 
+    pub fn size_of_tile() -> Vec2 {
+        Vec2::one() * TILEMESH_SCALE / TILEMESH_LENGTH as f32
+    }
+
     /// Gets the hitbox of the tilemesh
     /// # Returns
     /// Hitbox
+    #[must_use]
     pub fn hitbox() -> Hitbox {
         let min = Vec2::one() * -TILEMESH_SCALE / 2.0;
         let max = Vec2::one() * TILEMESH_SCALE / 2.0;
         Hitbox::new(min, max)
+    }
+
+    pub fn get_hitboxes(&self) -> Vec<Hitbox> {
+        // PERF: cache hitboxes and use Octrees
+        let size = Self::size_of_tile();
+        let mut r = Vec::with_capacity(64);
+
+        for (i, tileid) in self.get_tile_data().iter().enumerate() {
+            let Some(tile) = self.atlas.defs.get(&tileid) else {
+                continue;
+            };
+
+            if !tile.is_collidable {
+                continue;
+            }
+
+            let Some(pos) = self.index_to_pos(i) else {
+                continue;
+            };
+
+            let hitbox = Hitbox::new(pos, pos + size);
+            r.push(hitbox);
+        }
+
+        r.shrink_to_fit();
+        r
+    }
+
+    pub fn index_to_pos(&self, i: usize) -> Option<Vec2> {
+        let coord = self.atlas.index_to_coord(i)?;
+        self.coord_to_pos(coord)
     }
 
     /// Gets the tile coordinate from a global position.
@@ -136,18 +172,32 @@ impl<'a> TileMesh<'a> {
     /// - `pos`: the global position
     /// # Returns
     /// The tile coord, returning [`None`] when `pos` is not in bounds.
-    pub fn get_coord_from_pos(&self, pos: Vec2) -> Option<(IVec2, usize)> {
+    #[must_use]
+    pub fn pos_to_coord(&self, pos: Vec2) -> Option<(IVec2, usize)> {
         let hitbox = Self::hitbox();
 
         if !hitbox.point_intersects(pos) {
             return None;
         }
 
-        let coord = (pos + hitbox.max) * (TILEMESH_LENGTH as f32) / 2.0;
-        let coord = IVec2::new(coord.x as i32, coord.y as i32);
+        let coord = (pos + hitbox.max) * (TILEMESH_LENGTH as f32 / TILEMESH_SCALE);
+        let coord_i = IVec2::new(coord.x as i32, coord.y as i32);
 
-        let index = self.atlas.get_index_from_coord(coord)?;
-        Some((coord, index))
+        let index = self.atlas.coord_to_index(coord_i)?;
+        Some((coord_i, index))
+    }
+
+    pub fn coord_to_pos(&self, coord: IVec2) -> Option<Vec2> {
+        let hitbox = Self::hitbox();
+
+        let coord_f = Vec2::new(coord.x as f32, coord.y as f32);
+        let pos = ((TILEMESH_SCALE * coord_f) / TILEMESH_LENGTH as f32) - hitbox.max; // coord_f / (TILEMESH_LENGTH as f32 / 2.0) - hitbox.max;
+
+        if hitbox.point_intersects(pos) {
+            Some(pos)
+        } else {
+            None
+        }
     }
 
     /// Gets a tile from a global position.
@@ -158,9 +208,11 @@ impl<'a> TileMesh<'a> {
     /// - [`TileDef`],
     /// - `coord`,
     /// - `index`
+    ///
     /// Returns [`None`], `pos` is out of range.
-    pub fn get_tile_from_pos(&'a self, pos: Vec2) -> Option<Tile<'a>> {
-        let (coord, index) = self.get_coord_from_pos(pos)?;
+    #[must_use]
+    pub fn pos_to_tile(&'a self, pos: Vec2) -> Option<Tile<'a>> {
+        let (coord, index) = self.pos_to_coord(pos)?;
 
         let id = self.get_tile_data()[index];
 

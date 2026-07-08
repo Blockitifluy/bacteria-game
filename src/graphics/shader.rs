@@ -6,8 +6,11 @@ use ultraviolet::{Mat4, Vec2};
 use crate::tile::tilemesh::TILEMESH_LENGTH;
 
 /// Compiles the sprite [`Shader`].
+/// # Panics
+/// When the any shader fails to compile.
 /// # Returns
 /// The compiled shader program
+#[must_use]
 pub fn compile_sprite_shader() -> Shader {
     let frag_source = CString::new(include_str!("shader/sprite.frag"))
         .expect("sprite frag shader failed to compile");
@@ -22,8 +25,11 @@ pub fn compile_sprite_shader() -> Shader {
 }
 
 /// Compiles the tilemap [`Shader`].
+/// # Panics
+/// When the any shader fails to compile.
 /// # Returns
 /// The compiled shader program
+#[must_use]
 pub fn compile_tilemap_shader() -> Shader {
     let frag_source =
         CString::new(include_str!("shader/tile.frag")).expect("tile frag shader failed to compile");

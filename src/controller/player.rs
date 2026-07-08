@@ -3,6 +3,7 @@ use crate::{
     camera::Camera,
     controller::{Controller, MoveDir},
     graphics::{Drawable, Texture},
+    hitbox::Hitbox,
     sprite::Sprite,
 };
 use glfw::{Action, Key, WindowEvent};
@@ -16,9 +17,10 @@ use ultraviolet::{Mat4, Vec2};
 #[must_use]
 pub fn create_player(texture: &Texture) -> PlayerController<'_> {
     let camera = Camera::default();
+    let hitbox = Hitbox::from_center(Vec2::zero(), Vec2::one() * 0.125);
 
     let mut player = Sprite::new_from_texture(texture);
-    player.scale = Vec2::new(0.25, 0.25);
+    player.scale = Vec2::new(0.2, 0.2);
 
     PlayerController {
         max_speed: 1.0,
@@ -26,6 +28,7 @@ pub fn create_player(texture: &Texture) -> PlayerController<'_> {
         acceleration: 1.5,
         player_sprite: player,
         camera,
+        hitbox,
         move_dir: MoveDir::default(),
     }
 }
@@ -40,11 +43,22 @@ pub struct PlayerController<'a> {
     pub player_sprite: Sprite<'a>,
     /// The controlled camera
     pub camera: Camera,
+    hitbox: Hitbox,
     current_speed: f32,
     move_dir: MoveDir,
 }
 
 impl PlayerController<'_> {
+    pub fn hitbox(&self) -> Hitbox {
+        self.hitbox
+    }
+
+    fn change_position(&mut self, diff: Vec2) {
+        self.player_sprite.position += diff;
+        self.camera.view = Mat4::identity().translated(&-self.player_sprite.position.xyz());
+        self.hitbox.set_center(self.player_sprite.position);
+    }
+
     fn move_player(&mut self, context: &GameContext) {
         let direction = self.move_dir.total_direction();
         let f_delta = context.delta as f32;
@@ -57,8 +71,7 @@ impl PlayerController<'_> {
             self.current_speed = self
                 .max_speed
                 .min(self.acceleration.mul_add(f_delta, self.current_speed));
-            self.player_sprite.position += move_dir;
-            self.camera.view = Mat4::identity().translated(&-self.player_sprite.position.xyz());
+            self.change_position(move_dir);
         }
     }
 }

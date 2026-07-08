@@ -31,7 +31,7 @@ use crate::{
     sprite::Sprite,
     tile::{
         tiledef::load_atlas,
-        tilemesh::{TILEMESH_AREA, TileID, TileMesh},
+        tilemesh::{TILEMESH_AREA, TILEMESH_LENGTH, TileID, TileMesh},
     },
 };
 
@@ -150,7 +150,6 @@ fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
     gl::load_with(|s| glfw.get_proc_address_raw(s).unwrap() as *const std::os::raw::c_void);
 
     unsafe {
-        window.set_framebuffer_size_callback(|_, width, height| gl::Viewport(0, 0, width, height));
         gl::Enable(gl::TEXTURE_2D);
         gl::Enable(gl::DEBUG_OUTPUT);
         gl::Enable(gl::DEBUG_OUTPUT_SYNCHRONOUS);
@@ -165,7 +164,8 @@ fn gen_checker() -> Vec<TileID> {
     let mut checker = Vec::with_capacity(TILEMESH_AREA as usize);
 
     for i in 0..TILEMESH_AREA {
-        checker.push((i % 3) as TileID);
+        let id = i % 2 + 1;
+        checker.push(id as TileID);
     }
 
     checker
@@ -183,6 +183,12 @@ pub struct GameContext {
     pub window_events: Vec<WindowEvent>,
     /// The current size of the window
     pub window_size: UVec2,
+}
+
+impl GameContext {
+    pub fn reset(&mut self) {
+        self.window_events.clear();
+    }
 }
 
 fn main() {
@@ -265,6 +271,12 @@ fn main() {
         }
 
         player.update(&game_context);
-        game_context.window_events.clear();
+        let hitboxes = tilemesh.get_hitboxes();
+        for hit in hitboxes {
+            if hit.hitbox_intersects(&player.hitbox()) {
+                println!("intersecting {:?}", hit.center());
+            }
+        }
+        game_context.reset();
     }
 }

@@ -4,7 +4,7 @@ use ultraviolet::IVec2;
 
 use crate::{
     graphics::Texture,
-    tile::tilemesh::{TILEMESH_LENGTH, TileID},
+    tile::tilemesh::{TILEMESH_AREA, TILEMESH_LENGTH, TileID},
 };
 
 /// Creates a atlas from the parameter `atlas_texture`.
@@ -21,9 +21,9 @@ pub fn load_atlas(atlas_texture: &Texture) -> Atlas<'_> {
     }
 
     let defs = HashMap::from([
-        tiledef!(0, is_collidable: false, name: "none".to_owned()),
-        tiledef!(1, is_collidable: true, name: "wall".to_owned()),
-        tiledef!(2, is_collidable: false, name: "metal-floor".to_owned()),
+        tiledef!(0, is_collidable: false, name: "none"),
+        tiledef!(1, is_collidable: true, name: "wall"),
+        tiledef!(2, is_collidable: false, name: "metal-floor"),
     ]);
 
     Atlas::new(atlas_texture, defs)
@@ -69,14 +69,17 @@ impl<'a> Atlas<'a> {
     /// # Returns
     /// The tile coordinate, returns [`None`] if the index is out of range.
     #[must_use]
-    pub const fn get_coord_from_index(&self, i: i32) -> Option<IVec2> {
-        let row = i % TILEMESH_LENGTH;
-        let column = i / TILEMESH_LENGTH;
+    pub const fn index_to_coord(&self, i: usize) -> Option<IVec2> {
+        #[allow(clippy::cast_sign_loss)]
+        const USIZE_LENGTH: usize = TILEMESH_LENGTH as usize;
 
-        if column >= TILEMESH_LENGTH {
+        let row = i % USIZE_LENGTH;
+        let column = i / USIZE_LENGTH;
+
+        if column >= USIZE_LENGTH {
             None
         } else {
-            Some(IVec2::new(row, column))
+            Some(IVec2::new(row as i32, column as i32))
         }
     }
 
@@ -86,12 +89,15 @@ impl<'a> Atlas<'a> {
     /// # Returns
     /// The index, returns [`None`] if coord in out of range.
     #[must_use]
-    pub fn get_index_from_coord(&self, coord: IVec2) -> Option<usize> {
+    pub const fn coord_to_index(&self, coord: IVec2) -> Option<usize> {
         let i = coord.x + coord.y * TILEMESH_LENGTH;
 
-        let area = (TILEMESH_LENGTH - 1).pow(2);
-
-        if i <= area { Some(i as usize) } else { None }
+        #[allow(clippy::cast_sign_loss)]
+        if i <= TILEMESH_AREA {
+            Some(i as usize)
+        } else {
+            None
+        }
     }
 
     /// Gets the [`TileDef`] from `id`.
@@ -99,6 +105,7 @@ impl<'a> Atlas<'a> {
     /// - `id`: the tile's ID
     /// # Returns
     /// [`TileDef`], returning [`None`] means the `id` isn't valid.
+    #[must_use]
     pub fn get_def_from_id(&self, id: TileID) -> Option<&TileDef> {
         self.defs.get(&id)
     }
@@ -112,5 +119,5 @@ pub struct TileDef {
     /// Is the tile collidable
     pub is_collidable: bool,
     /// The name of the tile, formated in `kebab-case`.
-    pub name: String,
+    pub name: &'static str,
 }

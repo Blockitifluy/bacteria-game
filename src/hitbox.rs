@@ -27,10 +27,30 @@ impl Hitbox {
         }
     }
 
+    /// Creates a new Hitbox from a `pos` and `size`.
+    /// # Parameters
+    /// - `pos`: the position,
+    /// - `size`: the centered size
+    /// # Returns
+    /// `self`
+    #[must_use]
+    pub fn from_center(pos: Vec2, size: Vec2) -> Self {
+        Self {
+            min: pos - size / 2.0,
+            max: pos + size / 2.0,
+        }
+    }
+
     /// The center of `self`.
     #[must_use]
     pub fn center(&self) -> Vec2 {
         (self.min + self.max) / 2.0
+    }
+
+    pub fn set_center(&mut self, center: Vec2) {
+        let size = self.size();
+        self.min = center - size / 2.0;
+        self.max = center + size / 2.0;
     }
 
     /// The size of `self`
@@ -101,7 +121,7 @@ impl Hitbox {
     /// # Parameters
     /// - `other`: the other hitbox
     /// # Note
-    /// This still work if `self` and `other` is swapped.
+    /// This still works if `self` and `other` is swapped.
     /// # Returns
     /// Is intersecting
     #[must_use]
@@ -110,10 +130,10 @@ impl Hitbox {
 
         for crn in corners {
             let intersecting = self.point_intersects(crn);
-            if !intersecting {
-                return false;
+            if intersecting {
+                return true;
             }
         }
-        true
+        false
     }
 }
