@@ -1,7 +1,43 @@
-use std::ffi::CStr;
+use std::ffi::{CStr, CString};
 
 use gl::types;
 use ultraviolet::{Mat4, Vec2};
+
+use crate::tile::tilemesh::TILEMESH_LENGTH;
+
+/// Compiles the sprite [`Shader`].
+/// # Returns
+/// The compiled shader program
+pub fn compile_sprite_shader() -> Shader {
+    let frag_source = CString::new(include_str!("shader/sprite.frag"))
+        .expect("sprite frag shader failed to compile");
+    let vert_source = CString::new(include_str!("shader/sprite.vert"))
+        .expect("sprite vert shader failed to compile");
+
+    let shader = Shader::new(&frag_source, &vert_source);
+    shader.use_prog();
+    shader.uniformi_name(c"texture0", 0);
+
+    shader
+}
+
+/// Compiles the tilemap [`Shader`].
+/// # Returns
+/// The compiled shader program
+pub fn compile_tilemap_shader() -> Shader {
+    let frag_source =
+        CString::new(include_str!("shader/tile.frag")).expect("tile frag shader failed to compile");
+    let vert_source =
+        CString::new(include_str!("shader/tile.vert")).expect("tile vert shader failed to compile");
+
+    let shader = Shader::new(&frag_source, &vert_source);
+    shader.use_prog();
+    shader.uniformi_name(c"atlas", 0);
+    shader.uniformi_name(c"tilemap", 1);
+    shader.uniformi_name(c"tile_length", TILEMESH_LENGTH);
+
+    shader
+}
 
 /// A shader; A program used to draw pixels from a mesh.
 pub struct Shader(u32);

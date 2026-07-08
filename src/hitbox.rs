@@ -1,6 +1,7 @@
 use ultraviolet::Vec2;
 
 /// An axis aligned box used for collision
+#[derive(Debug, Default, Clone, Copy)]
 pub struct Hitbox {
     /// The min point or top-left position
     pub min: Vec2,
@@ -13,15 +14,17 @@ impl Hitbox {
     /// # Parameters
     /// - `min`: the min point or top-left position,
     /// - `max`: the max point
+    /// # Note
+    /// If `min > max`, then min and max are swapped.
     /// # Returns
-    /// Returns [`Some`], if `min <= max`.
+    /// `self`
     #[must_use]
-    pub fn new(min: Vec2, max: Vec2) -> Option<Self> {
-        if min.min_by_component(max) != min {
-            return None;
+    pub fn new(min: Vec2, max: Vec2) -> Self {
+        if min.min_by_component(max) == min {
+            Self { min, max }
+        } else {
+            Self { min: max, max: min }
         }
-
-        Some(Self { min, max })
     }
 
     /// The center of `self`.
@@ -34,6 +37,33 @@ impl Hitbox {
     #[must_use]
     pub fn size(&self) -> Vec2 {
         self.max - self.min
+    }
+
+    /// Sets the position of `self`.
+    /// # Parameters
+    /// - `pos`: the new position
+    pub fn set_position(&mut self, pos: Vec2) {
+        let size = self.size();
+        self.min = pos;
+        self.max = pos + size;
+    }
+
+    /// Sets the size of `self`.
+    ///
+    /// To keep the center of `self`, then use [`Self::set_centered_size`].
+    /// # Parameters
+    /// - `size`: the new size
+    pub fn set_size(&mut self, size: Vec2) {
+        self.max = self.min + size;
+    }
+
+    /// Sets the size of `self`, and centers `self`.
+    /// # Parameters
+    /// - `size`: the new size
+    pub fn set_centered_size(&mut self, size: Vec2) {
+        let center = self.center();
+        self.min = center - size / 2.0;
+        self.max = center + size / 2.0;
     }
 
     /// Is `point` intersecting `self`.
@@ -49,25 +79,41 @@ impl Hitbox {
             && point.y <= self.max.y
     }
 
+    /// Gets the corners of `self`, in the order:
+    /// - top-right,
+    /// - top-left,
+    /// - bottom-right,
+    /// - bottom-left
+    /// # Returns
+    /// An array of corners
+    #[must_use]
+    pub fn corners(&self) -> [Vec2; 4] {
+        let size = self.size();
+        [
+            self.min,
+            self.min + Vec2::new(size.x, 0.0),
+            self.min + Vec2::new(0.0, size.y),
+            self.max,
+        ]
+    }
+
     /// Is `other` intersecting `self`.
     /// # Parameters
     /// - `other`: the other hitbox
     /// # Note
-    /// This should still work if `self` and `other` is swapped.
+    /// This still work if `self` and `other` is swapped.
     /// # Returns
     /// Is intersecting
     #[must_use]
     pub fn hitbox_intersects(&self, other: &Self) -> bool {
-        let size = other.size();
+        let corners = other.corners();
 
-        let corner0 = other.min;
-        let corner1 = other.min + Vec2::new(size.x, 0.0);
-        let corner2 = other.min + Vec2::new(0.0, size.y);
-        let corner3 = other.max;
-
-        self.point_intersects(corner0)
-            || self.point_intersects(corner1)
-            || self.point_intersects(corner2)
-            || self.point_intersects(corner3)
+        for crn in corners {
+            let intersecting = self.point_intersects(crn);
+            if !intersecting {
+                return false;
+            }
+        }
+        true
     }
 }

@@ -1,13 +1,14 @@
 use std::{error, fmt, ptr};
 
-use ultraviolet::Vec2;
+use ultraviolet::{IVec2, Vec2};
 
 use crate::{
     graphics::{
         Shader,
         drawable::{Drawable, create_quad_vao},
     },
-    tile::tiledef::Atlas,
+    hitbox::Hitbox,
+    tile::tiledef::{Atlas, TileDef},
 };
 
 /// The integer type used for storing tile's IDs.
@@ -19,6 +20,19 @@ pub const TILEMESH_LENGTH: i32 = 10;
 ///
 /// This value should be equal to `TILEMESH_LENGTH * TILEMESH_LENGTH`.
 pub const TILEMESH_AREA: i32 = TILEMESH_LENGTH * TILEMESH_LENGTH;
+
+/// The transform scale of the tile mesh.
+pub const TILEMESH_SCALE: f32 = 2.0;
+
+/// A tile inside of a [`TileMesh`].
+pub struct Tile<'a> {
+    /// The definition of `self`.
+    pub def: &'a TileDef,
+    /// The index of `self`.
+    pub index: usize,
+    /// The tile coordinates in of `self`.
+    pub coord: IVec2,
+}
 
 /// A mesh rendering tiles from an [`TileMesh::atlas`] texture.
 pub struct TileMesh<'a> {
@@ -90,7 +104,7 @@ impl<'a> TileMesh<'a> {
         self.create_tilemap_texture();
 
         // vao, vbo and ebo
-        let quad = create_quad_vao(Vec2::one() * 2.0);
+        let quad = create_quad_vao(Vec2::one() * TILEMESH_SCALE);
         self.vao = quad.vao;
         self.vbo = quad.vbo;
         self.ebo = quad.ebo;
@@ -108,15 +122,51 @@ impl<'a> TileMesh<'a> {
         &self.tile_data
     }
 
-    /// Gets `Self`'s tile data, as a mutable slice.
-    /// # Lifetime
-    /// For performance, the tile data is returned as a mutable slice.
-    ///
-    /// To own the tile slice: use `to_owned()`.
+    /// Gets the hitbox of the tilemesh
     /// # Returns
-    /// A mutable slice of [`TileID`].
-    pub fn get_tile_data_mut(&'a mut self) -> &'a mut [TileID] {
-        &mut self.tile_data
+    /// Hitbox
+    pub fn hitbox() -> Hitbox {
+        let min = Vec2::one() * -TILEMESH_SCALE / 2.0;
+        let max = Vec2::one() * TILEMESH_SCALE / 2.0;
+        Hitbox::new(min, max)
+    }
+
+    /// Gets the tile coordinate from a global position.
+    /// # Parameters
+    /// - `pos`: the global position
+    /// # Returns
+    /// The tile coord, returning [`None`] when `pos` is not in bounds.
+    pub fn get_coord_from_pos(&self, pos: Vec2) -> Option<(IVec2, usize)> {
+        let hitbox = Self::hitbox();
+
+        if !hitbox.point_intersects(pos) {
+            return None;
+        }
+
+        let coord = (pos + hitbox.max) * (TILEMESH_LENGTH as f32) / 2.0;
+        let coord = IVec2::new(coord.x as i32, coord.y as i32);
+
+        let index = self.atlas.get_index_from_coord(coord)?;
+        Some((coord, index))
+    }
+
+    /// Gets a tile from a global position.
+    /// # Parameters
+    /// - `pos`: the global position
+    /// # Returns
+    /// A tile with:
+    /// - [`TileDef`],
+    /// - `coord`,
+    /// - `index`
+    /// Returns [`None`], `pos` is out of range.
+    pub fn get_tile_from_pos(&'a self, pos: Vec2) -> Option<Tile<'a>> {
+        let (coord, index) = self.get_coord_from_pos(pos)?;
+
+        let id = self.get_tile_data()[index];
+
+        let def = self.atlas.get_def_from_id(id)?;
+
+        Some(Tile { def, index, coord })
     }
 }
 
@@ -132,10 +182,6 @@ impl Drawable for TileMesh<'_> {
             // Tilemap
             gl::ActiveTexture(gl::TEXTURE1);
             gl::BindTexture(gl::TEXTURE_BUFFER, self.tile_texture);
-
-            shader.uniformi_name(c"atlas", 0);
-            shader.uniformi_name(c"tilemap", 1);
-            shader.uniformi_name(c"tile_length", TILEMESH_LENGTH);
 
             gl::BindVertexArray(self.vao);
             gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, ptr::null());

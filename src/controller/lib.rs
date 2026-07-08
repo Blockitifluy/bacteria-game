@@ -47,7 +47,12 @@ impl MoveDir {
     /// movement direction normalized
     #[must_use]
     pub fn total_direction(&self) -> Vec2 {
-        self.total_direction_unnormalized().normalized()
+        let dir = self.total_direction_unnormalized();
+        if dir == Vec2::zero() {
+            Vec2::zero()
+        } else {
+            dir.normalized()
+        }
     }
 
     /// The unnormalised movement direction.

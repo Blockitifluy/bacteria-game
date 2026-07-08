@@ -1,6 +1,7 @@
 //! Bacteria is a single player top-down survival game, where you are on a mission to rescue a ship with an anomaly roaming the area. Your mission: eliminate it or take it with you.
 #![warn(clippy::complexity)]
 #![warn(clippy::correctness)]
+#![warn(clippy::suspicious)]
 #![warn(clippy::nursery)]
 #![warn(clippy::pedantic)]
 #![warn(clippy::style)]
@@ -13,8 +14,7 @@ extern crate gl;
 extern crate glfw;
 
 use std::{
-    collections::HashMap,
-    ffi::{CStr, CString, c_void},
+    ffi::{CStr, c_void},
     ptr,
 };
 
@@ -23,11 +23,15 @@ use ultraviolet::{UVec2, Vec2};
 
 use crate::{
     controller::{Controller, player::create_player},
-    graphics::{Drawable, Shader, texture::Texture},
+    graphics::{
+        Drawable,
+        shader::{compile_sprite_shader, compile_tilemap_shader},
+        texture::Texture,
+    },
     sprite::Sprite,
     tile::{
-        tiledef::{Atlas, TileDef},
-        tilemesh::{TILEMESH_AREA, TILEMESH_LENGTH, TileID, TileMesh},
+        tiledef::load_atlas,
+        tilemesh::{TILEMESH_AREA, TileID, TileMesh},
     },
 };
 
@@ -157,59 +161,11 @@ fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
     (glfw, window, events)
 }
 
-fn load_atlas(atlas_texture: &Texture) -> (Atlas<'_>, HashMap<String, TileDef>) {
-    let atlas = Atlas::from_texture(atlas_texture, TILEMESH_LENGTH, TILEMESH_LENGTH);
-
-    let defs = HashMap::from([
-        (
-            "empty".to_owned(),
-            TileDef {
-                atlas_index: 0,
-                is_collidable: false,
-            },
-        ),
-        (
-            "test_blue".to_owned(),
-            TileDef {
-                atlas_index: 1,
-                is_collidable: false,
-            },
-        ),
-    ]);
-
-    (atlas, defs)
-}
-
-fn make_sprite_shader() -> Shader {
-    let frag_source = CString::new(include_str!("graphics/shader/sprite.frag"))
-        .expect("sprite frag shader failed to compile");
-    let vert_source = CString::new(include_str!("graphics/shader/sprite.vert"))
-        .expect("sprite vert shader failed to compile");
-
-    let sprite_shader = Shader::new(&frag_source, &vert_source);
-    sprite_shader.use_prog();
-    sprite_shader.uniformi_name(c"texture0", 0);
-
-    sprite_shader
-}
-
-fn make_tilemap_shader() -> Shader {
-    let frag_source = CString::new(include_str!("graphics/shader/tile.frag"))
-        .expect("tile frag shader failed to compile");
-    let vert_source = CString::new(include_str!("graphics/shader/tile.vert"))
-        .expect("tile vert shader failed to compile");
-
-    let tilemap_shader = Shader::new(&frag_source, &vert_source);
-    tilemap_shader.use_prog();
-
-    tilemap_shader
-}
-
 fn gen_checker() -> Vec<TileID> {
     let mut checker = Vec::with_capacity(TILEMESH_AREA as usize);
 
     for i in 0..TILEMESH_AREA {
-        checker.push((i % 2 + 1) as TileID);
+        checker.push((i % 3) as TileID);
     }
 
     checker
@@ -239,15 +195,15 @@ fn main() {
 
     let atlas_texture =
         Texture::from_bytes(include_bytes!("resources/ship_atlas.png"), true).unwrap();
-    let (atlas, _tile_defs) = load_atlas(&atlas_texture);
+    let atlas = load_atlas(&atlas_texture);
 
     // Sprite
     println!("\n sprite shader:");
-    let sprite_shader = make_sprite_shader();
+    let sprite_shader = compile_sprite_shader();
 
     // Tilemap
     println!("\n tilemap shader:");
-    let tilemap_shader = make_tilemap_shader();
+    let tilemap_shader = compile_tilemap_shader();
 
     let tilemesh = TileMesh::new(&atlas, gen_checker()).expect("couldn't generate tilemesh");
 
@@ -276,7 +232,7 @@ fn main() {
         window.swap_buffers();
 
         unsafe {
-            gl::ClearColor(1.0, 0.0, 1.0, 1.0);
+            gl::ClearColor(0.0, 0.0, 0.0, 1.0);
             gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
         }
 

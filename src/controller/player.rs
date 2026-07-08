@@ -11,7 +11,7 @@ use ultraviolet::{Mat4, Vec2};
 /// Creates a new player
 /// # Parameters
 /// - `texture`: the texture assigned to the player sprite
-/// # Return
+/// # Returns
 /// The player controller
 #[must_use]
 pub fn create_player(texture: &Texture) -> PlayerController<'_> {
@@ -46,13 +46,13 @@ pub struct PlayerController<'a> {
 
 impl PlayerController<'_> {
     fn move_player(&mut self, context: &GameContext) {
-        let direction = self.move_dir.total_direction_unnormalized();
+        let direction = self.move_dir.total_direction();
         let f_delta = context.delta as f32;
 
         if direction == Vec2::zero() {
             self.current_speed = 0f32.max(self.acceleration.mul_add(-f_delta, self.current_speed));
         } else {
-            let move_dir = direction.normalized() * self.current_speed * f_delta;
+            let move_dir = direction * self.current_speed * f_delta;
 
             self.current_speed = self
                 .max_speed
