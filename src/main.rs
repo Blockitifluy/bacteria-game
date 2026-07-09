@@ -183,6 +183,7 @@ pub struct GameContext<'a> {
     pub window_events: Vec<WindowEvent>,
     /// The current size of the window
     pub window_size: UVec2,
+    /// The current tile mesh.
     pub tilemesh: TileMesh<'a>,
 }
 

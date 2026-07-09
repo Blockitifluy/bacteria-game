@@ -67,7 +67,7 @@ impl PlayerController<'_> {
         let player_center = self.hitbox.center();
         for hitbox in self
             .hitbox
-            .is_intersecting_any_hitbox(&context.tilemesh.get_hitboxes())
+            .is_intersecting_any_hitbox(context.tilemesh.get_hitboxes())
         {
             let center = hitbox.center();
 

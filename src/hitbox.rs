@@ -145,7 +145,8 @@ impl Hitbox {
     /// - `hitboxes`: the hitboxes to be checked for intersection
     /// # Returns
     /// The intersecting [`Hitbox`]s.
-    pub fn is_intersecting_any_hitbox(&self, hitboxes: &[Hitbox]) -> Vec<Hitbox> {
+    #[must_use]
+    pub fn is_intersecting_any_hitbox(&self, hitboxes: &[Self]) -> Vec<Self> {
         hitboxes
             .iter()
             .copied()

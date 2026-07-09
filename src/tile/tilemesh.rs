@@ -44,6 +44,7 @@ pub struct TileMesh<'a> {
     tile_texture: u32,
     tile_buffer: u32,
     tile_data: Vec<TileID>,
+    tile_hitboxes: Vec<Hitbox>,
 }
 
 impl<'a> TileMesh<'a> {
@@ -69,7 +70,9 @@ impl<'a> TileMesh<'a> {
             vbo: 0,
             ebo: 0,
             tile_data,
+            tile_hitboxes: Vec::new(),
         };
+        mesh.gen_hitboxes();
         mesh.assign_buffers();
 
         Ok(mesh)
@@ -138,14 +141,10 @@ impl<'a> TileMesh<'a> {
         Hitbox::new(min, max)
     }
 
-    /// Gets all the [`Hitbox`]es of all collidable tiles.
-    /// # Returns
-    /// A vec of [`Hitbox`]es.
-    #[must_use]
-    pub fn get_hitboxes(&self) -> Vec<Hitbox> {
-        // PERF: cache hitboxes and use Octrees
+    fn gen_hitboxes(&mut self) {
+        // PERF: merge hitboxes if next to eachother
         let size = Self::size_of_tile();
-        let mut r = Vec::with_capacity(64);
+        let mut hitboxes = Vec::with_capacity(64);
 
         for (i, tileid) in self.get_tile_data().iter().enumerate() {
             let Some(tile) = self.atlas.defs.get(tileid) else {
@@ -161,11 +160,22 @@ impl<'a> TileMesh<'a> {
             };
 
             let hitbox = Hitbox::new(pos, pos + size);
-            r.push(hitbox);
+            hitboxes.push(hitbox);
         }
 
-        r.shrink_to_fit();
-        r
+        self.tile_hitboxes = hitboxes;
+    }
+
+    /// Gets tiles hitboxes in `self`.
+    /// # Lifetime
+    /// This function uses a lifetime slice for optimisation.
+    ///
+    /// To get a [`vec`] of the return, use `.to_owned()`.
+    /// # Returns
+    /// A slice of [`Hitbox`]es.
+    #[must_use]
+    pub fn get_hitboxes(&'a self) -> &'a [Hitbox] {
+        &self.tile_hitboxes
     }
 
     /// Gets the global position from an index.
