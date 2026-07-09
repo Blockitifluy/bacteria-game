@@ -49,7 +49,9 @@ pub struct PlayerController<'a> {
 }
 
 impl PlayerController<'_> {
-    pub fn hitbox(&self) -> Hitbox {
+    /// The hitbox of the player
+    #[must_use]
+    pub const fn hitbox(&self) -> Hitbox {
         self.hitbox
     }
 
@@ -57,6 +59,25 @@ impl PlayerController<'_> {
         self.player_sprite.position += diff;
         self.camera.view = Mat4::identity().translated(&-self.player_sprite.position.xyz());
         self.hitbox.set_center(self.player_sprite.position);
+    }
+
+    fn push_out_of_hitboxes(&mut self, context: &GameContext) {
+        let mut dir = Vec2::zero();
+
+        let player_center = self.hitbox.center();
+        for hitbox in self
+            .hitbox
+            .is_intersecting_any_hitbox(&context.tilemesh.get_hitboxes())
+        {
+            let center = hitbox.center();
+
+            dir += player_center - center;
+        }
+
+        if dir != Vec2::zero() {
+            let norm_dir = dir.normalized();
+            self.change_position(norm_dir * 0.025);
+        }
     }
 
     fn move_player(&mut self, context: &GameContext) {
@@ -72,6 +93,7 @@ impl PlayerController<'_> {
                 .max_speed
                 .min(self.acceleration.mul_add(f_delta, self.current_speed));
             self.change_position(move_dir);
+            self.push_out_of_hitboxes(context);
         }
     }
 }

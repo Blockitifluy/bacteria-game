@@ -122,6 +122,8 @@ impl<'a> TileMesh<'a> {
         &self.tile_data
     }
 
+    /// Gets the size of a single tile.
+    #[must_use]
     pub fn size_of_tile() -> Vec2 {
         Vec2::one() * TILEMESH_SCALE / TILEMESH_LENGTH as f32
     }
@@ -136,13 +138,17 @@ impl<'a> TileMesh<'a> {
         Hitbox::new(min, max)
     }
 
+    /// Gets all the [`Hitbox`]es of all collidable tiles.
+    /// # Returns
+    /// A vec of [`Hitbox`]es.
+    #[must_use]
     pub fn get_hitboxes(&self) -> Vec<Hitbox> {
         // PERF: cache hitboxes and use Octrees
         let size = Self::size_of_tile();
         let mut r = Vec::with_capacity(64);
 
         for (i, tileid) in self.get_tile_data().iter().enumerate() {
-            let Some(tile) = self.atlas.defs.get(&tileid) else {
+            let Some(tile) = self.atlas.defs.get(tileid) else {
                 continue;
             };
 
@@ -162,6 +168,12 @@ impl<'a> TileMesh<'a> {
         r
     }
 
+    /// Gets the global position from an index.
+    /// # Parameters
+    /// - `i`: the index of the tile
+    /// # Returns
+    /// The global position, returning [`None`] when `pos` is not in bounds.
+    #[must_use]
     pub fn index_to_pos(&self, i: usize) -> Option<Vec2> {
         let coord = self.atlas.index_to_coord(i)?;
         self.coord_to_pos(coord)
@@ -187,6 +199,14 @@ impl<'a> TileMesh<'a> {
         Some((coord_i, index))
     }
 
+    /// Gets the global position from the coordinate.
+    /// # Parameters
+    /// - `coord`: the coordinate
+    /// # Note
+    /// Gets the bottom-left corner of the tile.
+    /// # Returns
+    /// The global position, returning [`None`] when `coord` is not in bounds.
+    #[must_use]
     pub fn coord_to_pos(&self, coord: IVec2) -> Option<Vec2> {
         let hitbox = Self::hitbox();
 

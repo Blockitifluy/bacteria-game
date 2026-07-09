@@ -31,7 +31,7 @@ use crate::{
     sprite::Sprite,
     tile::{
         tiledef::load_atlas,
-        tilemesh::{TILEMESH_AREA, TILEMESH_LENGTH, TileID, TileMesh},
+        tilemesh::{TILEMESH_AREA, TileID, TileMesh},
     },
 };
 
@@ -174,7 +174,7 @@ fn gen_checker() -> Vec<TileID> {
 /// The current context of the game.
 ///
 /// Shouldn't be changed by a [`Controller`].
-pub struct GameContext {
+pub struct GameContext<'a> {
     /// The time between frames
     pub delta: f64,
     /// The current events of the frame.
@@ -183,9 +183,11 @@ pub struct GameContext {
     pub window_events: Vec<WindowEvent>,
     /// The current size of the window
     pub window_size: UVec2,
+    pub tilemesh: TileMesh<'a>,
 }
 
-impl GameContext {
+impl GameContext<'_> {
+    /// Resets the game context for a new frame.
     pub fn reset(&mut self) {
         self.window_events.clear();
     }
@@ -226,6 +228,7 @@ fn main() {
         delta: 0.0,
         window_events: Vec::<WindowEvent>::new(),
         window_size: WINDOW_SIZE,
+        tilemesh,
     };
 
     while !window.should_close() {
@@ -250,7 +253,7 @@ fn main() {
 
         tilemap_shader.use_prog();
         tilemap_shader.uniform_mat4_name(c"view", player.camera.view);
-        tilemesh.draw(&tilemap_shader);
+        game_context.tilemesh.draw(&tilemap_shader);
 
         glfw.poll_events();
         for (_, event) in glfw::flush_messages(&events) {
@@ -271,12 +274,6 @@ fn main() {
         }
 
         player.update(&game_context);
-        let hitboxes = tilemesh.get_hitboxes();
-        for hit in hitboxes {
-            if hit.hitbox_intersects(&player.hitbox()) {
-                println!("intersecting {:?}", hit.center());
-            }
-        }
         game_context.reset();
     }
 }

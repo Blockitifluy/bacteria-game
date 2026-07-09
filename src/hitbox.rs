@@ -47,6 +47,9 @@ impl Hitbox {
         (self.min + self.max) / 2.0
     }
 
+    /// Sets the center of `self`.
+    /// # Parameters
+    /// - `center`: the new center
     pub fn set_center(&mut self, center: Vec2) {
         let size = self.size();
         self.min = center - size / 2.0;
@@ -135,5 +138,18 @@ impl Hitbox {
             }
         }
         false
+    }
+
+    /// Checks if any `hitboxes` intersects with `self`.
+    /// # Parameters
+    /// - `hitboxes`: the hitboxes to be checked for intersection
+    /// # Returns
+    /// The intersecting [`Hitbox`]s.
+    pub fn is_intersecting_any_hitbox(&self, hitboxes: &[Hitbox]) -> Vec<Hitbox> {
+        hitboxes
+            .iter()
+            .copied()
+            .filter(|hit| hit.hitbox_intersects(self))
+            .collect()
     }
 }
