@@ -247,13 +247,13 @@ fn main() {
         }
 
         sprite_shader.use_prog();
-        sprite_shader.uniform_mat4_name(c"view", player.camera.view);
+        sprite_shader.set_uniform(c"view", player.camera.view);
 
         test_object.draw(&sprite_shader);
         player.draw(&sprite_shader);
 
         tilemap_shader.use_prog();
-        tilemap_shader.uniform_mat4_name(c"view", player.camera.view);
+        tilemap_shader.set_uniform(c"view", player.camera.view);
         game_context.tilemesh.draw(&tilemap_shader);
 
         glfw.poll_events();

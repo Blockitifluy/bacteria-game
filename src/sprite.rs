@@ -136,10 +136,10 @@ impl Drawable for Sprite<'_> {
         unsafe {
             shader.use_prog();
 
-            shader.uniformf_name(c"rotation", self.rotation);
-            shader.uniform2f_name(c"scale", self.scale);
-            shader.uniform2f_name(c"position", self.position);
-            shader.uniformi_name(c"z_index", self.z_index);
+            shader.set_uniform(c"rotation", self.rotation);
+            shader.set_uniform(c"scale", self.scale);
+            shader.set_uniform(c"position", self.position);
+            shader.set_uniform(c"z_index", self.z_index);
 
             gl::ActiveTexture(gl::TEXTURE0);
             gl::BindTexture(gl::TEXTURE_2D, self.texture.0);

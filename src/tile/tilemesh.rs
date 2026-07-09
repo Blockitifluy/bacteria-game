@@ -72,7 +72,7 @@ impl<'a> TileMesh<'a> {
             tile_data,
             tile_hitboxes: Vec::new(),
         };
-        mesh.gen_hitboxes();
+        mesh.gen_hitboxes(false); // TODO: enable optimisations later
         mesh.assign_buffers();
 
         Ok(mesh)
@@ -141,7 +141,7 @@ impl<'a> TileMesh<'a> {
         Hitbox::new(min, max)
     }
 
-    fn gen_hitboxes(&mut self) {
+    fn gen_hitboxes(&mut self, optimise: bool) {
         // PERF: merge hitboxes if next to eachother
         let size = Self::size_of_tile();
         let mut hitboxes = Vec::with_capacity(64);
@@ -164,6 +164,50 @@ impl<'a> TileMesh<'a> {
         }
 
         self.tile_hitboxes = hitboxes;
+        if optimise {
+            self.optimise_hitboxes();
+        }
+    }
+
+    fn optimise_hitboxes(&mut self) {
+        let mut i = 0;
+        let mut changed = true;
+
+        println!("old len: {}", self.tile_hitboxes.len());
+        while changed {
+            changed = false;
+            loop {
+                let Some(other_hitbox) = self.tile_hitboxes.get(i + 1).copied() else {
+                    break;
+                };
+
+                let Some(hitbox) = self.tile_hitboxes.get_mut(i) else {
+                    break;
+                };
+                // FIX: doesn't merge properly
+                let expanded = hitbox.expanded(&other_hitbox);
+                let ex_area = expanded.area();
+                let comb_area = hitbox.area() + other_hitbox.area();
+
+                if (ex_area - comb_area).abs() < 0.1 {
+                    println!(
+                        "hitbox_area: {}\nhitother: {}\nex {}",
+                        hitbox.area(),
+                        other_hitbox.area(),
+                        expanded.area()
+                    );
+                    *hitbox = expanded;
+                    self.tile_hitboxes.remove(i + 1);
+                    changed = true;
+                } else {
+                    i += 1;
+                    println!("i: {i}");
+                }
+            }
+            i = 0;
+        }
+        println!("new len: {}", self.tile_hitboxes.len());
+        println!("hitboxes: {:?}", self.tile_hitboxes);
     }
 
     /// Gets tiles hitboxes in `self`.

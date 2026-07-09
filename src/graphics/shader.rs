@@ -19,7 +19,7 @@ pub fn compile_sprite_shader() -> Shader {
 
     let shader = Shader::new(&frag_source, &vert_source);
     shader.use_prog();
-    shader.uniformi_name(c"texture0", 0);
+    shader.set_uniform(c"texture0", 0);
 
     shader
 }
@@ -38,9 +38,9 @@ pub fn compile_tilemap_shader() -> Shader {
 
     let shader = Shader::new(&frag_source, &vert_source);
     shader.use_prog();
-    shader.uniformi_name(c"atlas", 0);
-    shader.uniformi_name(c"tilemap", 1);
-    shader.uniformi_name(c"tile_length", TILEMESH_LENGTH);
+    shader.set_uniform(c"atlas", 0);
+    shader.set_uniform(c"tilemap", 1);
+    shader.set_uniform(c"tile_length", TILEMESH_LENGTH);
 
     shader
 }
@@ -139,52 +139,72 @@ impl Shader {
         unsafe { gl::GetUniformLocation(self.0, name.as_ptr()) }
     }
 
-    /// Sets the integer uniform (`name`) to `value`.
+    /// Sets the uniform (`name`) to `value`.
     /// # Parameters
     /// - `name`: the name of the uniform
-    /// - `value`: the value that to uniform is set to
-    #[inline]
-    pub fn uniformi_name(&self, name: &CStr, value: i32) {
-        unsafe {
-            gl::Uniform1i(self.get_uniform_location(name), value);
-        }
+    /// - `value`: the new value
+    pub fn set_uniform(&self, name: &CStr, value: impl ShaderUniform) {
+        value.set_to_uniform_named(self, name);
     }
 
-    /// Sets the float uniform (`name`) to `value`.
+    /// Sets the uniform (`location`) to `value`.
+    /// # Parameters
+    /// - `location`: the location of the uniform
+    /// - `value`: the new value
+    pub fn set_uniform_loc(&self, location: gl::types::GLint, value: impl ShaderUniform) {
+        value.set_to_uniform(location);
+    }
+}
+
+/// Marks a value that can be assigned to a [`Shader`]'s uniform.
+/// # Note
+/// Using the [`Shader::set_uniform`] and [`Shader::set_uniform_loc`], is prefered than uses the
+/// trait functions directly.
+pub trait ShaderUniform
+where
+    Self: Sized,
+{
+    /// Sets the uniform (`location`) to `self`.
+    /// # Parameters
+    /// - `location`: the location of the uniform
+    fn set_to_uniform(self, location: gl::types::GLint);
+
+    /// Sets the uniform (`location`) to `self`.
     /// # Parameters
     /// - `name`: the name of the uniform
-    /// - `value`: the value that to uniform is set to
-    #[inline]
-    pub fn uniformf_name(&self, name: &CStr, value: f32) {
+    fn set_to_uniform_named(self, shader: &Shader, name: &CStr) {
+        self.set_to_uniform(shader.get_uniform_location(name));
+    }
+}
+
+impl ShaderUniform for i32 {
+    fn set_to_uniform(self, location: gl::types::GLint) {
         unsafe {
-            gl::Uniform1f(self.get_uniform_location(name), value);
+            gl::Uniform1i(location, self);
         }
     }
+}
 
-    /// Sets the [`Vec2`] uniform (`name`) to `value`.
-    /// # Parameters
-    /// - `name`: the name of the uniform
-    /// - `value`: the value that to uniform is set to
-    #[inline]
-    pub fn uniform2f_name(&self, name: &CStr, value: Vec2) {
+impl ShaderUniform for f32 {
+    fn set_to_uniform(self, location: gl::types::GLint) {
         unsafe {
-            gl::Uniform2f(self.get_uniform_location(name), value.x, value.y);
+            gl::Uniform1f(location, self);
         }
     }
+}
 
-    #[inline]
-    /// Sets the integer uniform (`name`) to `value`.
-    /// # Parameters
-    /// - `name`: the name of the uniform
-    /// - `value`: the value that to uniform is set to
-    pub fn uniform_mat4_name(&self, name: &CStr, value: Mat4) {
+impl ShaderUniform for Vec2 {
+    fn set_to_uniform(self, location: gl::types::GLint) {
         unsafe {
-            gl::UniformMatrix4fv(
-                self.get_uniform_location(name),
-                1,
-                gl::FALSE,
-                value.as_ptr(),
-            );
+            gl::Uniform2f(location, self.x, self.y);
+        }
+    }
+}
+
+impl ShaderUniform for Mat4 {
+    fn set_to_uniform(self, location: gl::types::GLint) {
+        unsafe {
+            gl::UniformMatrix4fv(location, 1, gl::FALSE, self.as_ptr());
         }
     }
 }
