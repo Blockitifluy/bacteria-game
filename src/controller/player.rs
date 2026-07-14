@@ -1,6 +1,5 @@
 use crate::{
     GameContext,
-    camera::Camera,
     controller::{Controller, MoveDir},
     graphics::{Drawable, Texture},
     hitbox::Hitbox,
@@ -31,6 +30,13 @@ pub fn create_player(texture: &Texture) -> PlayerController<'_> {
         hitbox,
         move_dir: MoveDir::default(),
     }
+}
+
+/// The camera
+#[derive(Default)]
+pub struct Camera {
+    /// The camera's transformation matrix.
+    pub view: Mat4,
 }
 
 /// Controllers the player sprite.

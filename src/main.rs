@@ -1,15 +1,19 @@
-//! Bacteria is a single player top-down survival game, where you are on a mission to rescue a ship with an anomaly roaming the area. Your mission: eliminate it or take it with you.
-#![warn(clippy::complexity)]
-#![warn(clippy::correctness)]
-#![warn(clippy::suspicious)]
-#![warn(clippy::nursery)]
-#![warn(clippy::pedantic)]
-#![warn(clippy::style)]
-#![allow(clippy::cast_possible_truncation)]
-#![allow(clippy::struct_excessive_bools)]
-#![allow(clippy::cast_precision_loss)]
-#![allow(clippy::cast_possible_wrap)]
-#![warn(missing_docs)]
+#![doc = include_str!("../README.md")]
+#![warn(
+    clippy::complexity,
+    clippy::correctness,
+    clippy::suspicious,
+    clippy::nursery,
+    clippy::pedantic,
+    clippy::style,
+    missing_docs
+)]
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::struct_excessive_bools,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_wrap
+)]
 extern crate gl;
 extern crate glfw;
 
@@ -36,9 +40,7 @@ use crate::{
     },
 };
 
-/// Game camera
-pub mod camera;
-/// Collision hitbox
+/// Defines hitboxes / AABB (axis aligned bounding box) used for collisions.
 pub mod hitbox;
 /// A sprite used for rendering moving objects.
 pub mod sprite;

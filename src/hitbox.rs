@@ -1,6 +1,8 @@
 use ultraviolet::Vec2;
 
-/// An axis aligned box used for collision
+/// An AABB (axis aligned bounding box) used for collision
+///
+/// This has a limitation of lack of rotation.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Hitbox {
     /// The min point or top-left position
@@ -54,6 +56,7 @@ impl Hitbox {
     /// - `other`: the [`Hitbox`] that `self` expands by.
     /// # Returns
     /// Copy expanded
+    #[must_use]
     pub fn expanded(self, other: &Self) -> Self {
         let mut expanded = self;
         expanded.expand(other);
@@ -84,6 +87,7 @@ impl Hitbox {
     /// The area of `self`'s size.
     /// # Returns
     /// The area
+    #[must_use]
     pub fn area(&self) -> f32 {
         let size = self.size();
         size.x * size.y

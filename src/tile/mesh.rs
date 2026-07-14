@@ -169,13 +169,9 @@ impl<'a> TileMesh<'a> {
         println!("old len: {}", self.tile_hitboxes.len());
         while changed {
             changed = false;
-            loop {
-                let Some(other_hitbox) = self.tile_hitboxes.get(i + 1).copied() else {
-                    break;
-                };
-
+            while let Some(other_hitbox) = self.tile_hitboxes.get(i + 1).copied() {
                 let Some(hitbox) = self.tile_hitboxes.get_mut(i) else {
-                    break;
+                    continue;
                 };
                 // FIX: doesn't merge properly
                 let expanded = hitbox.expanded(&other_hitbox);

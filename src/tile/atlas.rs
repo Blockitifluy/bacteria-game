@@ -57,11 +57,9 @@ impl<'a> Atlas<'a> {
     #[must_use]
     pub fn index_to_coord(&self, i: usize) -> Option<IVec2> {
         #[allow(clippy::cast_sign_loss)]
-        const USIZE_LENGTH: usize = TILEMESH_LENGTH as usize;
+        let coord = i_to_vec(i, TILEMESH_LENGTH);
 
-        let coord = i_to_vec(i, USIZE_LENGTH as i32);
-
-        if coord.x as usize >= USIZE_LENGTH {
+        if coord.x >= TILEMESH_LENGTH {
             None
         } else {
             Some(coord)
@@ -79,7 +77,7 @@ impl<'a> Atlas<'a> {
 
         #[allow(clippy::cast_sign_loss)]
         if i <= TILEMESH_AREA as usize {
-            Some(i as usize)
+            Some(i)
         } else {
             None
         }

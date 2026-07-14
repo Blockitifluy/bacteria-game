@@ -20,7 +20,7 @@ pub struct TileDef {
 }
 
 macro_rules! add_defs {
-    ($($name:ident, $id:literal, $doc:literal, $($prop:ident: $value:expr),*);*) => {
+    ($($name:ident, $id:literal, $doc:literal, $($prop:ident: $value:expr),*);*;) => {
         /// Creates a atlas from the parameter `atlas_texture`.
         /// # Parameters
         /// - `atlas_texture`: the atlas texture
@@ -46,5 +46,5 @@ macro_rules! add_defs {
 add_defs!(
     NONE, 0, "nothing", is_collidable: false;
     WALL, 1, "a metal wall", is_collidable: true;
-    FLOOR, 2, "a metal floor", is_collidable: false
+    FLOOR, 2, "a metal floor", is_collidable: false;
 );
