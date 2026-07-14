@@ -3,7 +3,7 @@ use std::ffi::{CStr, CString};
 use gl::types;
 use ultraviolet::{Mat4, Vec2};
 
-use crate::tile::tilemesh::TILEMESH_LENGTH;
+use crate::tile::atlas::TILEMESH_LENGTH;
 
 /// Compiles the sprite [`Shader`].
 /// # Panics

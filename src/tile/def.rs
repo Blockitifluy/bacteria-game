@@ -1,0 +1,50 @@
+use std::collections::HashMap;
+
+use crate::{
+    Texture,
+    tile::atlas::{Atlas, TileID},
+};
+
+/// A hashmap defining all [`TileDef`].
+pub type DefMap = HashMap<TileID, TileDef>;
+
+/// The definition for the tile.
+#[derive(Debug)]
+pub struct TileDef {
+    /// The texture index of the [`Atlas`].
+    pub atlas_index: i32,
+    /// Is the tile collidable
+    pub is_collidable: bool,
+    /// The name of the tile.
+    pub name: &'static str,
+}
+
+macro_rules! add_defs {
+    ($($name:ident, $id:literal, $doc:literal, $($prop:ident: $value:expr),*);*) => {
+        /// Creates a atlas from the parameter `atlas_texture`.
+        /// # Parameters
+        /// - `atlas_texture`: the atlas texture
+        /// # Returns
+        /// The atlas texture
+        #[must_use]
+        pub fn load_atlas(atlas_texture: &Texture) -> Atlas<'_> {
+            let defs = HashMap::from([
+                $(($id, TileDef { atlas_index: $id, name: stringify!($name), $($prop: $value)* }),)*
+            ]);
+
+            Atlas::new(atlas_texture, defs)
+        }
+
+
+        $(
+            #[doc = $doc]
+            pub const $name: i32 = $id;
+        )*
+    };
+}
+
+add_defs!(
+    NONE, 0, "nothing", is_collidable: false;
+    WALL, 1, "a metal wall", is_collidable: true;
+    FLOOR, 2, "a metal floor", is_collidable: false
+);

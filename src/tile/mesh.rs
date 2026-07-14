@@ -8,18 +8,11 @@ use crate::{
         drawable::{Drawable, create_quad_vao},
     },
     hitbox::Hitbox,
-    tile::tiledef::{Atlas, TileDef},
+    tile::{
+        atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH, TileID},
+        def::TileDef,
+    },
 };
-
-/// The integer type used for storing tile's IDs.
-pub type TileID = i16;
-
-/// The dimensions of the [`TileMesh`]. In terms of tiles as measurement.
-pub const TILEMESH_LENGTH: i32 = 10;
-/// The area of the [`TileMesh`]. In terms of tiles as measurement.
-///
-/// This value should be equal to `TILEMESH_LENGTH * TILEMESH_LENGTH`.
-pub const TILEMESH_AREA: i32 = TILEMESH_LENGTH * TILEMESH_LENGTH;
 
 /// The transform scale of the tile mesh.
 pub const TILEMESH_SCALE: f32 = 2.0;

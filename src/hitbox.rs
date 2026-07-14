@@ -1,19 +1,5 @@
 use ultraviolet::Vec2;
 
-fn max_comp(a: Vec2, b: Vec2) -> Vec2 {
-    Vec2 {
-        x: a.x.max(b.x),
-        y: a.y.max(b.y),
-    }
-}
-
-fn min_comp(a: Vec2, b: Vec2) -> Vec2 {
-    Vec2 {
-        x: a.x.min(b.x),
-        y: a.y.min(b.y),
-    }
-}
-
 /// An axis aligned box used for collision
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Hitbox {
@@ -55,12 +41,19 @@ impl Hitbox {
         }
     }
 
+    /// Expands `self` by other.
+    /// # Parameters
+    /// - `other`: the [`Hitbox`] that `self` expands by.
     pub fn expand(&mut self, other: &Self) {
-        // FIX: error probably in these 2 lines
         self.min = self.min.min_by_component(other.min);
         self.max = self.max.max_by_component(other.max);
     }
 
+    /// Creates a [`Hitbox`] that is `self` expanded by other.
+    /// # Parameters
+    /// - `other`: the [`Hitbox`] that `self` expands by.
+    /// # Returns
+    /// Copy expanded
     pub fn expanded(self, other: &Self) -> Self {
         let mut expanded = self;
         expanded.expand(other);
@@ -88,6 +81,9 @@ impl Hitbox {
         self.max - self.min
     }
 
+    /// The area of `self`'s size.
+    /// # Returns
+    /// The area
     pub fn area(&self) -> f32 {
         let size = self.size();
         size.x * size.y

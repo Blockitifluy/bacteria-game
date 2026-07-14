@@ -30,8 +30,9 @@ use crate::{
     },
     sprite::Sprite,
     tile::{
-        tiledef::load_atlas,
-        tilemesh::{TILEMESH_AREA, TileID, TileMesh},
+        atlas::{TILEMESH_AREA, TileID},
+        def::load_atlas,
+        mesh::TileMesh,
     },
 };
 
@@ -64,10 +65,14 @@ pub mod controller {
 }
 /// Tile related objects.
 pub mod tile {
-    /// Definitions for an object and an tile atlas texture.
-    pub mod tiledef;
+    /// an tile atlas texture.
+    pub mod atlas;
+    /// Definitions for an object
+    pub mod def;
     /// The tilemesh. Used to render tiles.
-    pub mod tilemesh;
+    pub mod mesh;
+    /// Utility functions.
+    pub mod util;
 }
 
 extern "system" fn debug_callback(

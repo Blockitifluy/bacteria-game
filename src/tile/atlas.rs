@@ -1,36 +1,22 @@
-use std::collections::HashMap;
-
 use ultraviolet::IVec2;
 
 use crate::{
     graphics::Texture,
-    tile::tilemesh::{TILEMESH_AREA, TILEMESH_LENGTH, TileID},
+    tile::{
+        def::{DefMap, TileDef},
+        util::{i_to_vec, vec_to_i},
+    },
 };
 
-/// Creates a atlas from the parameter `atlas_texture`.
-/// # Parameters
-/// - `atlas_texture`: the atlas texture
-/// # Returns
-/// The atlas texture
-#[must_use]
-pub fn load_atlas(atlas_texture: &Texture) -> Atlas<'_> {
-    macro_rules! tiledef {
-        ($index:literal, $($prop:ident: $val:expr),*) => {
-            ($index, TileDef { atlas_index: $index, $($prop: $val,)*})
-        };
-    }
+/// The integer type used for storing tile's IDs.
+pub type TileID = i16;
 
-    let defs = HashMap::from([
-        tiledef!(0, is_collidable: false, name: "none"),
-        tiledef!(1, is_collidable: true, name: "wall"),
-        tiledef!(2, is_collidable: false, name: "metal-floor"),
-    ]);
-
-    Atlas::new(atlas_texture, defs)
-}
-
-/// A hashmap defining all [`TileDef`].
-pub type DefMap = HashMap<TileID, TileDef>;
+/// The dimensions of the [`TileMesh`]. In terms of tiles as measurement.
+pub const TILEMESH_LENGTH: i32 = 10;
+/// The area of the [`TileMesh`]. In terms of tiles as measurement.
+///
+/// This value should be equal to `TILEMESH_LENGTH * TILEMESH_LENGTH`.
+pub const TILEMESH_AREA: i32 = TILEMESH_LENGTH * TILEMESH_LENGTH;
 
 /// A texture representing a tile atlas.
 #[derive(Debug)]
@@ -69,17 +55,16 @@ impl<'a> Atlas<'a> {
     /// # Returns
     /// The tile coordinate, returns [`None`] if the index is out of range.
     #[must_use]
-    pub const fn index_to_coord(&self, i: usize) -> Option<IVec2> {
+    pub fn index_to_coord(&self, i: usize) -> Option<IVec2> {
         #[allow(clippy::cast_sign_loss)]
         const USIZE_LENGTH: usize = TILEMESH_LENGTH as usize;
 
-        let row = i % USIZE_LENGTH;
-        let column = i / USIZE_LENGTH;
+        let coord = i_to_vec(i, USIZE_LENGTH as i32);
 
-        if column >= USIZE_LENGTH {
+        if coord.x as usize >= USIZE_LENGTH {
             None
         } else {
-            Some(IVec2::new(row as i32, column as i32))
+            Some(coord)
         }
     }
 
@@ -90,10 +75,10 @@ impl<'a> Atlas<'a> {
     /// The index, returns [`None`] if coord in out of range.
     #[must_use]
     pub const fn coord_to_index(&self, coord: IVec2) -> Option<usize> {
-        let i = coord.x + coord.y * TILEMESH_LENGTH;
+        let i = vec_to_i(coord, TILEMESH_AREA);
 
         #[allow(clippy::cast_sign_loss)]
-        if i <= TILEMESH_AREA {
+        if i <= TILEMESH_AREA as usize {
             Some(i as usize)
         } else {
             None
@@ -109,15 +94,4 @@ impl<'a> Atlas<'a> {
     pub fn get_def_from_id(&self, id: TileID) -> Option<&TileDef> {
         self.defs.get(&id)
     }
-}
-
-/// The definition for the tile.
-#[derive(Debug)]
-pub struct TileDef {
-    /// The texture index of the [`Atlas`].
-    pub atlas_index: i32,
-    /// Is the tile collidable
-    pub is_collidable: bool,
-    /// The name of the tile, formated in `kebab-case`.
-    pub name: &'static str,
 }
