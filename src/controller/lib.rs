@@ -1,6 +1,6 @@
 use ultraviolet::Vec2;
 
-use crate::{GameContext, hitbox::Hitbox};
+use crate::GameContext;
 
 fn bool_to_f32(x: bool) -> f32 {
     i32::from(x) as f32
@@ -71,6 +71,9 @@ pub trait Controller {
     /// - `context`: the unmutable game context
     fn update(&mut self, context: &GameContext);
 
+    /// Sets the position of the [`Controller`].
+    /// # Parameters
+    /// - `new`: the new position that the [`Controller`] is set to
     fn set_position(&mut self, new: Vec2);
 }
 

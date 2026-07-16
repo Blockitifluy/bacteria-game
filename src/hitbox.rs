@@ -89,6 +89,12 @@ impl Hitbox {
         self.max = center + size / 2.0;
     }
 
+    /// Creates a [`Hitbox`] that is `self` centered at `center`
+    /// # Parameters
+    /// - `center`: the new center
+    /// # Returns
+    /// The centered [`Hitbox`]
+    #[must_use]
     pub fn centered(self, center: Vec2) -> Self {
         let mut hit = self;
         hit.set_center(center);
@@ -101,6 +107,12 @@ impl Hitbox {
         self.max - self.min
     }
 
+    /// Creates a [`Hitbox`] that is sized to `size`.
+    /// # Parameters
+    /// - `size`: the new size
+    /// # Returns
+    /// The sized [`Hitbox`]
+    #[must_use]
     pub fn sized(self, size: Vec2) -> Self {
         let mut hit = self;
         hit.set_size(size);
@@ -116,6 +128,12 @@ impl Hitbox {
         size.x * size.y
     }
 
+    /// Creates a [`Hitbox`] that is positioned at `pos`.
+    /// # Parameters
+    /// - `pos`: the new position
+    /// # Returns
+    /// The positioned [`Hitbox`]
+    #[must_use]
     pub fn positioned(self, pos: Vec2) -> Self {
         let mut hit = self;
         hit.set_position(pos);
@@ -149,6 +167,12 @@ impl Hitbox {
         self.max = center + size / 2.0;
     }
 
+    /// Creates a [`Hitbox`] that is centered and sized to `size`.
+    /// # Parameters
+    /// - `size`: the new position
+    /// # Returns
+    /// The centered size [`Hitbox`]
+    #[must_use]
     pub fn centered_size(self, size: Vec2) -> Self {
         let mut hit = self;
         hit.set_centered_size(size);

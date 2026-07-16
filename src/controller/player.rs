@@ -17,8 +17,9 @@ use ultraviolet::{Mat4, Vec2};
 pub fn create_player(texture: &Texture) -> PlayerController<'_> {
     let start_pos = Vec2::new(0.0, 1.5);
 
-    let mut camera = Camera::default();
-    camera.view = Mat4::identity().translated(&-start_pos.xyz());
+    let camera = Camera {
+        view: Mat4::identity().translated(&-start_pos.xyz()),
+    };
     let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.125);
 
     let mut sprite = Sprite::new_from_texture(texture);
