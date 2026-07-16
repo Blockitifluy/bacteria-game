@@ -12,7 +12,7 @@ pub struct Hitbox {
 }
 
 impl Hitbox {
-    /// Creates a new Hitbox.
+    /// Creates a new [`Hitbox`].
     /// # Parameters
     /// - `min`: the min point or top-left position,
     /// - `max`: the max point
@@ -29,7 +29,18 @@ impl Hitbox {
         }
     }
 
-    /// Creates a new Hitbox from a `pos` and `size`.
+    /// Creates a new [`Hitbox`] from a position and size.
+    /// # Parameters
+    /// - `pos`: the position,
+    /// - `size`: the size
+    /// # Returns
+    /// `self`
+    #[must_use]
+    pub fn from_size(pos: Vec2, size: Vec2) -> Self {
+        Self::new(pos, pos + size)
+    }
+
+    /// Creates a new [`Hitbox`] from a `pos` and `size`.
     /// # Parameters
     /// - `pos`: the position,
     /// - `size`: the centered size
@@ -78,10 +89,22 @@ impl Hitbox {
         self.max = center + size / 2.0;
     }
 
+    pub fn centered(self, center: Vec2) -> Self {
+        let mut hit = self;
+        hit.set_center(center);
+        hit
+    }
+
     /// The size of `self`
     #[must_use]
     pub fn size(&self) -> Vec2 {
         self.max - self.min
+    }
+
+    pub fn sized(self, size: Vec2) -> Self {
+        let mut hit = self;
+        hit.set_size(size);
+        hit
     }
 
     /// The area of `self`'s size.
@@ -91,6 +114,12 @@ impl Hitbox {
     pub fn area(&self) -> f32 {
         let size = self.size();
         size.x * size.y
+    }
+
+    pub fn positioned(self, pos: Vec2) -> Self {
+        let mut hit = self;
+        hit.set_position(pos);
+        hit
     }
 
     /// Sets the position of `self`.
@@ -120,6 +149,12 @@ impl Hitbox {
         self.max = center + size / 2.0;
     }
 
+    pub fn centered_size(self, size: Vec2) -> Self {
+        let mut hit = self;
+        hit.set_centered_size(size);
+        hit
+    }
+
     /// Is `point` intersecting `self`.
     /// # Parameters
     /// - `point`: a point
@@ -134,10 +169,10 @@ impl Hitbox {
     }
 
     /// Gets the corners of `self`, in the order:
-    /// - top-right,
     /// - top-left,
-    /// - bottom-right,
-    /// - bottom-left
+    /// - top-right,
+    /// - bottom-left,
+    /// - bottom-right
     /// # Returns
     /// An array of corners
     #[must_use]

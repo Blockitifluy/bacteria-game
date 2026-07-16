@@ -1,6 +1,6 @@
 use ultraviolet::Vec2;
 
-use crate::GameContext;
+use crate::{GameContext, hitbox::Hitbox};
 
 fn bool_to_f32(x: bool) -> f32 {
     i32::from(x) as f32
@@ -70,6 +70,8 @@ pub trait Controller {
     /// # Parameters
     /// - `context`: the unmutable game context
     fn update(&mut self, context: &GameContext);
+
+    fn set_position(&mut self, new: Vec2);
 }
 
 /// Handles the speed of a [`Controller`].

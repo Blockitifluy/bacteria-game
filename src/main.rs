@@ -12,7 +12,8 @@
     clippy::cast_possible_truncation,
     clippy::struct_excessive_bools,
     clippy::cast_precision_loss,
-    clippy::cast_possible_wrap
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
 )]
 extern crate gl;
 extern crate glfw;

@@ -15,11 +15,15 @@ use ultraviolet::{Mat4, Vec2};
 /// The player controller
 #[must_use]
 pub fn create_player(texture: &Texture) -> PlayerController<'_> {
-    let camera = Camera::default();
-    let hitbox = Hitbox::from_center(Vec2::zero(), Vec2::one() * 0.125);
+    let start_pos = Vec2::new(0.0, 1.5);
+
+    let mut camera = Camera::default();
+    camera.view = Mat4::identity().translated(&-start_pos.xyz());
+    let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.125);
 
     let mut sprite = Sprite::new_from_texture(texture);
     sprite.scale = Vec2::new(0.2, 0.2);
+    sprite.position = start_pos;
 
     PlayerController {
         max_speed: 1.0,
@@ -61,10 +65,18 @@ impl PlayerController<'_> {
         self.hitbox
     }
 
-    fn change_position(&mut self, diff: Vec2) {
-        self.sprite.position += diff;
-        self.camera.view = Mat4::identity().translated(&-self.sprite.position.xyz());
-        self.hitbox.set_center(self.sprite.position);
+    fn move_and_slide(&mut self, context: &GameContext, move_dir: Vec2) {
+        let mut moved_hit = self
+            .hitbox
+            .centered(self.sprite.position + Vec2::new(move_dir.x, 0.0));
+        if context.tilemesh.is_colliding(&moved_hit).is_none() {
+            self.set_position(self.sprite.position + Vec2::new(move_dir.x, 0.0));
+        }
+
+        moved_hit.set_center(self.sprite.position + Vec2::new(0.0, move_dir.y));
+        if context.tilemesh.is_colliding(&moved_hit).is_none() {
+            self.set_position(self.sprite.position + Vec2::new(0.0, move_dir.y));
+        }
     }
 
     fn move_player(&mut self, context: &GameContext) {
@@ -75,7 +87,7 @@ impl PlayerController<'_> {
         if dir != Vec2::zero() {
             let move_dir = dir * self.current_speed * f_delta;
 
-            self.change_position(move_dir);
+            self.move_and_slide(context, move_dir);
         }
     }
 }
@@ -105,6 +117,12 @@ impl Controller for PlayerController<'_> {
         }
 
         self.move_player(context);
+    }
+
+    fn set_position(&mut self, new: Vec2) {
+        self.sprite.position = new;
+        self.camera.view = Mat4::identity().translated(&-self.sprite.position.xyz());
+        self.hitbox.set_center(self.sprite.position);
     }
 }
 

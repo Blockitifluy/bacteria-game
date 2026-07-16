@@ -144,6 +144,8 @@ impl<'a> TileMesh<'a> {
     /// - [`TileMeshError::InvalidRect`]: `tile_data` is less than the area of the rectangle,
     /// - [`TileMeshError::ModifyOutOfRange`]: returned when start + `tile_data` are is
     ///   greater than [`TILEMESH_AREA`].
+    /// # Panics
+    /// If this panics there is a major error inside the function.
     /// # Note
     /// This doesn't set with a row basis. Use [`modify_tiles_rect`] instead.
     pub fn modify_tiles_rect(
@@ -231,6 +233,46 @@ impl<'a> TileMesh<'a> {
         self.vao = quad.vao;
         self.vbo = quad.vbo;
         self.ebo = quad.ebo;
+    }
+
+    /// Checks if a hitbox is colliding with `hitbox`.
+    /// # Parameters
+    /// - `hitbox`: the hitbox
+    /// # Returns
+    /// Returns [`Some`], when colliding with a tile and returns the index of the tile;
+    /// else returns [`None`], when its not colliding with a tile.
+    #[must_use]
+    pub fn is_colliding(&self, hitbox: &Hitbox) -> Option<usize> {
+        // credits: Jonathan Whiting https://jonathanwhiting.com/tutorial/collision/
+        if !Self::hitbox().hitbox_intersects(hitbox) {
+            return None;
+        }
+
+        let tile_size = Self::size_of_tile();
+
+        for i in self
+            .tile_data
+            .iter()
+            .enumerate()
+            .filter(|x| {
+                self.atlas
+                    .get_def_from_id(*x.1)
+                    .is_some_and(|y| y.is_collidable)
+            })
+            .map(|x| x.0)
+        {
+            let Some(tile_pos) = self.index_to_pos(i) else {
+                continue;
+            };
+
+            let tile_box = Hitbox::from_size(tile_pos, tile_size);
+
+            if tile_box.hitbox_intersects(hitbox) {
+                return Some(i);
+            }
+        }
+
+        None
     }
 
     /// Gets tiles collisions in `self`.
