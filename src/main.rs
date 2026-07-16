@@ -26,7 +26,7 @@ use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 use ultraviolet::{UVec2, Vec2};
 
 use crate::{
-    controller::{Controller, player::create_player},
+    controller::{Controller, bacteria::create_bacteria, player::create_player},
     graphics::{
         Drawable,
         shader::{compile_sprite_shader, compile_tilemap_shader},
@@ -42,7 +42,7 @@ use crate::{
 
 /// Defines hitboxes / AABB (axis aligned bounding box) used for collisions.
 pub mod hitbox;
-/// A sprite used for rendering moving objects.
+/// A sprite used for rendering interactable objects that can move with the use of [`Controller`]s.
 pub mod sprite;
 /// Module related to rendering graphics.
 pub mod graphics {
@@ -57,10 +57,31 @@ pub mod graphics {
     /// A 2D texture
     pub mod texture;
 }
-/// Module relating controlling sprites
+/// Module relating controlling [`Sprite`]s
 pub mod controller {
     pub use lib::*;
 
+    macro_rules! speed_cont_impl {
+        ($t:ty) => {
+            impl SpeedCont for $t {
+                fn accelerate(&mut self, dir: Vec2, f_delta: f32) {
+                    self.current_speed = if dir == Vec2::zero() {
+                        0f32.max(self.acceleration.mul_add(-f_delta, self.current_speed))
+                    } else {
+                        self.max_speed
+                            .min(self.acceleration.mul_add(f_delta, self.current_speed))
+                    }
+                }
+
+                fn current_speed(&self) -> f32 {
+                    self.current_speed
+                }
+            }
+        };
+    }
+
+    /// Controlling the bacteria sprite
+    pub mod bacteria;
     mod lib;
     /// Controlling the player sprite
     pub mod player;
@@ -225,6 +246,8 @@ fn main() {
 
     // Loading Sprites
     let mut player = create_player(&test_texture);
+    let mut bacteria = create_bacteria(&test_texture);
+    bacteria.move_goal = Some(Vec2::new(10.0, 0.0));
 
     let mut test_object = Sprite::new_from_texture(&test_texture);
     test_object.z_index = 1;
@@ -258,6 +281,7 @@ fn main() {
 
         test_object.draw(&sprite_shader);
         player.draw(&sprite_shader);
+        bacteria.draw(&sprite_shader);
 
         tilemap_shader.use_prog();
         tilemap_shader.set_uniform(c"view", player.camera.view);
@@ -282,6 +306,7 @@ fn main() {
         }
 
         player.update(&game_context);
+        bacteria.update(&game_context);
         game_context.reset();
     }
 }

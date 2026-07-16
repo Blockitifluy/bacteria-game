@@ -11,6 +11,7 @@ use crate::{
     tile::{
         atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH, TileID},
         def::TileDef,
+        util::{vec_to_i, xy_to_i},
     },
 };
 
@@ -37,7 +38,7 @@ pub struct TileMesh<'a> {
     tile_texture: u32,
     tile_buffer: u32,
     tile_data: Vec<TileID>,
-    tile_hitboxes: Vec<Hitbox>,
+    collision_map: Vec<bool>,
 }
 
 impl<'a> TileMesh<'a> {
@@ -63,12 +64,138 @@ impl<'a> TileMesh<'a> {
             vbo: 0,
             ebo: 0,
             tile_data,
-            tile_hitboxes: Vec::new(),
+            collision_map: Vec::new(),
         };
-        mesh.gen_hitboxes(false); // TODO: enable optimisations later
+        mesh.gen_collisions();
         mesh.assign_buffers();
 
         Ok(mesh)
+    }
+
+    /// Overwrites tiles starting from `start` with `tile_data`.
+    /// # Parameters
+    /// - `start`: the start of overwritting,
+    /// - `tile_data`: the tile data,
+    /// - `regen`: regenerate hitboxes
+    /// # Returns
+    /// `()`
+    /// # Errors
+    /// - [`TileMeshError::ModifyOutOfRange`]: returned when start + `tile_data` are is
+    ///   greater than [`TILEMESH_AREA`].
+    /// # Note
+    /// This doesn't set with a row basis. Use [`modify_tiles_rect`] instead.
+    pub fn modify_tiles(
+        &mut self,
+        start: usize,
+        tile_data: &[TileID],
+        regen: bool,
+    ) -> Result<(), TileMeshError> {
+        if (0..TILEMESH_AREA as usize).contains(&(start + tile_data.len())) {
+            return Err(TileMeshError::ModifyOutOfRange {
+                start,
+                len: tile_data.len(),
+            });
+        }
+
+        // Updating struct data
+        self.tile_data
+            .splice(start..tile_data.len(), tile_data.iter().copied());
+
+        // Updating GPU data
+        unsafe {
+            gl::BindBuffer(gl::TEXTURE_BUFFER, self.tile_buffer);
+            gl::BufferSubData(
+                gl::TEXTURE_BUFFER,
+                start.cast_signed(),
+                std::mem::size_of_val(tile_data).cast_signed(),
+                tile_data.as_ptr().cast(),
+            );
+            gl::BindBuffer(gl::TEXTURE_BUFFER, 0);
+        }
+
+        // Regenerating hitboxes
+        if regen {
+            self.gen_collisions();
+        }
+
+        Ok(())
+    }
+
+    /// Overwrites all tiles with `tile_data`.
+    /// # Parameters
+    /// - `tile_data`: the tile data,
+    /// - `regen`: regenerate hitboxes
+    /// # Panics
+    /// If this panics there is a major error inside the function.
+    pub fn modify_all_tiles(&mut self, tile_data: &[TileID], regen: bool) {
+        self.modify_tiles(0, tile_data, regen)
+            .expect("modify out of range for modify_all_tiles");
+    }
+
+    /// Overwrites tiles on a row by row basis with `tile_data` starting at `top_left`.
+    /// # Parameters
+    /// - `tile_data`: the tile data,
+    /// - `top_left`: the top left of the rect,
+    /// - `row_size`: the size of the row,
+    /// - `regen`: regenerate hitboxes
+    /// # Returns
+    /// `()`
+    /// # Errors
+    /// - [`TileMeshError::InvalidRect`]: `tile_data` is less than the area of the rectangle,
+    /// - [`TileMeshError::ModifyOutOfRange`]: returned when start + `tile_data` are is
+    ///   greater than [`TILEMESH_AREA`].
+    /// # Note
+    /// This doesn't set with a row basis. Use [`modify_tiles_rect`] instead.
+    pub fn modify_tiles_rect(
+        &mut self,
+        tile_data: &[TileID],
+        top_left: IVec2,
+        row_size: i32,
+        regen: bool,
+    ) -> Result<(), TileMeshError> {
+        let (width, height) = (row_size, tile_data.len() as i32 / row_size);
+
+        // Invalid rect check
+        if (width * height) as usize > tile_data.len() {
+            return Err(TileMeshError::InvalidRect);
+        }
+
+        let real_start = vec_to_i(top_left, row_size);
+
+        // Out of range check
+        let bottom_left_index = xy_to_i(top_left.x + width, top_left.y + height, row_size);
+        if bottom_left_index < TILEMESH_AREA as usize {
+            return Err(TileMeshError::ModifyOutOfRange {
+                start: real_start,
+                len: tile_data.len(),
+            });
+        }
+
+        for r in 0..height {
+            let real_row = r + top_left.y;
+            let start = xy_to_i(top_left.x, real_row, TILEMESH_LENGTH);
+            self.modify_tiles(start, &tile_data[start..start + row_size as usize], false)
+                .expect("errors return when prechecks happen");
+        }
+
+        if regen {
+            self.gen_collisions();
+        }
+
+        Ok(())
+    }
+
+    fn gen_collisions(&mut self) {
+        self.collision_map = self
+            .tile_data
+            .iter()
+            .copied()
+            .map(|t| {
+                self.atlas
+                    .get_def_from_id(t)
+                    .is_some_and(|x| x.is_collidable)
+            })
+            .collect();
     }
 
     fn create_tilemap_texture(&mut self) {
@@ -106,6 +233,18 @@ impl<'a> TileMesh<'a> {
         self.ebo = quad.ebo;
     }
 
+    /// Gets tiles collisions in `self`.
+    /// # Lifetime
+    /// This function uses a lifetime slice for optimisation.
+    ///
+    /// To get a [`vec`] of the return, use `.to_owned()`.
+    /// # Returns
+    /// A slice of booleans.
+    #[must_use]
+    pub fn get_collisions(&'a self) -> &'a [bool] {
+        &self.collision_map
+    }
+
     /// Gets `Self`'s tile data, as a slice.
     /// # Lifetime
     /// For performance, the tile data is returned as a slice.
@@ -132,83 +271,6 @@ impl<'a> TileMesh<'a> {
         let min = Vec2::one() * -TILEMESH_SCALE / 2.0;
         let max = Vec2::one() * TILEMESH_SCALE / 2.0;
         Hitbox::new(min, max)
-    }
-
-    fn gen_hitboxes(&mut self, optimise: bool) {
-        // PERF: merge hitboxes if next to eachother
-        let size = Self::size_of_tile();
-        let mut hitboxes = Vec::with_capacity(64);
-
-        for (i, tileid) in self.get_tile_data().iter().enumerate() {
-            let Some(tile) = self.atlas.defs.get(tileid) else {
-                continue;
-            };
-
-            if !tile.is_collidable {
-                continue;
-            }
-
-            let Some(pos) = self.index_to_pos(i) else {
-                continue;
-            };
-
-            let hitbox = Hitbox::new(pos, pos + size);
-            hitboxes.push(hitbox);
-        }
-
-        self.tile_hitboxes = hitboxes;
-        if optimise {
-            self.optimise_hitboxes();
-        }
-    }
-
-    fn optimise_hitboxes(&mut self) {
-        let mut i = 0;
-        let mut changed = true;
-
-        println!("old len: {}", self.tile_hitboxes.len());
-        while changed {
-            changed = false;
-            while let Some(other_hitbox) = self.tile_hitboxes.get(i + 1).copied() {
-                let Some(hitbox) = self.tile_hitboxes.get_mut(i) else {
-                    continue;
-                };
-                // FIX: doesn't merge properly
-                let expanded = hitbox.expanded(&other_hitbox);
-                let ex_area = expanded.area();
-                let comb_area = hitbox.area() + other_hitbox.area();
-
-                if (ex_area - comb_area).abs() < 0.1 {
-                    println!(
-                        "hitbox_area: {}\nhitother: {}\nex {}",
-                        hitbox.area(),
-                        other_hitbox.area(),
-                        expanded.area()
-                    );
-                    *hitbox = expanded;
-                    self.tile_hitboxes.remove(i + 1);
-                    changed = true;
-                } else {
-                    i += 1;
-                    println!("i: {i}");
-                }
-            }
-            i = 0;
-        }
-        println!("new len: {}", self.tile_hitboxes.len());
-        println!("hitboxes: {:?}", self.tile_hitboxes);
-    }
-
-    /// Gets tiles hitboxes in `self`.
-    /// # Lifetime
-    /// This function uses a lifetime slice for optimisation.
-    ///
-    /// To get a [`vec`] of the return, use `.to_owned()`.
-    /// # Returns
-    /// A slice of [`Hitbox`]es.
-    #[must_use]
-    pub fn get_hitboxes(&'a self) -> &'a [Hitbox] {
-        &self.tile_hitboxes
     }
 
     /// Gets the global position from an index.
@@ -308,14 +370,29 @@ impl Drawable for TileMesh<'_> {
 /// Errors relating to [`TileMesh`].
 #[derive(Debug)]
 pub enum TileMeshError {
-    /// Returns when [`TileMesh::tile_data`]'s length is not equal to [`TILEMESH_AREA`]
+    /// Returns when [`TileMesh::tile_data`]'s length is not equal to [`TILEMESH_AREA`].
     InvalidSize,
+    /// Returns when trying to assign tiles out range of the area or is less than 0.
+    ModifyOutOfRange {
+        /// The start
+        start: usize,
+        /// The length
+        len: usize,
+    },
+    /// An invalid rectangle that's length is less the area
+    InvalidRect,
 }
 
 impl fmt::Display for TileMeshError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        use TileMeshError::{InvalidRect, InvalidSize, ModifyOutOfRange};
         match self {
-            Self::InvalidSize => write!(f, "invalid size for tiles"),
+            InvalidSize => write!(f, "invalid size for tiles"),
+            ModifyOutOfRange { start, len } => write!(
+                f,
+                "tried to modify tile data out of range (start: {start}, length: {len})"
+            ),
+            InvalidRect => writeln!(f, "invalid rectangle"),
         }
     }
 }

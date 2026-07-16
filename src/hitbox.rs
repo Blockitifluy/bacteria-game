@@ -160,6 +160,10 @@ impl Hitbox {
     /// Is intersecting
     #[must_use]
     pub fn hitbox_intersects(&self, other: &Self) -> bool {
+        self.priv_intersects(other) || other.priv_intersects(self)
+    }
+
+    fn priv_intersects(&self, other: &Self) -> bool {
         let corners = other.corners();
 
         for crn in corners {

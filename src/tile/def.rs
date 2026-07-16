@@ -19,6 +19,15 @@ pub struct TileDef {
     pub name: &'static str,
 }
 
+/// A macro defining all tiles.
+/// # Example
+/// ```norun
+/// add_defs!(
+/// // ..
+/// // Name, unique ID, description, parameters;
+/// NEW_TILE, 10, "this is a new tile", /* for parameters, look at `TileDef` */;
+/// )
+/// ```
 macro_rules! add_defs {
     ($($name:ident, $id:literal, $doc:literal, $($prop:ident: $value:expr),*);*;) => {
         /// Creates a atlas from the parameter `atlas_texture`.

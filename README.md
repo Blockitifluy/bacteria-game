@@ -1,6 +1,6 @@
 # Bacteria
 
-Bacteria is a single player top-down survival game, where you are on a mission to rescue a ship with an anomaly roaming the area. Your mission: eliminate it or take it with you.
+> Bacteria is a single player top-down survival game, where you are on a mission to rescue a ship with an anomaly roaming the area. Your mission: eliminate it or take it with you.
 
 ## Building
 
@@ -51,9 +51,18 @@ To add more tiles go to [tile/def.rs](src/tile/def.rs) and add this to `add_defs
 add_defs!(
   // ..
   // Name, unique ID, description, parameters;
-  NEW_TILE, 10, "this is a new tile", // for parameters, look at `TileDef`
+  NEW_TILE, 10, "this is a new tile", /* for parameters, look at `TileDef` */;
 )
 ```
+
+## TODOs
+
+- [ ] Testing
+- [ ] Pathfinding
+- [ ] Create Map
+  - [ ] --Generated maps-- (CANCELLED)
+- [ ] Items
+- [ ] Optimise Collision
 
 ## Credits
 

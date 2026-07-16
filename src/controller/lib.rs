@@ -71,3 +71,21 @@ pub trait Controller {
     /// - `context`: the unmutable game context
     fn update(&mut self, context: &GameContext);
 }
+
+/// Handles the speed of a [`Controller`].
+/// # Generics
+/// Requires `Self` to implement [`Controller`].
+pub trait SpeedCont
+where
+    Self: Controller,
+{
+    /// Accelerates the controller.
+    /// # Parameters
+    /// - `dir`: the direction of movement,
+    /// - `f_delta`: the delta
+    fn accelerate(&mut self, dir: Vec2, f_delta: f32);
+    /// Gets the current speed.
+    /// # Returns
+    /// The current speed
+    fn current_speed(&self) -> f32;
+}
