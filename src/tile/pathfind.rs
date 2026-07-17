@@ -4,7 +4,7 @@ use std::collections::{BinaryHeap, HashMap};
 
 use ultraviolet::{IVec2, Vec2};
 
-use crate::tile::{atlas::TILEMESH_LENGTH, mesh::TileMesh};
+use crate::tile::{atlas::TILEMESH_LENGTH, mesh::TileMesh, util::TileCoordinate};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Node {
@@ -17,7 +17,7 @@ struct Node {
 }
 
 impl Node {
-    fn f_cost(&self) -> i32 {
+    const fn f_cost(&self) -> i32 {
         self.g_cost + self.h_cost
     }
 }
@@ -117,7 +117,7 @@ fn get_neighbours(pos: IVec2, mesh: &TileMesh) -> Vec<IVec2> {
             let in_grid =
                 (0..TILEMESH_LENGTH).contains(&near.x) && (0..TILEMESH_LENGTH).contains(&near.y);
             if in_grid {
-                let Some(def) = mesh.get_def_at_coord(*near) else {
+                let Some(def) = mesh.get_def(*near) else {
                     return false;
                 };
                 !def.is_collidable
@@ -129,11 +129,11 @@ fn get_neighbours(pos: IVec2, mesh: &TileMesh) -> Vec<IVec2> {
 }
 
 // TODO: implement
-fn move_cost(_from: IVec2, _to: IVec2) -> i32 {
+const fn move_cost(_from: IVec2, _to: IVec2) -> i32 {
     1
 }
 
-fn manhattan_heuristic(pos: IVec2, goal: IVec2) -> i32 {
+const fn manhattan_heuristic(pos: IVec2, goal: IVec2) -> i32 {
     (pos.x - goal.x).abs() + (pos.y - goal.y).abs()
 }
 
@@ -145,15 +145,15 @@ fn manhattan_heuristic(pos: IVec2, goal: IVec2) -> i32 {
 /// # Returns
 /// Returns [`None`], when no path is found, but returns [`Some`] if a path has been found; with
 /// the positions.
-pub fn find_path(start: Vec2, goal: Vec2, mesh: &TileMesh) -> Option<Vec<Vec2>> {
-    let (start, _) = mesh.pos_to_coord(start)?;
-    let (goal, _) = mesh.pos_to_coord(goal)?;
+pub fn find_path<C: TileCoordinate>(start: C, goal: C, mesh: &TileMesh) -> Option<Vec<Vec2>> {
+    let start = start.to_coord(mesh)?;
+    let goal = goal.to_coord(mesh)?;
 
     let path = find_path_int(start, goal, mesh)?;
 
     Some(
         path.into_iter()
-            .filter_map(|coord| mesh.coord_to_pos(coord))
+            .filter_map(|coord| coord.to_global(mesh))
             .collect(),
     )
 }
@@ -166,7 +166,9 @@ pub fn find_path(start: Vec2, goal: Vec2, mesh: &TileMesh) -> Option<Vec<Vec2>> 
 /// # Returns
 /// Returns [`None`], when no path is found, but returns [`Some`] if a path has been found; with
 /// the positions.
-pub fn find_path_int(start: IVec2, goal: IVec2, mesh: &TileMesh) -> Option<Vec<IVec2>> {
+pub fn find_path_int<C: TileCoordinate>(start: C, goal: C, mesh: &TileMesh) -> Option<Vec<IVec2>> {
+    let start = start.to_coord(mesh)?;
+    let goal = goal.to_coord(mesh)?;
     a_star(
         start,
         goal,

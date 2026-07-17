@@ -2,10 +2,7 @@ use ultraviolet::IVec2;
 
 use crate::{
     graphics::Texture,
-    tile::{
-        def::{DefMap, TileDef},
-        util::{i_to_vec, vec_to_i},
-    },
+    tile::def::{DefMap, TileDef},
 };
 
 /// The integer type used for storing tile's IDs.
@@ -47,40 +44,6 @@ impl<'a> Atlas<'a> {
     pub fn get_pixel_dim(&self) -> IVec2 {
         let (width, height) = self.texture.get_texture_size();
         IVec2::new(width / TILEMESH_LENGTH, height / TILEMESH_LENGTH)
-    }
-
-    /// Gets the tile coordinate from the index.
-    /// # Parameters
-    /// - `i`: the index
-    /// # Returns
-    /// The tile coordinate, returns [`None`] if the index is out of range.
-    #[must_use]
-    pub fn index_to_coord(&self, i: usize) -> Option<IVec2> {
-        #[allow(clippy::cast_sign_loss)]
-        let coord = i_to_vec(i, TILEMESH_LENGTH);
-
-        if coord.x >= TILEMESH_LENGTH {
-            None
-        } else {
-            Some(coord)
-        }
-    }
-
-    /// Gets the index from the tile coordinate.
-    /// # Parameters
-    /// - `coord`: the tile's coordinate
-    /// # Returns
-    /// The index, returns [`None`] if coord in out of range.
-    #[must_use]
-    pub const fn coord_to_index(&self, coord: IVec2) -> Option<usize> {
-        let i = vec_to_i(coord, TILEMESH_LENGTH);
-
-        #[allow(clippy::cast_sign_loss)]
-        if i <= TILEMESH_AREA as usize {
-            Some(i)
-        } else {
-            None
-        }
     }
 
     /// Gets the [`TileDef`] from `id`.

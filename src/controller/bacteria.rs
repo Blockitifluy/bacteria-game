@@ -124,8 +124,10 @@ impl BacteriaController<'_> {
             self.move_to = Some(*point);
         }
 
-        if GoalState::ReachedGoal == self.move_to_goal(context) {
-            self.path.as_mut().map(|x| x.index += 1);
+        if GoalState::ReachedGoal == self.move_to_goal(context)
+            && let Some(path) = self.path.as_mut()
+        {
+            path.index += 1;
         }
     }
 }
