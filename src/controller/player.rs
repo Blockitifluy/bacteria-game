@@ -15,7 +15,7 @@ use ultraviolet::{Mat4, Vec2};
 /// The player controller
 #[must_use]
 pub fn create_player(texture: &Texture) -> PlayerController<'_> {
-    let start_pos = Vec2::new(0.0, 1.5);
+    let start_pos = Vec2::new(1.0, 0.5);
 
     let camera = Camera {
         view: Mat4::identity().translated(&-start_pos.xyz()),

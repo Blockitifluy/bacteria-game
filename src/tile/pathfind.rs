@@ -1,85 +1,90 @@
-use std::{
-    collections::{BinaryHeap, HashMap, HashSet},
-    hash::Hash,
-};
+use std::collections::{BinaryHeap, HashMap};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Node<C> {
+// credits: https://tuttlem.github.io/2024/11/06/a-star-pathfinding-algorithm.html
+
+use ultraviolet::{IVec2, Vec2};
+
+use crate::tile::{atlas::TILEMESH_LENGTH, mesh::TileMesh};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Node {
     /// The position of the node
-    pub pos: C,
-    /// The g-cost + h-cost (total estimated cost)
-    pub cost: u32,
-    /// Actual cost from start
-    pub g: u32,
-    /// Parent node position
-    pub parent: Option<C>,
+    pub pos: IVec2,
+    /// Cost from start to this node
+    pub g_cost: i32,
+    /// Estimated cost from this node to goal
+    pub h_cost: i32,
 }
 
-impl<C: Eq> PartialOrd for Node<C> {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        other.cost.partial_cmp(&self.cost)
+impl Node {
+    fn f_cost(&self) -> i32 {
+        self.g_cost + self.h_cost
     }
 }
 
-impl<C: Eq> Ord for Node<C> {
+impl Ord for Node {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        other.cost.cmp(&self.cost)
+        other.f_cost().cmp(&self.f_cost())
     }
 }
 
-pub fn a_star<C, Neighbours, Cost, Heuristic>(
-    start: C,
-    goal: C,
+impl PartialOrd for Node {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// The a-star pathfinding algorithm.
+/// # Parameters
+/// - `start`: the start position,
+/// - `goal`: the end goal,
+/// - `neighbours`: the neighbours function,
+/// - `cost`: the cost function,
+/// - `heuristic`: the heuristic function
+/// # Generic Parameters
+/// - `Neighbours`: Function to get valid neighbours,
+/// - `Cost`: The get the costs of a path,
+/// - `Heuristic`: Estimations
+/// # Returns
+/// Returns [`None`], when no path is found, but returns [`Some`] if a path has been found; with
+/// the positions.
+pub fn a_star<Neighbours, Cost, Heuristic>(
+    start: IVec2,
+    goal: IVec2,
     mut neighbours: Neighbours,
     mut cost: Cost,
     mut heuristic: Heuristic,
-) -> Option<Vec<C>>
+) -> Option<Vec<IVec2>>
 where
-    C: Eq + Hash + Clone + Copy,
-    Neighbours: FnMut(C) -> Vec<C>,
-    Cost: FnMut(C, C) -> u32,
-    Heuristic: FnMut(C, C) -> u32,
+    Neighbours: FnMut(IVec2) -> Vec<IVec2>,
+    Cost: FnMut(IVec2, IVec2) -> i32,
+    Heuristic: FnMut(IVec2, IVec2) -> i32,
 {
     let mut open_set = BinaryHeap::new();
-    let mut came_from: HashMap<C, C> = HashMap::new();
-    let mut g_score: HashMap<C, u32> = HashMap::new();
-    let mut closed_set: HashSet<C> = HashSet::new();
-
-    g_score.insert(start, 0);
+    let mut came_from = HashMap::new();
+    let mut g_costs = HashMap::new();
     open_set.push(Node {
         pos: start,
-        cost: heuristic(start, goal),
-        g: 0,
-        parent: None,
+        g_cost: 0,
+        h_cost: heuristic(start, goal),
     });
+    g_costs.insert(start, 0);
 
     while let Some(current) = open_set.pop() {
         if current.pos == goal {
-            return Some(reconstruct_path(came_from, start, goal));
+            return Some(reconstruct_path(&came_from, current.pos));
         }
 
-        if closed_set.contains(&current.pos) {
-            continue;
-        }
-        closed_set.insert(current.pos);
+        for neighbor in neighbours(current.pos) {
+            let tentative_g_cost = g_costs[&current.pos] + cost(current.pos, neighbor);
 
-        for next in neighbours(current.pos) {
-            if closed_set.contains(&next) {
-                continue;
-            }
-
-            let tentative_g = current.g + cost(current.pos, next);
-            let existing_g = g_score.get(&next).copied().unwrap_or(u32::MAX);
-
-            if tentative_g < existing_g {
-                came_from.insert(next, current.pos);
-                g_score.insert(next, tentative_g);
-                let f_score = tentative_g + heuristic(next, goal);
+            if tentative_g_cost < *g_costs.get(&neighbor).unwrap_or(&i32::MAX) {
+                came_from.insert(neighbor, current.pos);
+                g_costs.insert(neighbor, tentative_g_cost);
                 open_set.push(Node {
-                    pos: next,
-                    cost: f_score,
-                    g: tentative_g,
-                    parent: Some(current.pos),
+                    pos: neighbor,
+                    g_cost: tentative_g_cost,
+                    h_cost: heuristic(neighbor, goal),
                 });
             }
         }
@@ -88,20 +93,85 @@ where
     None
 }
 
-/// Reconstruct the path from the `came_from` map.
-fn reconstruct_path<C: Eq + Hash + Clone + Copy>(
-    came_from: HashMap<C, C>,
-    start: C,
-    goal: C,
-) -> Vec<C> {
+fn reconstruct_path(came_from: &HashMap<IVec2, IVec2>, mut current: IVec2) -> Vec<IVec2> {
     let mut path = Vec::new();
-    let mut current = goal;
-    while current != start {
+    while let Some(&prev) = came_from.get(&current) {
         path.push(current);
-        current = *came_from.get(&current).expect("path reconstruction failed");
+        current = prev;
     }
-
-    path.push(start);
     path.reverse();
     path
+}
+
+fn get_neighbours(pos: IVec2, mesh: &TileMesh) -> Vec<IVec2> {
+    let directions = [
+        IVec2::unit_y(),
+        -IVec2::unit_y(),
+        IVec2::unit_x(),
+        -IVec2::unit_x(),
+    ];
+    directions
+        .into_iter()
+        .map(|dir| pos + dir)
+        .filter(|near| {
+            let in_grid =
+                (0..TILEMESH_LENGTH).contains(&near.x) && (0..TILEMESH_LENGTH).contains(&near.y);
+            if in_grid {
+                let Some(def) = mesh.get_def_at_coord(*near) else {
+                    return false;
+                };
+                !def.is_collidable
+            } else {
+                false
+            }
+        })
+        .collect()
+}
+
+// TODO: implement
+fn move_cost(_from: IVec2, _to: IVec2) -> i32 {
+    1
+}
+
+fn manhattan_heuristic(pos: IVec2, goal: IVec2) -> i32 {
+    (pos.x - goal.x).abs() + (pos.y - goal.y).abs()
+}
+
+/// Finds a path to a goal in a [`TileMesh`] with a global position.
+/// # Parameters
+/// - `start`: the starting position,
+/// - `goal`: the end goal,
+/// - `mesh`: The [`TileMesh`]
+/// # Returns
+/// Returns [`None`], when no path is found, but returns [`Some`] if a path has been found; with
+/// the positions.
+pub fn find_path(start: Vec2, goal: Vec2, mesh: &TileMesh) -> Option<Vec<Vec2>> {
+    let (start, _) = mesh.pos_to_coord(start)?;
+    let (goal, _) = mesh.pos_to_coord(goal)?;
+
+    let path = find_path_int(start, goal, mesh)?;
+
+    Some(
+        path.into_iter()
+            .filter_map(|coord| mesh.coord_to_pos(coord))
+            .collect(),
+    )
+}
+
+/// Finds a path to a goal in a [`TileMesh`].
+/// # Parameters
+/// - `start`: the starting position,
+/// - `goal`: the end goal,
+/// - `mesh`: The [`TileMesh`]
+/// # Returns
+/// Returns [`None`], when no path is found, but returns [`Some`] if a path has been found; with
+/// the positions.
+pub fn find_path_int(start: IVec2, goal: IVec2, mesh: &TileMesh) -> Option<Vec<IVec2>> {
+    a_star(
+        start,
+        goal,
+        |pos| get_neighbours(pos, mesh),
+        move_cost,
+        manhattan_heuristic,
+    )
 }

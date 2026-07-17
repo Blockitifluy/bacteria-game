@@ -256,7 +256,6 @@ fn main() {
     // Loading Sprites
     let mut player = create_player(&test_texture);
     let mut bacteria = create_bacteria(&test_texture);
-    bacteria.move_goal = Some(Vec2::new(10.0, 0.0));
 
     let mut test_object = Sprite::new_from_texture(&test_texture);
     test_object.z_index = 1;
@@ -270,6 +269,7 @@ fn main() {
         window_size: WINDOW_SIZE,
         tilemesh,
     };
+    bacteria.pathfind(Vec2::new(0.7, 0.5), &game_context);
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 

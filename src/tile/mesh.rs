@@ -294,6 +294,26 @@ impl<'a> TileMesh<'a> {
         &self.tile_data
     }
 
+    /// Gets the tile definition at `coord`.
+    /// # Parameters
+    /// - `coord`: the tile coordinate
+    /// # Returns
+    /// The [`TileDef`] at `coord`, returns [`None`] when the tile or coordinate is invalid.
+    pub fn get_def_at_coord(&self, coord: IVec2) -> Option<&TileDef> {
+        let i = self.atlas.coord_to_index(coord)?;
+        self.get_def_at_index(i)
+    }
+
+    /// Gets the tile definition at `index`.
+    /// # Parameters
+    /// - `index`: the tile index
+    /// # Returns
+    /// The [`TileDef`] at `index`, returns [`None`] when the tile or coordinate is invalid.
+    pub fn get_def_at_index(&self, i: usize) -> Option<&TileDef> {
+        let id = self.get_tile_data()[i];
+        self.atlas.get_def_from_id(id)
+    }
+
     /// Gets the size of a single tile.
     #[must_use]
     pub fn size_of_tile() -> Vec2 {

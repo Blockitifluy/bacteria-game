@@ -73,7 +73,7 @@ impl<'a> Atlas<'a> {
     /// The index, returns [`None`] if coord in out of range.
     #[must_use]
     pub const fn coord_to_index(&self, coord: IVec2) -> Option<usize> {
-        let i = vec_to_i(coord, TILEMESH_AREA);
+        let i = vec_to_i(coord, TILEMESH_LENGTH);
 
         #[allow(clippy::cast_sign_loss)]
         if i <= TILEMESH_AREA as usize {

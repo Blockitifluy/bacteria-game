@@ -4,8 +4,8 @@ use crate::{
     GameContext,
     controller::{Controller, SpeedCont},
     graphics::{Drawable, Texture},
-    hitbox::Hitbox,
     sprite::Sprite,
+    tile::pathfind::find_path,
 };
 
 /// Creates a new _Bacteria_ enemy.
@@ -15,9 +15,7 @@ use crate::{
 /// The bacteria controller
 #[must_use]
 pub fn create_bacteria(texture: &Texture) -> BacteriaController<'_> {
-    let start_pos = Vec2::new(-10.0, 0.0);
-
-    let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.125);
+    let start_pos = Vec2::new(-0.5, 0.0);
 
     let mut sprite = Sprite::new_from_texture(texture);
     sprite.position = start_pos;
@@ -27,9 +25,9 @@ pub fn create_bacteria(texture: &Texture) -> BacteriaController<'_> {
         max_speed: 1.1,
         current_speed: 0.0,
         acceleration: 1.5,
-        hitbox,
         sprite,
-        move_goal: None,
+        path: None,
+        move_to: None,
     }
 }
 
@@ -44,6 +42,17 @@ pub enum GoalState {
     ReachedGoal,
 }
 
+#[derive(Default)]
+struct PathData {
+    /// The final goal
+    #[allow(dead_code)]
+    pub to: Vec2,
+    /// All the points to the destination
+    pub points: Vec<Vec2>,
+    /// The current point index
+    pub index: usize,
+}
+
 /// Controls the player sprite.
 pub struct BacteriaController<'a> {
     /// The maximum walk speed
@@ -53,16 +62,36 @@ pub struct BacteriaController<'a> {
     /// The sprite
     pub sprite: Sprite<'a>,
     /// When [`Some`], it moving to a destination, else it is not moving
-    pub move_goal: Option<Vec2>,
-    hitbox: Hitbox,
+    pub move_to: Option<Vec2>,
+    path: Option<PathData>,
+
     current_speed: f32,
 }
 
 impl BacteriaController<'_> {
+    /// Sets a pathfinding goal to `to`.
+    /// # Parameters
+    /// - `to`: the goal / final destination,
+    /// - `context`: the game context
+    /// # Returns
+    /// Returns `true`, if a path had been found, else if `false` then no path had been found.
+    pub fn pathfind(&mut self, to: Vec2, context: &GameContext) -> bool {
+        let Some(points) = find_path(self.sprite.position, to, &context.tilemesh) else {
+            return false;
+        };
+
+        self.path = Some(PathData {
+            to,
+            points,
+            index: 0,
+        });
+        true
+    }
+
     fn move_to_goal(&mut self, context: &GameContext) -> GoalState {
         const AT_GOAL_MARGIN: f32 = 0.1;
 
-        let Some(move_goal) = self.move_goal else {
+        let Some(move_goal) = self.move_to else {
             return GoalState::NotMoving;
         };
 
@@ -73,44 +102,41 @@ impl BacteriaController<'_> {
         self.accelerate(dir, f_delta);
 
         let move_change = dir * self.current_speed * f_delta;
-        self.move_and_slide(context, move_change);
+        self.set_position(self.sprite.position + move_change);
 
         // Stop moving if at goal
         let goal_mag = (move_goal - self.sprite.position).mag_sq();
 
         if goal_mag < AT_GOAL_MARGIN * AT_GOAL_MARGIN {
-            self.move_goal = None;
+            self.move_to = None;
             GoalState::ReachedGoal
         } else {
             GoalState::Moving
         }
     }
 
-    fn move_and_slide(&mut self, context: &GameContext, move_dir: Vec2) {
-        let mut moved_hit = self
-            .hitbox
-            .centered(self.sprite.position + Vec2::new(move_dir.x, 0.0));
-        if context.tilemesh.is_colliding(&moved_hit).is_none() {
-            self.set_position(self.sprite.position + Vec2::new(move_dir.x, 0.0));
+    fn move_to_pathfind(&mut self, context: &GameContext) {
+        if let Some(path) = &mut self.path {
+            let Some(point) = path.points.get(path.index) else {
+                self.path = None;
+                return;
+            };
+            self.move_to = Some(*point);
         }
 
-        moved_hit.set_center(self.sprite.position + Vec2::new(0.0, move_dir.y));
-        if context.tilemesh.is_colliding(&moved_hit).is_none() {
-            self.set_position(self.sprite.position + Vec2::new(0.0, move_dir.y));
+        if GoalState::ReachedGoal == self.move_to_goal(context) {
+            self.path.as_mut().map(|x| x.index += 1);
         }
     }
 }
 
 impl Controller for BacteriaController<'_> {
     fn update(&mut self, context: &GameContext) {
-        if GoalState::ReachedGoal == self.move_to_goal(context) {
-            println!("bacteria has reached goal");
-        }
+        self.move_to_pathfind(context);
     }
 
     fn set_position(&mut self, new: Vec2) {
         self.sprite.position = new;
-        self.hitbox.set_center(self.sprite.position);
     }
 }
 
