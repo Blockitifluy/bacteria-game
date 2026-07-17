@@ -35,9 +35,10 @@ use crate::{
     },
     sprite::Sprite,
     tile::{
-        atlas::{TILEMESH_AREA, TileID},
-        def::load_atlas,
+        atlas::{TILEMESH_AREA, TILEMESH_LENGTH, TileID},
+        def::{FLOOR, WALL, load_atlas},
         mesh::TileMesh,
+        util::i_to_xy,
     },
 };
 
@@ -95,6 +96,8 @@ pub mod tile {
     pub mod def;
     /// The tilemesh. Used to render tiles.
     pub mod mesh;
+    /// The finding paths in tile meshes.
+    pub mod pathfind;
     /// Utility functions.
     pub mod util;
 }
@@ -146,7 +149,7 @@ extern "system" fn debug_callback(
     };
 
     // Print to console
-    println!(
+    eprintln!(
         "[GL Debug] Source: {source_str}, Type: {type_str}, Severity: {severity_str}, ID: {id}, Message: {message_str}"
     );
 
@@ -189,15 +192,20 @@ fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
     (glfw, window, events)
 }
 
-fn gen_checker() -> Vec<TileID> {
-    let mut checker = Vec::with_capacity(TILEMESH_AREA as usize);
+fn gen_tile() -> Vec<TileID> {
+    let mut tile_data = Vec::with_capacity(TILEMESH_AREA as usize);
 
     for i in 0..TILEMESH_AREA {
-        let id = i % 2 + 1;
-        checker.push(id as TileID);
+        let (x, y) = i_to_xy(i as usize, TILEMESH_LENGTH);
+        let id = if x == TILEMESH_LENGTH / 2 && (1..9).contains(&y) {
+            WALL
+        } else {
+            FLOOR
+        };
+        tile_data.push(id);
     }
 
-    checker
+    tile_data
 }
 
 /// The current context of the game.
@@ -243,7 +251,7 @@ fn main() {
     println!("\n tilemap shader:");
     let tilemap_shader = compile_tilemap_shader();
 
-    let tilemesh = TileMesh::new(&atlas, gen_checker()).expect("couldn't generate tilemesh");
+    let tilemesh = TileMesh::new(&atlas, gen_tile()).expect("couldn't generate tilemesh");
 
     // Loading Sprites
     let mut player = create_player(&test_texture);
@@ -262,6 +270,8 @@ fn main() {
         window_size: WINDOW_SIZE,
         tilemesh,
     };
+
+    glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
     while !window.should_close() {
         let current_time = glfw.get_time();

@@ -251,15 +251,10 @@ impl<'a> TileMesh<'a> {
         let tile_size = Self::size_of_tile();
 
         for i in self
-            .tile_data
+            .get_collisions()
             .iter()
             .enumerate()
-            .filter(|x| {
-                self.atlas
-                    .get_def_from_id(*x.1)
-                    .is_some_and(|y| y.is_collidable)
-            })
-            .map(|x| x.0)
+            .filter_map(|(i, c)| c.then_some(i))
         {
             let Some(tile_pos) = self.index_to_pos(i) else {
                 continue;

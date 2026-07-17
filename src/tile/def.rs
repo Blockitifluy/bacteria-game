@@ -47,7 +47,7 @@ macro_rules! add_defs {
 
         $(
             #[doc = $doc]
-            pub const $name: i32 = $id;
+            pub const $name: TileID = $id;
         )*
     };
 }

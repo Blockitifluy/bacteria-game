@@ -15,7 +15,7 @@ use crate::{
 /// The bacteria controller
 #[must_use]
 pub fn create_bacteria(texture: &Texture) -> BacteriaController<'_> {
-    let start_pos = Vec2::new(-1.5, 0.0);
+    let start_pos = Vec2::new(-10.0, 0.0);
 
     let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.125);
 
@@ -52,8 +52,7 @@ pub struct BacteriaController<'a> {
     pub acceleration: f32,
     /// The sprite
     pub sprite: Sprite<'a>,
-    /// When [`Some`], it moving to a destination.
-    /// Else, it is not moving
+    /// When [`Some`], it moving to a destination, else it is not moving
     pub move_goal: Option<Vec2>,
     hitbox: Hitbox,
     current_speed: f32,

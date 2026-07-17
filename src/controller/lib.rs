@@ -33,7 +33,7 @@ impl MoveDir {
 
     /// The y direction.
     ///
-    /// If both directions ([`MoveDir::`] and [`MoveDir::right`]) are pressed, then it returns
+    /// If both directions ([`MoveDir::backward`] and [`MoveDir::forward`]) are pressed, then it returns
     /// `0.0`.
     /// # Returns
     /// x direction
