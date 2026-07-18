@@ -163,6 +163,14 @@ impl Shader {
     }
 }
 
+impl Drop for Shader {
+    fn drop(&mut self) {
+        unsafe {
+            gl::DeleteProgram(self.0);
+        }
+    }
+}
+
 /// Marks a value that can be assigned to a [`Shader`]'s uniform.
 /// # Note
 /// Using the [`Shader::set_uniform`] and [`Shader::set_uniform_loc`], is prefered than uses the
