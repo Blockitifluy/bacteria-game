@@ -166,7 +166,7 @@ impl Shader {
 impl Drop for Shader {
     fn drop(&mut self) {
         unsafe {
-            gl::DeleteShader(self.0);
+            gl::DeleteProgram(self.0);
         }
     }
 }
