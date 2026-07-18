@@ -9,6 +9,7 @@ gl = "0.14.0"
 glfw = "0.62.0"
 imagine = "0.5.3"
 ultraviolet = { version = "0.10.0", features = ["int"]}
+bacteria-derive = { version = "0.1.0", path = "bacteria-derive" }
 
 [profile.release]
 lto = true

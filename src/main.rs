@@ -19,6 +19,7 @@ extern crate gl;
 extern crate glfw;
 
 use std::{
+    collections::HashMap,
     ffi::{CStr, c_void},
     ptr,
 };
@@ -41,6 +42,7 @@ use crate::{
         util::i_to_xy,
     },
 };
+use bacteria_derive::load_textures_macro;
 
 /// Defines hitboxes / AABB (axis aligned bounding box) used for collisions.
 pub mod hitbox;
@@ -62,25 +64,6 @@ pub mod graphics {
 /// Module relating controlling [`Sprite`]s
 pub mod controller {
     pub use lib::*;
-
-    macro_rules! speed_cont_impl {
-        ($t:ty) => {
-            impl SpeedCont for $t {
-                fn accelerate(&mut self, dir: Vec2, f_delta: f32) {
-                    self.current_speed = if dir == Vec2::zero() {
-                        0f32.max(self.acceleration.mul_add(-f_delta, self.current_speed))
-                    } else {
-                        self.max_speed
-                            .min(self.acceleration.mul_add(f_delta, self.current_speed))
-                    }
-                }
-
-                fn current_speed(&self) -> f32 {
-                    self.current_speed
-                }
-            }
-        };
-    }
 
     /// Controlling the bacteria sprite
     pub mod bacteria;
@@ -231,19 +214,25 @@ impl GameContext<'_> {
     }
 }
 
+load_textures_macro!("resources/textures");
+
 fn main() {
     let (mut glfw, mut window, events) = init_glfw();
 
-    println!("compiling shaders");
-    // Loading textures
-    let test_texture = Texture::from_bytes(include_bytes!("resources/test.png"), false)
-        .expect("couldn't load texture");
+    println!("loading textures");
+    let texture_map = load_textures();
 
-    let atlas_texture =
-        Texture::from_bytes(include_bytes!("resources/ship_atlas.png"), true).unwrap();
+    // Loading textures
+    let test_texture = &texture_map["test"];
+    let atlas_texture = &texture_map["ship_atlas"];
+    // let test_texture = Texture::from_bytes(include_bytes!("resources/textures/test.png"), false)
+    //     .expect("couldn't load texture");
+    // let atlas_texture =
+    //     Texture::from_bytes(include_bytes!("resources/textures/ship_atlas.png"), true).unwrap();
     let atlas = load_atlas(&atlas_texture);
 
     // Sprite
+    println!("compiling shaders");
     println!("\n sprite shader:");
     let sprite_shader = compile_sprite_shader();
 

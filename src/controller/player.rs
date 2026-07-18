@@ -5,6 +5,7 @@ use crate::{
     hitbox::Hitbox,
     sprite::Sprite,
 };
+use bacteria_derive::SpeedCont;
 use glfw::{Action, Key, WindowEvent};
 use ultraviolet::{Mat4, Vec2};
 
@@ -38,13 +39,14 @@ pub fn create_player(texture: &Texture) -> PlayerController<'_> {
 }
 
 /// The camera
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Camera {
     /// The camera's transformation matrix.
     pub view: Mat4,
 }
 
 /// Controls the player sprite.
+#[derive(SpeedCont)]
 pub struct PlayerController<'a> {
     /// The maximum walk speed
     pub max_speed: f32,
@@ -132,5 +134,3 @@ impl Drawable for PlayerController<'_> {
         self.sprite.draw(shader);
     }
 }
-
-speed_cont_impl!(PlayerController<'_>);

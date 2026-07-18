@@ -1,3 +1,4 @@
+use bacteria_derive::SpeedCont;
 use ultraviolet::Vec2;
 
 use crate::{
@@ -54,6 +55,7 @@ struct PathData {
 }
 
 /// Controls the player sprite.
+#[derive(SpeedCont)]
 pub struct BacteriaController<'a> {
     /// The maximum walk speed
     pub max_speed: f32,
@@ -147,5 +149,3 @@ impl Drawable for BacteriaController<'_> {
         self.sprite.draw(shader);
     }
 }
-
-speed_cont_impl!(BacteriaController<'_>);
