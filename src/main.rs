@@ -225,28 +225,24 @@ fn main() {
     // Loading textures
     let test_texture = &texture_map["test"];
     let atlas_texture = &texture_map["ship_atlas"];
-    // let test_texture = Texture::from_bytes(include_bytes!("resources/textures/test.png"), false)
-    //     .expect("couldn't load texture");
-    // let atlas_texture =
-    //     Texture::from_bytes(include_bytes!("resources/textures/ship_atlas.png"), true).unwrap();
-    let atlas = load_atlas(&atlas_texture);
+    let atlas = load_atlas(atlas_texture);
 
     // Sprite
     println!("compiling shaders");
     println!("\n sprite shader:");
-    let sprite_shader = compile_sprite_shader();
+    let sprite_shader = compile_sprite_shader().expect("sprite shader compile error");
 
     // Tilemap
     println!("\n tilemap shader:");
-    let tilemap_shader = compile_tilemap_shader();
+    let tilemap_shader = compile_tilemap_shader().expect("tilemap shader compile error");
 
     let tilemesh = TileMesh::new(&atlas, gen_tile()).expect("couldn't generate tilemesh");
 
     // Loading Sprites
-    let mut player = create_player(&test_texture);
-    let mut bacteria = create_bacteria(&test_texture);
+    let mut player = create_player(test_texture);
+    let mut bacteria = create_bacteria(test_texture);
 
-    let mut test_object = Sprite::new_from_texture(&test_texture);
+    let mut test_object = Sprite::new_from_texture(test_texture);
     test_object.z_index = 1;
     test_object.scale = Vec2::new(0.2, 0.2);
 

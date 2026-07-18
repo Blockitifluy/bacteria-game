@@ -1,4 +1,7 @@
-use std::ffi::{CStr, CString};
+use std::{
+    ffi::{CStr, CString},
+    ptr,
+};
 
 use gl::types;
 use ultraviolet::{Mat4, Vec2};
@@ -7,65 +10,52 @@ use crate::tile::atlas::TILEMESH_LENGTH;
 
 /// Compiles the sprite [`Shader`].
 /// # Panics
-/// When the any shader fails to compile.
+/// When shaders can't be converted into [`CString`].
+/// # Errors
+/// Returns errors about compiling GLSL shaders.
 /// # Returns
 /// The compiled shader program
-#[must_use]
-pub fn compile_sprite_shader() -> Shader {
+pub fn compile_sprite_shader() -> Result<Shader, String> {
     let frag_source = CString::new(include_str!("shader/sprite.frag"))
         .expect("sprite frag shader failed to compile");
     let vert_source = CString::new(include_str!("shader/sprite.vert"))
         .expect("sprite vert shader failed to compile");
 
-    let shader = Shader::new(&frag_source, &vert_source);
+    let shader = Shader::new(&frag_source, &vert_source)?;
     shader.use_prog();
     shader.set_uniform(c"texture0", 0);
 
-    shader
+    Ok(shader)
 }
 
 /// Compiles the tilemap [`Shader`].
 /// # Panics
-/// When the any shader fails to compile.
+/// When shaders can't be converted into [`CString`].
+/// # Errors
+/// Returns errors about compiling GLSL shaders.
 /// # Returns
 /// The compiled shader program
-#[must_use]
-pub fn compile_tilemap_shader() -> Shader {
+pub fn compile_tilemap_shader() -> Result<Shader, String> {
     let frag_source =
         CString::new(include_str!("shader/tile.frag")).expect("tile frag shader failed to compile");
     let vert_source =
         CString::new(include_str!("shader/tile.vert")).expect("tile vert shader failed to compile");
 
-    let shader = Shader::new(&frag_source, &vert_source);
+    let shader = Shader::new(&frag_source, &vert_source)?;
     shader.use_prog();
     shader.set_uniform(c"atlas", 0);
     shader.set_uniform(c"tilemap", 1);
     shader.set_uniform(c"tile_length", TILEMESH_LENGTH);
 
-    shader
+    Ok(shader)
 }
 
 /// A shader; A program used to draw pixels from a mesh.
 pub struct Shader(u32);
 
-macro_rules! shader_err {
-    ($shader:expr, $pre:literal, $success:expr, $info_log:expr) => {
-        if $success == 0 {
-            gl::GetProgramInfoLog(
-                $shader,
-                512,
-                std::ptr::null_mut(),
-                $info_log.as_mut_ptr().cast(),
-            );
-            println!($pre, String::from_utf8_lossy($info_log.as_slice()));
-        }
-    };
-}
-
 impl Shader {
-    fn compile_shader(source: &CStr, shader_type: types::GLenum) -> u32 {
+    fn compile_shader(source: &CStr, shader_type: types::GLenum) -> Result<u32, String> {
         let mut success = 0;
-        let mut info_log: [u8; 512] = [0; 512];
 
         unsafe {
             let shader = gl::CreateShader(shader_type);
@@ -73,31 +63,42 @@ impl Shader {
             gl::CompileShader(shader);
 
             gl::GetShaderiv(shader, gl::COMPILE_STATUS, &raw mut success);
-            shader_err!(shader, "shader compile error: {}", success, info_log);
-
-            shader
+            if success == 0 {
+                let mut info_log: [i8; 512] = [0; 512];
+                gl::GetShaderInfoLog(
+                    shader,
+                    info_log.len() as i32,
+                    ptr::null_mut(),
+                    info_log.as_mut_ptr(),
+                );
+                Err(CStr::from_ptr(info_log.as_mut_ptr())
+                    .to_string_lossy()
+                    .to_string())
+            } else {
+                Ok(shader)
+            }
         }
     }
 
-    #[must_use]
     /// Creates a new shader from the fragment and vertex source code.
     /// # Parameters
     /// - `frag_source`: the fragment source code,
     /// - `vert_shader`: the vertex source code
-    /// # Self
+    /// # Errors
+    /// Returns errors about compiling GLSL shaders.
+    /// # Returns
     /// `Self`
-    pub fn new(frag_source: &CStr, vert_source: &CStr) -> Self {
+    pub fn new(frag_source: &CStr, vert_source: &CStr) -> Result<Self, String> {
         let mut success = 0;
-        let mut info_log: [u8; 512] = [0; 512];
 
         unsafe {
             // vert
             println!("compiling vertex shader");
-            let vert_shader = Self::compile_shader(vert_source, gl::VERTEX_SHADER);
+            let vert_shader = Self::compile_shader(vert_source, gl::VERTEX_SHADER)?;
 
             // frag
             println!("compiling fragment shader");
-            let frag_shader = Self::compile_shader(frag_source, gl::FRAGMENT_SHADER);
+            let frag_shader = Self::compile_shader(frag_source, gl::FRAGMENT_SHADER)?;
 
             // program
             println!("linking shader program");
@@ -107,17 +108,23 @@ impl Shader {
             gl::LinkProgram(shader_program);
 
             gl::GetProgramiv(shader_program, gl::LINK_STATUS, &raw mut success);
-            shader_err!(
-                shader_program,
-                "shader compile error: {}",
-                success,
-                info_log
-            );
+            if success == 0 {
+                let mut info_log: [i8; 512] = [0; 512];
+                gl::GetProgramInfoLog(
+                    shader_program,
+                    info_log.len() as i32,
+                    ptr::null_mut(),
+                    info_log.as_mut_ptr(),
+                );
+                return Err(CStr::from_ptr(info_log.as_mut_ptr())
+                    .to_string_lossy()
+                    .to_string());
+            }
 
             gl::DeleteShader(vert_shader);
             gl::DeleteShader(frag_shader);
 
-            Self(shader_program)
+            Ok(Self(shader_program))
         }
     }
 
