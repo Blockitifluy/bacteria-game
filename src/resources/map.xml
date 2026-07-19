@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE map SYSTEM "map.dtd">
+
+<map name="demo">
+  <tiles>
+    <li x="0" y="0">
+      <tdata></tdata>
+    </li>
+  </tiles>
+</map>

@@ -20,12 +20,13 @@ extern crate glfw;
 
 use std::{
     collections::HashMap,
+    error::Error,
     ffi::{CStr, c_void},
     ptr,
 };
 
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
-use ultraviolet::{UVec2, Vec2};
+use ultraviolet::{IVec2, UVec2, Vec2};
 
 use crate::{
     controller::{Controller, bacteria::create_bacteria, player::create_player},
@@ -38,11 +39,22 @@ use crate::{
     tile::{
         atlas::{TILEMESH_AREA, TILEMESH_LENGTH, TileID},
         def::{FLOOR, WALL, load_atlas},
-        mesh::TileMesh,
+        manager::TileManager,
         util::i_to_xy,
     },
 };
 use bacteria_derive::load_textures_macro;
+
+/// Use when borrow checker is being stupid about mutable borrows
+/// # Unsafe
+/// EXETREMELY UNSAFE, ONLY USE WHEN POLONIUS WOULD MARK IT CORRECT
+#[macro_export]
+macro_rules! borrow_dodge {
+    ($e:expr) => {{
+        let e = $e;
+        unsafe { e.as_mut().unwrap() }
+    }};
+}
 
 /// Defines hitboxes / AABB (axis aligned bounding box) used for collisions.
 pub mod hitbox;
@@ -73,10 +85,12 @@ pub mod controller {
 }
 /// Tile related objects.
 pub mod tile {
-    /// an tile atlas texture.
+    /// An tile atlas texture.
     pub mod atlas;
     /// Definitions for an object
     pub mod def;
+    /// Handles tile placement
+    pub mod manager;
     /// The tilemesh. Used to render tiles.
     pub mod mesh;
     /// The finding paths in tile meshes.
@@ -203,8 +217,8 @@ pub struct GameContext<'a> {
     pub window_events: Vec<WindowEvent>,
     /// The current size of the window
     pub window_size: UVec2,
-    /// The current tile mesh.
-    pub tilemesh: TileMesh<'a>,
+    /// Tile Mesh Manager
+    pub tile_manager: TileManager<'a>,
 }
 
 impl GameContext<'_> {
@@ -216,7 +230,7 @@ impl GameContext<'_> {
 
 load_textures_macro!("resources/textures");
 
-fn main() {
+fn main() -> Result<(), Box<dyn Error>> {
     let (mut glfw, mut window, events) = init_glfw();
 
     println!("loading textures");
@@ -230,13 +244,23 @@ fn main() {
     // Sprite
     println!("compiling shaders");
     println!("\n sprite shader:");
-    let sprite_shader = compile_sprite_shader().expect("sprite shader compile error");
+    let sprite_shader = compile_sprite_shader()?;
 
     // Tilemap
     println!("\n tilemap shader:");
-    let tilemap_shader = compile_tilemap_shader().expect("tilemap shader compile error");
+    let tilemap_shader = compile_tilemap_shader()?;
 
-    let tilemesh = TileMesh::new(&atlas, gen_tile()).expect("couldn't generate tilemesh");
+    let mut tile_manager = TileManager::new(&atlas);
+    TileManager::create_tile(
+        borrow_dodge!(&raw mut tile_manager),
+        IVec2::zero(),
+        gen_tile(),
+    )?;
+    TileManager::create_tile(
+        borrow_dodge!(&raw mut tile_manager),
+        IVec2::unit_x(),
+        gen_tile(),
+    )?;
 
     // Loading Sprites
     let mut player = create_player(test_texture);
@@ -252,7 +276,7 @@ fn main() {
         delta: 0.0,
         window_events: Vec::<WindowEvent>::new(),
         window_size: WINDOW_SIZE,
-        tilemesh,
+        tile_manager,
     };
     bacteria.pathfind(Vec2::new(0.7, 0.5), &game_context);
 
@@ -281,7 +305,7 @@ fn main() {
 
         tilemap_shader.use_prog();
         tilemap_shader.set_uniform(c"view", player.camera.view);
-        game_context.tilemesh.draw(&tilemap_shader);
+        game_context.tile_manager.draw(&tilemap_shader);
 
         glfw.poll_events();
         for (_, event) in glfw::flush_messages(&events) {
@@ -305,4 +329,6 @@ fn main() {
         bacteria.update(&game_context);
         game_context.reset();
     }
+
+    Ok(())
 }

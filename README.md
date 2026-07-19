@@ -58,7 +58,7 @@ add_defs!(
 ## TODOs
 
 - [ ] Testing
-- [ ] Pathfinding
+- [x] Pathfinding
 - [ ] Create Map
   - [ ] --Generated maps-- (CANCELLED)
 - [ ] Items
@@ -71,3 +71,24 @@ add_defs!(
 ## License
 
 This project is licensed in [GNU General Public License](LICENSE).
+
+# Map Editor
+
+## Format
+
+This map file is in the `xml` file format.
+
+Example of the format:
+
+```xml
+<map>
+  <name>demo</name>
+  <tiles>
+    <item x="0" y="0">
+      <data>
+        <!--binary data for tiles-->
+      </data>
+    <item>
+  </tiles>
+</map>
+```

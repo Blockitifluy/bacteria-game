@@ -1,18 +1,11 @@
-use std::{error, fmt, ptr};
-
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
-    graphics::{
-        Shader,
-        drawable::{Drawable, create_quad_vao},
-    },
     hitbox::Hitbox,
     tile::{
         atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH, TileID},
         def::TileDef,
-        util::TileCoordinate,
-        util::{vec_to_i, xy_to_i},
+        util::{TileCoordinate, TileError, vec_to_i, xy_to_i},
     },
 };
 
@@ -33,10 +26,9 @@ pub struct Tile<'a> {
 pub struct TileMesh<'a> {
     /// The atlas for the tiles
     pub atlas: &'a Atlas<'a>,
-    vao: u32,
-    vbo: u32,
-    ebo: u32,
-    tile_texture: u32,
+    /// The grid position of the [`TileMesh`].
+    pub position: IVec2,
+    pub(super) tile_texture: u32,
     tile_buffer: u32,
     tile_data: Vec<TileID>,
     collision_map: Vec<bool>,
@@ -52,23 +44,25 @@ impl<'a> TileMesh<'a> {
     /// # Errors
     /// - [`TileMeshError::InvalidSize`]: when `tile_data`'s length is not equal to
     ///   [`TILEMESH_AREA`].
-    pub fn new(atlas: &'a Atlas<'a>, tile_data: Vec<TileID>) -> Result<Self, TileMeshError> {
+    pub fn new(
+        atlas: &'a Atlas<'a>,
+        position: IVec2,
+        tile_data: Vec<TileID>,
+    ) -> Result<Self, TileError> {
         if tile_data.len() != TILEMESH_AREA as usize {
-            return Err(TileMeshError::InvalidSize);
+            return Err(TileError::InvalidSize);
         }
 
         let mut mesh = Self {
             atlas,
+            position,
             tile_texture: 0,
             tile_buffer: 0,
-            vao: 0,
-            vbo: 0,
-            ebo: 0,
             tile_data,
             collision_map: Vec::new(),
         };
         mesh.gen_collisions();
-        mesh.assign_buffers();
+        mesh.create_tilemap_texture();
 
         Ok(mesh)
     }
@@ -90,9 +84,9 @@ impl<'a> TileMesh<'a> {
         start: usize,
         tile_data: &[TileID],
         regen: bool,
-    ) -> Result<(), TileMeshError> {
+    ) -> Result<(), TileError> {
         if (0..TILEMESH_AREA as usize).contains(&(start + tile_data.len())) {
-            return Err(TileMeshError::ModifyOutOfRange {
+            return Err(TileError::ModifyOutOfRange {
                 start,
                 len: tile_data.len(),
             });
@@ -155,12 +149,12 @@ impl<'a> TileMesh<'a> {
         top_left: IVec2,
         row_size: i32,
         regen: bool,
-    ) -> Result<(), TileMeshError> {
+    ) -> Result<(), TileError> {
         let (width, height) = (row_size, tile_data.len() as i32 / row_size);
 
         // Invalid rect check
         if (width * height) as usize > tile_data.len() {
-            return Err(TileMeshError::InvalidRect);
+            return Err(TileError::InvalidRect);
         }
 
         let real_start = vec_to_i(top_left, row_size);
@@ -168,7 +162,7 @@ impl<'a> TileMesh<'a> {
         // Out of range check
         let bottom_left_index = xy_to_i(top_left.x + width, top_left.y + height, row_size);
         if bottom_left_index < TILEMESH_AREA as usize {
-            return Err(TileMeshError::ModifyOutOfRange {
+            return Err(TileError::ModifyOutOfRange {
                 start: real_start,
                 len: tile_data.len(),
             });
@@ -226,16 +220,6 @@ impl<'a> TileMesh<'a> {
         }
     }
 
-    fn assign_buffers(&mut self) {
-        self.create_tilemap_texture();
-
-        // vao, vbo and ebo
-        let quad = create_quad_vao(Vec2::one() * TILEMESH_SCALE);
-        self.vao = quad.vao;
-        self.vbo = quad.vbo;
-        self.ebo = quad.ebo;
-    }
-
     /// Checks if a hitbox is colliding with `hitbox`.
     /// # Parameters
     /// - `hitbox`: the hitbox
@@ -245,11 +229,12 @@ impl<'a> TileMesh<'a> {
     #[must_use]
     pub fn is_colliding(&self, hitbox: &Hitbox) -> Option<usize> {
         // credits: Jonathan Whiting https://jonathanwhiting.com/tutorial/collision/
-        if !Self::hitbox().hitbox_intersects(hitbox) {
+        if !self.hitbox().hitbox_intersects(hitbox) {
             return None;
         }
 
         let tile_size = Self::size_of_tile();
+        let global_pos = Self::grid_to_global(self.position);
 
         for i in self
             .get_collisions()
@@ -261,7 +246,7 @@ impl<'a> TileMesh<'a> {
                 continue;
             };
 
-            let tile_box = Hitbox::from_size(tile_pos, tile_size);
+            let tile_box = Hitbox::from_size(tile_pos + global_pos, tile_size);
 
             if tile_box.hitbox_intersects(hitbox) {
                 return Some(i);
@@ -305,6 +290,27 @@ impl<'a> TileMesh<'a> {
         self.atlas.get_def_from_id(id)
     }
 
+    /// Converts a grid space vector to global space.
+    /// # Parameters
+    /// - `grid`: grid space vector
+    /// # Returns
+    /// Global space vector
+    #[must_use]
+    pub fn grid_to_global(grid: IVec2) -> Vec2 {
+        Vec2::from(grid) * TILEMESH_SCALE / 2.0
+    }
+
+    /// Converts a global space vector to grid space.
+    /// # Parameters
+    /// - `global`: global space vector
+    /// # Returns
+    /// Grid space vector
+    #[must_use]
+    pub fn global_to_grid(global: Vec2) -> IVec2 {
+        let grid_f = global * 2.0 / TILEMESH_SCALE;
+        IVec2::new(grid_f.x as i32, grid_f.y as i32)
+    }
+
     /// Gets the size of a single tile.
     #[must_use]
     pub fn size_of_tile() -> Vec2 {
@@ -315,61 +321,9 @@ impl<'a> TileMesh<'a> {
     /// # Returns
     /// Hitbox
     #[must_use]
-    pub fn hitbox() -> Hitbox {
-        let min = Vec2::one() * -TILEMESH_SCALE / 2.0;
-        let max = Vec2::one() * TILEMESH_SCALE / 2.0;
-        Hitbox::new(min, max)
+    pub fn hitbox(&self) -> Hitbox {
+        let size = Vec2::one() * TILEMESH_SCALE;
+        let pos = Self::grid_to_global(self.position);
+        Hitbox::from_center(pos, size)
     }
 }
-
-impl Drawable for TileMesh<'_> {
-    fn draw(&self, shader: &Shader) {
-        shader.use_prog();
-
-        unsafe {
-            // Atlas texture
-            gl::ActiveTexture(gl::TEXTURE0);
-            gl::BindTexture(gl::TEXTURE_2D, self.atlas.texture.0);
-
-            // Tilemap
-            gl::ActiveTexture(gl::TEXTURE1);
-            gl::BindTexture(gl::TEXTURE_BUFFER, self.tile_texture);
-
-            gl::BindVertexArray(self.vao);
-            gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, ptr::null());
-            gl::BindVertexArray(0);
-        }
-    }
-}
-
-/// Errors relating to [`TileMesh`].
-#[derive(Debug)]
-pub enum TileMeshError {
-    /// Returns when [`TileMesh::tile_data`]'s length is not equal to [`TILEMESH_AREA`].
-    InvalidSize,
-    /// Returns when trying to assign tiles out range of the area or is less than 0.
-    ModifyOutOfRange {
-        /// The start
-        start: usize,
-        /// The length
-        len: usize,
-    },
-    /// An invalid rectangle that's length is less the area
-    InvalidRect,
-}
-
-impl fmt::Display for TileMeshError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        use TileMeshError::{InvalidRect, InvalidSize, ModifyOutOfRange};
-        match self {
-            InvalidSize => write!(f, "invalid size for tiles"),
-            ModifyOutOfRange { start, len } => write!(
-                f,
-                "tried to modify tile data out of range (start: {start}, length: {len})"
-            ),
-            InvalidRect => writeln!(f, "invalid rectangle"),
-        }
-    }
-}
-
-impl error::Error for TileMeshError {}

@@ -4,9 +4,9 @@ use std::{
 };
 
 use gl::types;
-use ultraviolet::{Mat4, Vec2};
+use ultraviolet::{IVec2, Mat4, Vec2};
 
-use crate::tile::atlas::TILEMESH_LENGTH;
+use crate::tile::{atlas::TILEMESH_LENGTH, mesh::TILEMESH_SCALE};
 
 /// Compiles the sprite [`Shader`].
 /// # Panics
@@ -46,6 +46,7 @@ pub fn compile_tilemap_shader() -> Result<Shader, String> {
     shader.set_uniform(c"atlas", 0);
     shader.set_uniform(c"tilemap", 1);
     shader.set_uniform(c"tile_length", TILEMESH_LENGTH);
+    shader.set_uniform(c"scale", TILEMESH_SCALE);
 
     Ok(shader)
 }
@@ -212,6 +213,14 @@ impl ShaderUniform for Vec2 {
     fn set_to_uniform(self, location: gl::types::GLint) {
         unsafe {
             gl::Uniform2f(location, self.x, self.y);
+        }
+    }
+}
+
+impl ShaderUniform for IVec2 {
+    fn set_to_uniform(self, location: gl::types::GLint) {
+        unsafe {
+            gl::Uniform2i(location, self.x, self.y);
         }
     }
 }

@@ -1,3 +1,5 @@
+use std::{error, fmt};
+
 use ultraviolet::{IVec2, Vec2};
 
 use crate::tile::{
@@ -118,8 +120,8 @@ impl TileCoordinate for IVec2 {
         Some(*self)
     }
 
-    fn to_global(&self, _mesh: &TileMesh) -> Option<Vec2> {
-        let hitbox = TileMesh::hitbox();
+    fn to_global(&self, mesh: &TileMesh) -> Option<Vec2> {
+        let hitbox = mesh.hitbox();
 
         let coord_f = Vec2::new(self.x as f32, self.y as f32);
         let pos = ((TILEMESH_SCALE * coord_f) / TILEMESH_LENGTH as f32) - hitbox.max;
@@ -138,8 +140,8 @@ impl TileCoordinate for Vec2 {
         coord.to_index(mesh)
     }
 
-    fn to_coord(&self, _mesh: &TileMesh) -> Option<IVec2> {
-        let hitbox = TileMesh::hitbox();
+    fn to_coord(&self, mesh: &TileMesh) -> Option<IVec2> {
+        let hitbox = mesh.hitbox();
 
         if !hitbox.point_intersects(*self) {
             return None;
@@ -150,8 +152,46 @@ impl TileCoordinate for Vec2 {
 
         Some(coord_i)
     }
-
     fn to_global(&self, _mesh: &TileMesh) -> Option<Vec2> {
         Some(*self)
     }
 }
+
+/// Errors relating to tiles.
+#[derive(Debug)]
+pub enum TileError {
+    /// Returns when [`TileMesh::tile_data`]'s length is not equal to [`TILEMESH_AREA`].
+    InvalidSize,
+    /// Returned when trying to assign tiles out range of the area or is less than 0.
+    ModifyOutOfRange {
+        /// The start
+        start: usize,
+        /// The length
+        len: usize,
+    },
+    /// An invalid rectangle that's length is less the area of a [`TileMesh`]
+    InvalidRect,
+    /// Returned when creating a tile where one already exists.
+    TileMeshOverwrite {
+        /// Global grid position of the [`TileMesh`]
+        at: IVec2,
+    },
+}
+
+impl fmt::Display for TileError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidSize => write!(f, "invalid size for tiles"),
+            Self::ModifyOutOfRange { start, len } => write!(
+                f,
+                "tried to modify tile data out of range (start: {start}, length: {len})"
+            ),
+            Self::InvalidRect => writeln!(f, "invalid rectangle"),
+            Self::TileMeshOverwrite { at } => {
+                writeln!(f, "tile mesh overwrite at {}, {}", at.x, at.y)
+            }
+        }
+    }
+}
+
+impl error::Error for TileError {}

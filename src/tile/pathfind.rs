@@ -2,6 +2,7 @@ use std::collections::{BinaryHeap, HashMap};
 
 // credits: https://tuttlem.github.io/2024/11/06/a-star-pathfinding-algorithm.html
 
+// TODO: multi-tile mesh pathfinding
 use ultraviolet::{IVec2, Vec2};
 
 use crate::tile::{atlas::TILEMESH_LENGTH, mesh::TileMesh, util::TileCoordinate};

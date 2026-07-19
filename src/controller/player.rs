@@ -72,12 +72,19 @@ impl PlayerController<'_> {
         let mut moved_hit = self
             .hitbox
             .centered(self.sprite.position + Vec2::new(move_dir.x, 0.0));
-        if context.tilemesh.is_colliding(&moved_hit).is_none() {
+        // TODO: multi tile mesh
+        if !context
+            .tile_manager
+            .is_hitbox_intersecting_with_collidable_tile(&moved_hit)
+        {
             self.set_position(self.sprite.position + Vec2::new(move_dir.x, 0.0));
         }
 
         moved_hit.set_center(self.sprite.position + Vec2::new(0.0, move_dir.y));
-        if context.tilemesh.is_colliding(&moved_hit).is_none() {
+        if !context
+            .tile_manager
+            .is_hitbox_intersecting_with_collidable_tile(&moved_hit)
+        {
             self.set_position(self.sprite.position + Vec2::new(0.0, move_dir.y));
         }
     }
