@@ -1,5 +1,5 @@
 use bacteria_derive::SpeedCont;
-use ultraviolet::{IVec2, Vec2};
+use ultraviolet::Vec2;
 
 use crate::{
     GameContext,
@@ -78,11 +78,7 @@ impl BacteriaController<'_> {
     /// # Returns
     /// Returns `true`, if a path had been found, else if `false` then no path had been found.
     pub fn pathfind(&mut self, to: Vec2, context: &GameContext) -> bool {
-        let Some(points) = find_path(
-            self.sprite.position,
-            to,
-            &context.tile_manager.get_map()[&IVec2::zero()],
-        ) else {
+        let Some(points) = find_path(self.sprite.position, to, &context.tile_manager) else {
             return false;
         };
 
@@ -123,14 +119,13 @@ impl BacteriaController<'_> {
 
     fn move_to_pathfind(&mut self, context: &GameContext) {
         if let Some(path) = &mut self.path {
-            let Some(point) = path.points.get(path.index) else {
-                self.path = None;
-                return;
-            };
-            self.move_to = Some(*point);
+            match path.points.get(path.index) {
+                Some(point) => self.move_to = Some(*point),
+                None => self.path = None,
+            }
         }
 
-        if GoalState::ReachedGoal == self.move_to_goal(context)
+        if self.move_to_goal(context) == GoalState::ReachedGoal
             && let Some(path) = self.path.as_mut()
         {
             path.index += 1;

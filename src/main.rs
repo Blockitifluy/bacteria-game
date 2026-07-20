@@ -194,7 +194,7 @@ fn gen_tile() -> Vec<TileID> {
 
     for i in 0..TILEMESH_AREA {
         let (x, y) = i_to_xy(i as usize, TILEMESH_LENGTH);
-        let id = if x == TILEMESH_LENGTH / 2 && (1..9).contains(&y) {
+        let id = if x == TILEMESH_LENGTH / 2 && (0..9).contains(&y) {
             WALL
         } else {
             FLOOR
@@ -251,14 +251,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     let tilemap_shader = compile_tilemap_shader()?;
 
     let mut tile_manager = TileManager::new(&atlas);
-    TileManager::create_tile(
+    TileManager::create_mesh(
         borrow_dodge!(&raw mut tile_manager),
         IVec2::zero(),
         gen_tile(),
     )?;
-    TileManager::create_tile(
+    TileManager::create_mesh(
         borrow_dodge!(&raw mut tile_manager),
         IVec2::unit_x(),
+        gen_tile(),
+    )?;
+    TileManager::create_mesh(
+        borrow_dodge!(&raw mut tile_manager),
+        IVec2::new(1, 1),
         gen_tile(),
     )?;
 
@@ -278,7 +283,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         window_size: WINDOW_SIZE,
         tile_manager,
     };
-    bacteria.pathfind(Vec2::new(0.7, 0.5), &game_context);
+    bacteria.pathfind(Vec2::new(2.9, 2.9), &game_context);
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 

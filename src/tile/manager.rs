@@ -10,7 +10,8 @@ use crate::{
     graphics::{Drawable, drawable::create_quad_vao},
     hitbox::Hitbox,
     tile::{
-        atlas::{Atlas, TileID},
+        atlas::{Atlas, TILEMESH_LENGTH, TileID},
+        def::TileDef,
         mesh::{TILEMESH_SCALE, TileMesh},
         util::TileError,
     },
@@ -60,26 +61,47 @@ impl<'a> TileManager<'a> {
         &self.tiles
     }
 
-    /// Gets the tile at `at`.
+    /// Gets the [`TileMesh`] at `at`.
     /// # Parameters
     /// - `at`: grid coordinate
     /// # Returns
     /// An optional of [`TileMesh`] borrow
     #[must_use]
-    pub fn get_tile_at(&self, at: &IVec2) -> Option<&TileMesh<'a>> {
+    pub fn get_mesh_at(&self, at: &IVec2) -> Option<&TileMesh<'a>> {
         self.tiles.get(at)
     }
 
-    /// Gets the tile at `at`.
+    /// Gets the [`TileMesh`] at `at`.
     /// # Parameters
     /// - `at`: grid coordinate
     /// # Returns
     /// An optional of [`TileMesh`] mutable borrow
-    pub fn get_tile_at_mut(&mut self, at: &IVec2) -> Option<&mut TileMesh<'a>> {
+    pub fn get_mesh_at_mut(&mut self, at: &IVec2) -> Option<&mut TileMesh<'a>> {
         self.tiles.get_mut(at)
     }
 
-    /// Creates a new tile at `at` with the data of `tile_data`.
+    /// Gets a tile from a global cooridinate position.
+    /// # Parameters
+    /// - `global_coord`: the global tile coordinate
+    /// # Returns
+    /// A tile definition (can be [`None`])
+    #[must_use]
+    pub fn get_tile_def_at_global(&'a self, global_coord: IVec2) -> Option<&'a TileDef> {
+        let minor_coord = IVec2::new(
+            global_coord.x % TILEMESH_LENGTH,
+            global_coord.y % TILEMESH_LENGTH,
+        );
+        let grid_coord = global_coord / TILEMESH_LENGTH;
+
+        let mesh = self.get_mesh_at(&grid_coord)?;
+        println!(
+            "global coord: {global_coord:?}\nminor coord: {minor_coord:?}\ngrid coord: {grid_coord:?}"
+        );
+
+        mesh.get_def(minor_coord)
+    }
+
+    /// Creates a new [`TileMesh`] at `at` with the data of `tile_data`.
     /// # Parameters
     /// - `at`: grid coordinate
     /// - `tile_data`: the set tile data
@@ -88,7 +110,7 @@ impl<'a> TileManager<'a> {
     /// ([`TileError::TileMeshOverwrite`]).
     /// # Returns
     /// a mutable borrow of the [`TileMesh`] created
-    pub fn create_tile(
+    pub fn create_mesh(
         &'a mut self,
         at: IVec2,
         tile_data: Vec<TileID>,
@@ -107,7 +129,7 @@ impl<'a> TileManager<'a> {
     /// # Returns
     /// A [`SmallVec`] containing a borrow of a [`TileMesh`] (expected length: 4).
     #[must_use]
-    pub fn get_intersecting_tiles(&'a self, hitbox: &Hitbox) -> SmallVec<[&'a TileMesh<'a>; 4]> {
+    pub fn get_intersecting_meshes(&'a self, hitbox: &Hitbox) -> SmallVec<[&'a TileMesh<'a>; 4]> {
         self.tiles
             .values()
             .filter(|t| t.hitbox().hitbox_intersects(hitbox))
@@ -120,8 +142,8 @@ impl<'a> TileManager<'a> {
     /// # Returns
     /// If intersecting with a colliable tile, returns `true` else returns `false`.
     #[must_use]
-    pub fn is_intersecting_with_tile(&self, hitbox: &Hitbox) -> bool {
-        let intersecting_tiles = self.get_intersecting_tiles(hitbox);
+    pub fn is_intersecting_with_mesh(&self, hitbox: &Hitbox) -> bool {
+        let intersecting_tiles = self.get_intersecting_meshes(hitbox);
         if intersecting_tiles.is_empty() {
             return false;
         }

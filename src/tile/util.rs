@@ -56,6 +56,29 @@ pub const fn vec_to_i(coord: IVec2, size: i32) -> usize {
     xy_to_i(coord.x, coord.y, size)
 }
 
+/// Converts a global position into a global tile coordinate.
+/// # Parameters
+/// - `global`: the global position
+/// # Returns
+/// A global tile coordinate
+#[must_use]
+pub fn global_to_global_coord(global: Vec2) -> IVec2 {
+    let coord =
+        (global + TileMesh::size_of_mesh() / 2.0) * (TILEMESH_LENGTH as f32 / TILEMESH_SCALE);
+    IVec2::new(coord.x as i32, coord.y as i32)
+}
+
+/// Converts a global tile coordinate into a global position.
+/// # Parameters
+/// - `global_coord`: the global tile coordinate
+/// # Returns
+/// A global position
+#[must_use]
+pub fn global_coord_to_global(global_coord: IVec2) -> Vec2 {
+    (TILEMESH_SCALE * Vec2::from(global_coord)) / TILEMESH_LENGTH as f32
+        - TileMesh::size_of_mesh() / 2.0
+}
+
 /// Tile coordinates, that can be freely converted into:
 /// - index,
 /// - tile coordinate,
@@ -123,10 +146,8 @@ impl TileCoordinate for IVec2 {
     fn to_global(&self, mesh: &TileMesh) -> Option<Vec2> {
         let hitbox = mesh.hitbox();
 
-        let coord = Vec2::from(*self);
         let global_pos = TileMesh::grid_to_global(mesh.position);
-        let pos =
-            ((TILEMESH_SCALE * coord) / TILEMESH_LENGTH as f32) - hitbox.size() / 2.0 + global_pos;
+        let pos = global_coord_to_global(*self) + global_pos;
 
         if hitbox.point_intersects(pos) {
             Some(pos)
@@ -150,12 +171,9 @@ impl TileCoordinate for Vec2 {
         }
 
         let global_pos = TileMesh::grid_to_global(mesh.position);
-        let coord =
-            (*self + hitbox.size() / 2.0 - global_pos) * (TILEMESH_LENGTH as f32 / TILEMESH_SCALE);
-        let coord_i = IVec2::new(coord.x as i32, coord.y as i32);
-
-        Some(coord_i)
+        Some(global_to_global_coord(*self - global_pos))
     }
+
     fn to_global(&self, _mesh: &TileMesh) -> Option<Vec2> {
         Some(*self)
     }

@@ -5,7 +5,10 @@ use std::collections::{BinaryHeap, HashMap};
 // TODO: multi-tile mesh pathfinding
 use ultraviolet::{IVec2, Vec2};
 
-use crate::tile::{atlas::TILEMESH_LENGTH, mesh::TileMesh, util::TileCoordinate};
+use crate::tile::{
+    manager::TileManager,
+    util::{global_coord_to_global, global_to_global_coord},
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Node {
@@ -104,7 +107,7 @@ fn reconstruct_path(came_from: &HashMap<IVec2, IVec2>, mut current: IVec2) -> Ve
     path
 }
 
-fn get_neighbours(pos: IVec2, mesh: &TileMesh) -> Vec<IVec2> {
+fn get_neighbours(pos: IVec2, manager: &TileManager) -> Vec<IVec2> {
     let directions = [
         IVec2::unit_y(),
         -IVec2::unit_y(),
@@ -115,16 +118,19 @@ fn get_neighbours(pos: IVec2, mesh: &TileMesh) -> Vec<IVec2> {
         .into_iter()
         .map(|dir| pos + dir)
         .filter(|near| {
-            let in_grid =
-                (0..TILEMESH_LENGTH).contains(&near.x) && (0..TILEMESH_LENGTH).contains(&near.y);
-            if in_grid {
-                let Some(def) = mesh.get_def(*near) else {
-                    return false;
-                };
-                !def.is_collidable
-            } else {
-                false
-            }
+            manager
+                .get_tile_def_at_global(*near)
+                .is_some_and(|def| !def.is_collidable)
+            // let in_grid =
+            //     (0..TILEMESH_LENGTH).contains(&near.x) && (0..TILEMESH_LENGTH).contains(&near.y);
+            // if in_grid {
+            //     let Some(def) = mesh.get_def(*near) else {
+            //         return false;
+            //     };
+            //     !def.is_collidable
+            // } else {
+            //     false
+            // }
         })
         .collect()
 }
@@ -142,38 +148,30 @@ const fn manhattan_heuristic(pos: IVec2, goal: IVec2) -> i32 {
 /// # Parameters
 /// - `start`: the starting position,
 /// - `goal`: the end goal,
-/// - `mesh`: The [`TileMesh`]
 /// # Returns
 /// Returns [`None`], when no path is found, but returns [`Some`] if a path has been found; with
 /// the positions.
-pub fn find_path<C: TileCoordinate>(start: C, goal: C, mesh: &TileMesh) -> Option<Vec<Vec2>> {
-    let start = start.to_coord(mesh)?;
-    let goal = goal.to_coord(mesh)?;
+pub fn find_path(start: Vec2, goal: Vec2, manager: &TileManager) -> Option<Vec<Vec2>> {
+    let start = global_to_global_coord(start);
+    let goal = global_to_global_coord(goal);
 
-    let path = find_path_int(start, goal, mesh)?;
+    let path = find_path_int(start, goal, manager)?;
 
-    Some(
-        path.into_iter()
-            .filter_map(|coord| coord.to_global(mesh))
-            .collect(),
-    )
+    Some(path.into_iter().map(global_coord_to_global).collect())
 }
 
 /// Finds a path to a goal in a [`TileMesh`].
 /// # Parameters
 /// - `start`: the starting position,
 /// - `goal`: the end goal,
-/// - `mesh`: The [`TileMesh`]
 /// # Returns
 /// Returns [`None`], when no path is found, but returns [`Some`] if a path has been found; with
 /// the positions.
-pub fn find_path_int<C: TileCoordinate>(start: C, goal: C, mesh: &TileMesh) -> Option<Vec<IVec2>> {
-    let start = start.to_coord(mesh)?;
-    let goal = goal.to_coord(mesh)?;
+pub fn find_path_int(start: IVec2, goal: IVec2, manager: &TileManager) -> Option<Vec<IVec2>> {
     a_star(
         start,
         goal,
-        |pos| get_neighbours(pos, mesh),
+        |pos| get_neighbours(pos, manager),
         move_cost,
         manhattan_heuristic,
     )

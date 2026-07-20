@@ -284,7 +284,7 @@ impl<'a> TileMesh<'a> {
     /// - `coord`: the coordinate
     /// # Returns
     /// The [`TileDef`] at `coord`, returns [`None`] when the tile or coordinate is invalid.
-    pub fn get_def<C: TileCoordinate>(&self, coord: C) -> Option<&TileDef> {
+    pub fn get_def<C: TileCoordinate>(&'a self, coord: C) -> Option<&'a TileDef> {
         let id = self.get_tile_data()[coord.to_index(self)?];
         self.atlas.get_def_from_id(id)
     }
@@ -310,10 +310,16 @@ impl<'a> TileMesh<'a> {
         IVec2::new(grid_f.x as i32, grid_f.y as i32)
     }
 
-    /// Gets the size of a single tile.
+    /// The size of a single tile in a [`TileMesh`].
     #[must_use]
     pub fn size_of_tile() -> Vec2 {
-        Vec2::one() * TILEMESH_SCALE / TILEMESH_LENGTH as f32
+        Self::size_of_mesh() / TILEMESH_LENGTH as f32
+    }
+
+    /// The size of a [`TileMesh`]
+    #[must_use]
+    pub fn size_of_mesh() -> Vec2 {
+        Vec2::one() * TILEMESH_SCALE
     }
 
     /// Gets the hitbox of the tilemesh
@@ -321,8 +327,16 @@ impl<'a> TileMesh<'a> {
     /// Hitbox
     #[must_use]
     pub fn hitbox(&self) -> Hitbox {
-        let size = Vec2::one() * TILEMESH_SCALE;
         let pos = Self::grid_to_global(self.position);
-        Hitbox::from_center(pos, size)
+        Hitbox::from_center(pos, Self::size_of_mesh())
+    }
+}
+
+impl Drop for TileMesh<'_> {
+    fn drop(&mut self) {
+        unsafe {
+            gl::DeleteBuffers(1, &raw const self.tile_buffer);
+            gl::DeleteTextures(1, &raw const self.tile_texture);
+        }
     }
 }

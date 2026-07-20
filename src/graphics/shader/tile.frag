@@ -28,6 +28,7 @@ vec2 get_top_left(int tile_value)
 
 vec2 get_uv(int tile_value, vec2 coord)
 {
+  coord.y = -coord.y;
   vec2 top_left_pixel = get_top_left(tile_value);
 
   vec2 rel_coord = mod(coord * tile_length, 1.0) / MAP_SIZE;
