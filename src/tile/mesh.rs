@@ -234,7 +234,6 @@ impl<'a> TileMesh<'a> {
         }
 
         let tile_size = Self::size_of_tile();
-        let global_pos = Self::grid_to_global(self.position);
 
         for i in self
             .get_collisions()
@@ -246,7 +245,7 @@ impl<'a> TileMesh<'a> {
                 continue;
             };
 
-            let tile_box = Hitbox::from_size(tile_pos + global_pos, tile_size);
+            let tile_box = Hitbox::from_size(tile_pos, tile_size);
 
             if tile_box.hitbox_intersects(hitbox) {
                 return Some(i);
@@ -297,7 +296,7 @@ impl<'a> TileMesh<'a> {
     /// Global space vector
     #[must_use]
     pub fn grid_to_global(grid: IVec2) -> Vec2 {
-        Vec2::from(grid) * TILEMESH_SCALE / 2.0
+        Vec2::from(grid) * TILEMESH_SCALE
     }
 
     /// Converts a global space vector to grid space.

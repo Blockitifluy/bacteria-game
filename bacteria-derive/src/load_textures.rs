@@ -16,11 +16,11 @@ fn get_texture_path(base_path: &str) -> Option<PathBuf> {
 
     let mut texture_path = PathBuf::new();
     texture_path.push(call_path);
-    texture_path.push(&base_path);
+    texture_path.push(base_path);
     Some(texture_path)
 }
 
-fn get_texture_files(texture_path: &PathBuf) -> Vec<PathBuf> {
+fn get_texture_files(texture_path: &Path) -> Vec<PathBuf> {
     let dir = texture_path.read_dir().unwrap();
 
     dir.into_iter()

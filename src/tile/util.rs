@@ -123,8 +123,10 @@ impl TileCoordinate for IVec2 {
     fn to_global(&self, mesh: &TileMesh) -> Option<Vec2> {
         let hitbox = mesh.hitbox();
 
-        let coord_f = Vec2::new(self.x as f32, self.y as f32);
-        let pos = ((TILEMESH_SCALE * coord_f) / TILEMESH_LENGTH as f32) - hitbox.max;
+        let coord = Vec2::from(*self);
+        let global_pos = TileMesh::grid_to_global(mesh.position);
+        let pos =
+            ((TILEMESH_SCALE * coord) / TILEMESH_LENGTH as f32) - hitbox.size() / 2.0 + global_pos;
 
         if hitbox.point_intersects(pos) {
             Some(pos)
@@ -147,7 +149,9 @@ impl TileCoordinate for Vec2 {
             return None;
         }
 
-        let coord = (*self + hitbox.max) * (TILEMESH_LENGTH as f32 / TILEMESH_SCALE);
+        let global_pos = TileMesh::grid_to_global(mesh.position);
+        let coord =
+            (*self + hitbox.size() / 2.0 - global_pos) * (TILEMESH_LENGTH as f32 / TILEMESH_SCALE);
         let coord_i = IVec2::new(coord.x as i32, coord.y as i32);
 
         Some(coord_i)

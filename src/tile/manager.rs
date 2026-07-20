@@ -1,4 +1,7 @@
-use std::{collections::HashMap, ptr};
+use std::{
+    collections::{HashMap, hash_map::Entry},
+    ptr,
+};
 
 use smallvec::SmallVec;
 use ultraviolet::{IVec2, Vec2};
@@ -80,8 +83,6 @@ impl<'a> TileManager<'a> {
     /// # Parameters
     /// - `at`: grid coordinate
     /// - `tile_data`: the set tile data
-    /// # Panics
-    /// Function shouldn't panic if written correctly.
     /// # Errors
     /// When creating [`TileMesh`] in [`TileMesh::new`] and when overwritting a tile at `at`
     /// ([`TileError::TileMeshOverwrite`]).
@@ -92,9 +93,8 @@ impl<'a> TileManager<'a> {
         at: IVec2,
         tile_data: Vec<TileID>,
     ) -> Result<&'a mut TileMesh<'a>, TileError> {
-        let mesh = TileMesh::new(self.atlas, at, tile_data)?;
-
-        if let std::collections::hash_map::Entry::Vacant(e) = self.tiles.entry(at) {
+        if let Entry::Vacant(e) = self.tiles.entry(at) {
+            let mesh = TileMesh::new(self.atlas, at, tile_data)?;
             Ok(e.insert(mesh))
         } else {
             Err(TileError::TileMeshOverwrite { at })
@@ -108,25 +108,24 @@ impl<'a> TileManager<'a> {
     /// A [`SmallVec`] containing a borrow of a [`TileMesh`] (expected length: 4).
     #[must_use]
     pub fn get_intersecting_tiles(&'a self, hitbox: &Hitbox) -> SmallVec<[&'a TileMesh<'a>; 4]> {
-        let mut r = SmallVec::new();
-        for (_, tile) in self
-            .tiles
-            .iter()
-            .filter(|(_, t)| t.hitbox().hitbox_intersects(hitbox))
-        {
-            r.push(tile);
-        }
-        r
+        self.tiles
+            .values()
+            .filter(|t| t.hitbox().hitbox_intersects(hitbox))
+            .collect()
     }
 
+    /// Checks if a `hitbox` is intersecting with a collidable tile in the [`TileMesh`].
+    /// # Parameters
+    /// - `hitbox`: a [`Hitbox`]
+    /// # Returns
+    /// If intersecting with a colliable tile, returns `true` else returns `false`.
     #[must_use]
-    pub fn is_hitbox_intersecting_with_collidable_tile(&self, hitbox: &Hitbox) -> bool {
+    pub fn is_intersecting_with_tile(&self, hitbox: &Hitbox) -> bool {
         let intersecting_tiles = self.get_intersecting_tiles(hitbox);
         if intersecting_tiles.is_empty() {
             return false;
         }
 
-        println!("hitbox len: {}", intersecting_tiles.len());
         for tile in intersecting_tiles {
             let is_colliding = tile.is_colliding(hitbox);
             if is_colliding.is_some() {
