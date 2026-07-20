@@ -26,7 +26,7 @@ use std::{
 };
 
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
-use ultraviolet::{IVec2, UVec2, Vec2};
+use ultraviolet::{UVec2, Vec2};
 
 use crate::{
     controller::{Controller, bacteria::create_bacteria, player::create_player},
@@ -35,13 +35,9 @@ use crate::{
         shader::{compile_sprite_shader, compile_tilemap_shader},
         texture::Texture,
     },
+    map::loader::load_map,
     sprite::Sprite,
-    tile::{
-        atlas::{TILEMESH_AREA, TILEMESH_LENGTH, TileID},
-        def::{FLOOR, WALL, load_atlas},
-        manager::TileManager,
-        util::i_to_xy,
-    },
+    tile::{def::load_atlas, manager::TileManager},
 };
 use bacteria_derive::load_textures_macro;
 
@@ -83,6 +79,11 @@ pub mod controller {
     /// Controlling the player sprite
     pub mod player;
 }
+/// Map handling
+pub mod map {
+    /// Loads maps
+    pub mod loader;
+}
 /// Tile related objects.
 pub mod tile {
     /// An tile atlas texture.
@@ -95,7 +96,7 @@ pub mod tile {
     pub mod mesh;
     /// The finding paths in tile meshes.
     pub mod pathfind;
-    /// Utility functions.
+    /// Utility functions for tiles.
     pub mod util;
 }
 
@@ -189,22 +190,6 @@ fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
     (glfw, window, events)
 }
 
-fn gen_tile() -> Vec<TileID> {
-    let mut tile_data = Vec::with_capacity(TILEMESH_AREA as usize);
-
-    for i in 0..TILEMESH_AREA {
-        let (x, y) = i_to_xy(i as usize, TILEMESH_LENGTH);
-        let id = if x == TILEMESH_LENGTH / 2 && (0..9).contains(&y) {
-            WALL
-        } else {
-            FLOOR
-        };
-        tile_data.push(id);
-    }
-
-    tile_data
-}
-
 /// The current context of the game.
 ///
 /// Shouldn't be changed by a [`Controller`].
@@ -251,21 +236,23 @@ fn main() -> Result<(), Box<dyn Error>> {
     let tilemap_shader = compile_tilemap_shader()?;
 
     let mut tile_manager = TileManager::new(&atlas);
-    TileManager::create_mesh(
-        borrow_dodge!(&raw mut tile_manager),
-        IVec2::zero(),
-        gen_tile(),
-    )?;
-    TileManager::create_mesh(
-        borrow_dodge!(&raw mut tile_manager),
-        IVec2::unit_x(),
-        gen_tile(),
-    )?;
-    TileManager::create_mesh(
-        borrow_dodge!(&raw mut tile_manager),
-        IVec2::new(1, 1),
-        gen_tile(),
-    )?;
+    // TileManager::create_mesh(
+    //     borrow_dodge!(&raw mut tile_manager),
+    //     IVec2::zero(),
+    //     gen_tile(),
+    // )?;
+    // TileManager::create_mesh(
+    //     borrow_dodge!(&raw mut tile_manager),
+    //     IVec2::unit_x(),
+    //     gen_tile(),
+    // )?;
+    // TileManager::create_mesh(
+    //     borrow_dodge!(&raw mut tile_manager),
+    //     IVec2::new(1, 1),
+    //     gen_tile(),
+    // )?;
+
+    load_map(include_str!("resources/map.xml"), &mut tile_manager)?;
 
     // Loading Sprites
     let mut player = create_player(test_texture);

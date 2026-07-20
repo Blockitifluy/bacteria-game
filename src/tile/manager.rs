@@ -94,9 +94,6 @@ impl<'a> TileManager<'a> {
         let grid_coord = global_coord / TILEMESH_LENGTH;
 
         let mesh = self.get_mesh_at(&grid_coord)?;
-        println!(
-            "global coord: {global_coord:?}\nminor coord: {minor_coord:?}\ngrid coord: {grid_coord:?}"
-        );
 
         mesh.get_def(minor_coord)
     }

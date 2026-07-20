@@ -11,6 +11,9 @@ imagine = "0.5.3"
 ultraviolet = { version = "0.10.0", features = ["int"]}
 bacteria-derive = { version = "0.1.0", path = "bacteria-derive" }
 smallvec = "1.15.2"
+serde-xml-rs = "0.8.2"
+serde = {version = "1.0.229", features = ["derive"]}
+hex = "0.4.3"
 
 [profile.release]
 lto = true

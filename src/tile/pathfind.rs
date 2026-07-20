@@ -2,11 +2,11 @@ use std::collections::{BinaryHeap, HashMap};
 
 // credits: https://tuttlem.github.io/2024/11/06/a-star-pathfinding-algorithm.html
 
-// TODO: multi-tile mesh pathfinding
 use ultraviolet::{IVec2, Vec2};
 
 use crate::tile::{
     manager::TileManager,
+    mesh::TileMesh,
     util::{global_coord_to_global, global_to_global_coord},
 };
 
@@ -121,16 +121,6 @@ fn get_neighbours(pos: IVec2, manager: &TileManager) -> Vec<IVec2> {
             manager
                 .get_tile_def_at_global(*near)
                 .is_some_and(|def| !def.is_collidable)
-            // let in_grid =
-            //     (0..TILEMESH_LENGTH).contains(&near.x) && (0..TILEMESH_LENGTH).contains(&near.y);
-            // if in_grid {
-            //     let Some(def) = mesh.get_def(*near) else {
-            //         return false;
-            //     };
-            //     !def.is_collidable
-            // } else {
-            //     false
-            // }
         })
         .collect()
 }
@@ -151,13 +141,18 @@ const fn manhattan_heuristic(pos: IVec2, goal: IVec2) -> i32 {
 /// # Returns
 /// Returns [`None`], when no path is found, but returns [`Some`] if a path has been found; with
 /// the positions.
+#[must_use]
 pub fn find_path(start: Vec2, goal: Vec2, manager: &TileManager) -> Option<Vec<Vec2>> {
     let start = global_to_global_coord(start);
     let goal = global_to_global_coord(goal);
 
     let path = find_path_int(start, goal, manager)?;
 
-    Some(path.into_iter().map(global_coord_to_global).collect())
+    Some(
+        path.into_iter()
+            .map(|coord| global_coord_to_global(coord) + TileMesh::size_of_tile() / 2.0)
+            .collect(),
+    )
 }
 
 /// Finds a path to a goal in a [`TileMesh`].

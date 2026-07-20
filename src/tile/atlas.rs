@@ -6,7 +6,7 @@ use crate::{
 };
 
 /// The integer type used for storing tile's IDs.
-pub type TileID = i16;
+pub type TileID = u16;
 
 /// The dimensions of the [`TileMesh`]. In terms of tiles as measurement.
 pub const TILEMESH_LENGTH: i32 = 10;
