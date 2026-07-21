@@ -30,12 +30,24 @@ def create_tile_xml(tiles: list[dict]) -> bytes:
 
     return xml_data
 
-def gen_tile(at: tuple[int, int]) -> dict:
+def gen_line_tile(at: tuple[int, int]) -> dict:
     tile_data = []
     for i in range(0, TILEGRID_AREA):
         x = i % TILEGRID_LENGTH
         y = i / TILEGRID_LENGTH
-        id = 1 if x == TILEGRID_LENGTH / 2 and 0 < y and y < 9 else 2
+        id = 1 if x == TILEGRID_LENGTH / 2 and 0 < y < 9 else 2
+        tile_data.append(id)
+    return {
+        "at": at,
+        "tdata": tile_data
+    }
+
+def gen_square(at: tuple[int, int]) -> dict:
+    tile_data = []
+    for i in range(0, TILEGRID_AREA):
+        x = i % TILEGRID_LENGTH
+        y = i / TILEGRID_LENGTH
+        id = 1 if 0 <= x < 9 and 0 < y < 9 else 2
         tile_data.append(id)
     return {
         "at": at,
@@ -43,7 +55,7 @@ def gen_tile(at: tuple[int, int]) -> dict:
     }
 
 if __name__ == "__main__":
-    tiles = [gen_tile((0,0)), gen_tile((1,0)), gen_tile((1,1))]
+    tiles = [gen_line_tile((0,0)), gen_square((1,1)), gen_line_tile((1,0))]
 
     xml_data = create_tile_xml(tiles)
     xml_str = xml_data.decode()

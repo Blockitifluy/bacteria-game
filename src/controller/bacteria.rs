@@ -91,7 +91,7 @@ impl BacteriaController<'_> {
     }
 
     fn move_to_goal(&mut self, context: &GameContext) -> GoalState {
-        const AT_GOAL_MARGIN: f32 = 0.1;
+        const AT_GOAL_MARGIN: f32 = 0.025;
 
         let Some(move_goal) = self.move_to else {
             return GoalState::NotMoving;
