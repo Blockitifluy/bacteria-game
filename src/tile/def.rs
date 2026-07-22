@@ -17,6 +17,19 @@ pub struct TileDef {
     pub is_collidable: bool,
     /// The name of the tile.
     pub name: &'static str,
+    /// The pathfinding cost, the greater the value the least likely to pathfind of.
+    pub cost: i32,
+}
+
+impl Default for TileDef {
+    fn default() -> Self {
+        Self {
+            atlas_index: 0,
+            is_collidable: false,
+            name: "unnamed",
+            cost: 1,
+        }
+    }
 }
 
 /// A macro defining all tiles.
@@ -38,12 +51,11 @@ macro_rules! add_defs {
         #[must_use]
         pub fn load_atlas(atlas_texture: &Texture) -> Atlas<'_> {
             let defs = HashMap::from([
-                $(($id, TileDef { atlas_index: $id, name: stringify!($name), $($prop: $value)* }),)*
+                $(($id, TileDef { atlas_index: $id, name: stringify!($name), $($prop: $value,)* ..Default::default() }),)*
             ]);
 
             Atlas::new(atlas_texture, defs)
         }
-
 
         $(
             #[doc = $doc]

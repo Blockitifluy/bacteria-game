@@ -7,6 +7,9 @@ use crate::tile::{
     mesh::{TILEMESH_SCALE, TileMesh},
 };
 
+/// The ratio of [`TILEMESH_LENGTH`] and [`TILEMESH_SCALE`].
+pub const LENGTH_SCALE_RATIO: f32 = TILEMESH_LENGTH as f32 / TILEMESH_SCALE;
+
 /// Index to xy coordinate.
 /// # Parameters
 /// - `i`: index,
@@ -63,8 +66,7 @@ pub const fn vec_to_i(coord: IVec2, size: i32) -> usize {
 /// A global tile coordinate
 #[must_use]
 pub fn global_to_global_coord(global: Vec2) -> IVec2 {
-    let coord =
-        (global + TileMesh::size_of_mesh() / 2.0) * (TILEMESH_LENGTH as f32 / TILEMESH_SCALE);
+    let coord = (global + TileMesh::size_of_mesh() / 2.0) * LENGTH_SCALE_RATIO;
     IVec2::new(coord.x as i32, coord.y as i32)
 }
 
@@ -75,8 +77,7 @@ pub fn global_to_global_coord(global: Vec2) -> IVec2 {
 /// A global position
 #[must_use]
 pub fn global_coord_to_global(global_coord: IVec2) -> Vec2 {
-    (TILEMESH_SCALE * Vec2::from(global_coord)) / TILEMESH_LENGTH as f32
-        - TileMesh::size_of_mesh() / 2.0
+    Vec2::from(global_coord) / LENGTH_SCALE_RATIO - TileMesh::size_of_mesh() / 2.0
 }
 
 /// Tile coordinates, that can be freely converted into:
@@ -116,7 +117,7 @@ impl TileCoordinate for usize {
 
     fn to_coord(&self, _mesh: &TileMesh) -> Option<IVec2> {
         let coord = i_to_vec(*self, TILEMESH_LENGTH);
-        if coord.x >= TILEMESH_LENGTH {
+        if coord.y >= TILEMESH_LENGTH {
             None
         } else {
             Some(coord)

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 struct MapData {
     /// The name of the map
-    #[serde(rename = "@name")]
+    #[serde(rename = "name")]
     pub name: String,
     /// The [`TileMesh`]es
     pub tiles: TilesData,
@@ -79,8 +79,8 @@ pub fn load_map(data: &str, manager: &mut TileManager) -> Result<(), Box<dyn Err
         let grid_pos = tile.position();
 
         let tdata: Vec<TileID> = hex::decode(&tile.tile_hex)?
-            .into_iter()
-            .map(TileID::from)
+            .chunks_exact(2)
+            .map(|x| TileID::from_be_bytes([x[0], x[1]]))
             .collect();
         if tdata.len() != TILEMESH_AREA as usize {
             return Err(Box::new(MapLoadError::TileDataIncorrectLength(tdata.len())));

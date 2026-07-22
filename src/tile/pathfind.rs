@@ -125,9 +125,12 @@ fn get_neighbours(pos: IVec2, manager: &TileManager) -> Vec<IVec2> {
         .collect()
 }
 
-// TODO: implement
-const fn move_cost(_from: IVec2, _to: IVec2) -> i32 {
-    1
+fn move_cost(manager: &TileManager, _from: IVec2, to: IVec2) -> i32 {
+    let Some(tile_def) = manager.get_tile_def_at_global(to) else {
+        return 1;
+    };
+
+    tile_def.cost
 }
 
 const fn manhattan_heuristic(pos: IVec2, goal: IVec2) -> i32 {
@@ -167,7 +170,7 @@ pub fn find_path_int(start: IVec2, goal: IVec2, manager: &TileManager) -> Option
         start,
         goal,
         |pos| get_neighbours(pos, manager),
-        move_cost,
+        |from, to| move_cost(manager, from, to),
         manhattan_heuristic,
     )
 }

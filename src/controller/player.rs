@@ -25,6 +25,7 @@ pub fn create_player(texture: &Texture) -> PlayerController<'_> {
 
     let mut sprite = Sprite::new_from_texture(texture);
     sprite.scale = Vec2::new(0.2, 0.2);
+    sprite.z_index = -1;
     sprite.position = start_pos;
 
     PlayerController {
@@ -71,14 +72,14 @@ impl PlayerController<'_> {
     fn move_and_slide(&mut self, context: &GameContext, move_dir: Vec2) {
         let mut moved_hit = self
             .hitbox
-            .centered(self.sprite.position + Vec2::new(move_dir.x, 0.0));
+            .centered(self.position() + Vec2::new(move_dir.x, 0.0));
         if !context.tile_manager.is_intersecting_with_mesh(&moved_hit) {
-            self.set_position(self.sprite.position + Vec2::new(move_dir.x, 0.0));
+            self.set_position(self.position() + Vec2::new(move_dir.x, 0.0));
         }
 
-        moved_hit.set_center(self.sprite.position + Vec2::new(0.0, move_dir.y));
+        moved_hit.set_center(self.position() + Vec2::new(0.0, move_dir.y));
         if !context.tile_manager.is_intersecting_with_mesh(&moved_hit) {
-            self.set_position(self.sprite.position + Vec2::new(0.0, move_dir.y));
+            self.set_position(self.position() + Vec2::new(0.0, move_dir.y));
         }
     }
 
@@ -124,8 +125,12 @@ impl Controller for PlayerController<'_> {
 
     fn set_position(&mut self, new: Vec2) {
         self.sprite.position = new;
-        self.camera.view = Mat4::identity().translated(&-self.sprite.position.xyz());
-        self.hitbox.set_center(self.sprite.position);
+        self.camera.view = Mat4::identity().translated(&-new.xyz());
+        self.hitbox.set_center(new);
+    }
+
+    fn position(&self) -> Vec2 {
+        self.sprite.position
     }
 }
 

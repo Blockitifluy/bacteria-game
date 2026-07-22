@@ -36,7 +36,6 @@ use crate::{
         texture::Texture,
     },
     map::loader::load_map,
-    sprite::Sprite,
     tile::{def::load_atlas, manager::TileManager},
 };
 use bacteria_derive::load_textures_macro;
@@ -183,6 +182,11 @@ fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
         gl::Enable(gl::TEXTURE_2D);
         gl::Enable(gl::DEBUG_OUTPUT);
         gl::Enable(gl::DEBUG_OUTPUT_SYNCHRONOUS);
+
+        gl::Enable(gl::BLEND);
+        gl::BlendFunc(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA);
+        gl::BlendFuncSeparate(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::ONE, gl::ZERO);
+
         gl::DebugMessageCallback(Some(debug_callback), ptr::null_mut());
         gl::Enable(gl::DEPTH_TEST);
     }
@@ -223,6 +227,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // Loading textures
     let test_texture = &texture_map["test"];
+    let bacteria_texture = &texture_map["bacteria_enemy"];
     let atlas_texture = &texture_map["ship_atlas"];
     let atlas = load_atlas(atlas_texture);
 
@@ -236,31 +241,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let tilemap_shader = compile_tilemap_shader()?;
 
     let mut tile_manager = TileManager::new(&atlas);
-    // TileManager::create_mesh(
-    //     borrow_dodge!(&raw mut tile_manager),
-    //     IVec2::zero(),
-    //     gen_tile(),
-    // )?;
-    // TileManager::create_mesh(
-    //     borrow_dodge!(&raw mut tile_manager),
-    //     IVec2::unit_x(),
-    //     gen_tile(),
-    // )?;
-    // TileManager::create_mesh(
-    //     borrow_dodge!(&raw mut tile_manager),
-    //     IVec2::new(1, 1),
-    //     gen_tile(),
-    // )?;
 
     load_map(include_str!("resources/map.xml"), &mut tile_manager)?;
 
     // Loading Sprites
     let mut player = create_player(test_texture);
-    let mut bacteria = create_bacteria(test_texture);
-
-    let mut test_object = Sprite::new_from_texture(test_texture);
-    test_object.z_index = 1;
-    test_object.scale = Vec2::new(0.2, 0.2);
+    let mut bacteria = create_bacteria(bacteria_texture);
 
     // Camera
     let mut time = glfw.get_time();
@@ -288,16 +274,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
         }
 
-        sprite_shader.use_prog();
-        sprite_shader.set_uniform(c"view", player.camera.view);
-
-        test_object.draw(&sprite_shader);
-        player.draw(&sprite_shader);
-        bacteria.draw(&sprite_shader);
-
         tilemap_shader.use_prog();
         tilemap_shader.set_uniform(c"view", player.camera.view);
         game_context.tile_manager.draw(&tilemap_shader);
+
+        sprite_shader.use_prog();
+        sprite_shader.set_uniform(c"view", player.camera.view);
+        player.draw(&sprite_shader);
+        bacteria.draw(&sprite_shader);
 
         glfw.poll_events();
         for (_, event) in glfw::flush_messages(&events) {

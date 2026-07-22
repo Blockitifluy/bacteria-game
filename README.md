@@ -84,11 +84,17 @@ Example of the format:
 <map>
   <name>demo</name>
   <tiles>
-    <item x="0" y="0">
-      <data>
+    <li x="0" y="0">
+      <tdata>
         <!--binary data for tiles-->
-      </data>
-    <item>
+      </tdata>
+    </li>
   </tiles>
 </map>
 ```
+
+- `map` document root
+  - `name`: the name of the map
+  - `tiles`: stores of the tiles
+    - `li`: a tile
+      - `tdata`: stores the tile data in hexdecimal in a u16 integer.

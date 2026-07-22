@@ -20,7 +20,8 @@ pub fn create_bacteria(texture: &Texture) -> BacteriaController<'_> {
 
     let mut sprite = Sprite::new_from_texture(texture);
     sprite.position = start_pos;
-    sprite.scale = Vec2::new(0.2, 0.2);
+    sprite.z_index = -1;
+    sprite.scale = Vec2::new(0.3, 0.3);
 
     BacteriaController {
         max_speed: 1.1,
@@ -91,7 +92,7 @@ impl BacteriaController<'_> {
     }
 
     fn move_to_goal(&mut self, context: &GameContext) -> GoalState {
-        const AT_GOAL_MARGIN: f32 = 0.025;
+        const AT_GOAL_MARGIN: f32 = 0.005;
 
         let Some(move_goal) = self.move_to else {
             return GoalState::NotMoving;
@@ -99,17 +100,20 @@ impl BacteriaController<'_> {
 
         let f_delta = context.delta as f32;
 
+        let current_position = self.position();
+
         // Movement
-        let dir = (move_goal - self.sprite.position).normalized();
+        let dir = (move_goal - current_position).normalized();
         self.accelerate(dir, f_delta);
 
         let move_change = dir * self.current_speed * f_delta;
-        self.set_position(self.sprite.position + move_change);
+        self.set_position(current_position + move_change);
 
         // Stop moving if at goal
         let goal_mag = (move_goal - self.sprite.position).mag_sq();
 
         if goal_mag < AT_GOAL_MARGIN * AT_GOAL_MARGIN {
+            self.set_position(move_goal);
             self.move_to = None;
             GoalState::ReachedGoal
         } else {
@@ -140,6 +144,10 @@ impl Controller for BacteriaController<'_> {
 
     fn set_position(&mut self, new: Vec2) {
         self.sprite.position = new;
+    }
+
+    fn position(&self) -> Vec2 {
+        self.sprite.position
     }
 }
 

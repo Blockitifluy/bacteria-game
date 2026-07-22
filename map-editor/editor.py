@@ -1,5 +1,6 @@
 #!/bin/python3
 import xml.etree.ElementTree as ET
+import struct
 
 TILEGRID_LENGTH = 10
 TILEGRID_AREA = TILEGRID_LENGTH * TILEGRID_LENGTH
@@ -8,7 +9,10 @@ def create_tile_xml(tiles: list[dict]) -> bytes:
 
     # XML constructing
     root = ET.Element('map')
-    root.set('name', 'test')
+
+    name_el = ET.SubElement(root, 'name')
+    name_el.text = 'test'
+
     tiles_el = ET.SubElement(root, 'tiles')
 
     for tile in tiles:
@@ -17,7 +21,7 @@ def create_tile_xml(tiles: list[dict]) -> bytes:
         if len(tile_data) != TILEGRID_AREA:
             raise ValueError(f"tile_data incorrect length: {len(tile_data)} not {TILEGRID_AREA}")
 
-        tile_bytes = bytes(tile_data)
+        tile_bytes = struct.pack(">100H", *tile_data)
         tile_hex = tile_bytes.hex()
         tiles_li = ET.SubElement(tiles_el, 'li')
         tiles_li.set('x', str(at[0]))
@@ -47,7 +51,7 @@ def gen_square(at: tuple[int, int]) -> dict:
     for i in range(0, TILEGRID_AREA):
         x = i % TILEGRID_LENGTH
         y = i / TILEGRID_LENGTH
-        id = 1 if 0 <= x < 9 and 0 < y < 9 else 2
+        id = 1  if 0 <= x < 9 and 0 <= y < 9 else 2
         tile_data.append(id)
     return {
         "at": at,

@@ -75,6 +75,9 @@ pub trait Controller {
     /// # Parameters
     /// - `new`: the new position that the [`Controller`] is set to
     fn set_position(&mut self, new: Vec2);
+
+    /// The position of the [`Controller`].
+    fn position(&self) -> Vec2;
 }
 
 /// Handles the speed of a [`Controller`].
