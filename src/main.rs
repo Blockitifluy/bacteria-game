@@ -18,24 +18,26 @@
 extern crate gl;
 extern crate glfw;
 
-use std::{
-    collections::HashMap,
-    error::Error,
-    ffi::{CStr, c_void},
-    ptr,
-};
+use std::{collections::HashMap, error::Error};
 
-use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
+use glfw::{Action, Context, Key, WindowEvent};
 use ultraviolet::{UVec2, Vec2};
 
 use crate::{
-    controller::{Controller, bacteria::create_bacteria, player::create_player},
+    controller::{
+        BACTERIA_ID, Controller, PLAYER_ID,
+        bacteria::create_bacteria,
+        player::{Camera, create_player},
+    },
+    game::{GameContext, GameState},
     graphics::{
         Drawable,
         shader::{compile_sprite_shader, compile_tilemap_shader},
         texture::Texture,
     },
+    init::init_glfw,
     map::loader::load_map,
+    raycast::{Ray, raycast},
     tile::{def::load_atlas, manager::TileManager},
 };
 use bacteria_derive::load_textures_macro;
@@ -51,8 +53,14 @@ macro_rules! borrow_dodge {
     }};
 }
 
+/// Has the game `context` and `state`s.
+pub mod game;
 /// Defines hitboxes / AABB (axis aligned bounding box) used for collisions.
 pub mod hitbox;
+/// Initalising `GLFW`.
+mod init;
+/// Raycasting
+pub mod raycast;
 /// A sprite used for rendering interactable objects that can move with the use of [`Controller`]s.
 pub mod sprite;
 /// Module related to rendering graphics.
@@ -99,128 +107,12 @@ pub mod tile {
     pub mod util;
 }
 
-extern "system" fn debug_callback(
-    source: gl::types::GLenum,
-    gltype: gl::types::GLenum,
-    id: gl::types::GLuint,
-    severity: gl::types::GLenum,
-    _length: gl::types::GLsizei,
-    message: *const gl::types::GLchar,
-    _user_param: *mut c_void,
-) {
-    if severity == gl::DEBUG_SEVERITY_NOTIFICATION {
-        return;
-    }
-
-    let message_str = unsafe { CStr::from_ptr(message).to_str().unwrap_or("Invalid UTF-8") };
-
-    let source_str = match source {
-        gl::DEBUG_SOURCE_API => "API",
-        gl::DEBUG_SOURCE_WINDOW_SYSTEM => "Window System",
-        gl::DEBUG_SOURCE_SHADER_COMPILER => "Shader Compiler",
-        gl::DEBUG_SOURCE_THIRD_PARTY => "Third Party",
-        gl::DEBUG_SOURCE_APPLICATION => "Application",
-        gl::DEBUG_SOURCE_OTHER => "Other",
-        _ => "Unknown",
-    };
-
-    let type_str = match gltype {
-        gl::DEBUG_TYPE_ERROR => "ERROR",
-        gl::DEBUG_TYPE_DEPRECATED_BEHAVIOR => "Deprecated",
-        gl::DEBUG_TYPE_UNDEFINED_BEHAVIOR => "Undefined",
-        gl::DEBUG_TYPE_PORTABILITY => "Portability",
-        gl::DEBUG_TYPE_PERFORMANCE => "Performance",
-        gl::DEBUG_TYPE_OTHER => "Other",
-        gl::DEBUG_TYPE_MARKER => "Marker",
-        gl::DEBUG_TYPE_PUSH_GROUP => "Push Group",
-        gl::DEBUG_TYPE_POP_GROUP => "Pop Group",
-        _ => "Unknown",
-    };
-
-    let severity_str = match severity {
-        gl::DEBUG_SEVERITY_HIGH => "HIGH",
-        gl::DEBUG_SEVERITY_MEDIUM => "MEDIUM",
-        gl::DEBUG_SEVERITY_LOW => "LOW",
-        gl::DEBUG_SEVERITY_NOTIFICATION => "NOTIFICATION",
-        _ => "Unknown",
-    };
-
-    // Print to console
-    eprintln!(
-        "[GL Debug] Source: {source_str}, Type: {type_str}, Severity: {severity_str}, ID: {id}, Message: {message_str}"
-    );
-
-    // Optionally break on errors (set a breakpoint here in debugger)
-    if severity == gl::DEBUG_SEVERITY_HIGH || gltype == gl::DEBUG_TYPE_ERROR {
-        // panic!("OpenGL error: {}", message_str);
-    }
-}
+load_textures_macro!("resources/textures");
 
 const WINDOW_SIZE: UVec2 = UVec2::new(900, 900);
 
-fn init_glfw() -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
-    use glfw::fail_on_errors;
-    let mut glfw = glfw::init(fail_on_errors!()).unwrap();
-    glfw.window_hint(glfw::WindowHint::ContextVersion(3, 3));
-
-    let (mut window, events) = glfw
-        .create_window(
-            WINDOW_SIZE.x,
-            WINDOW_SIZE.y,
-            "Bacteria",
-            glfw::WindowMode::Windowed,
-        )
-        .expect("failed to create GLFW window");
-
-    window.make_current();
-    window.set_key_polling(true);
-    window.set_cursor_pos_polling(true);
-    window.set_size_polling(true);
-    gl::load_with(|s| glfw.get_proc_address_raw(s).unwrap() as *const std::os::raw::c_void);
-
-    unsafe {
-        gl::Enable(gl::TEXTURE_2D);
-        gl::Enable(gl::DEBUG_OUTPUT);
-        gl::Enable(gl::DEBUG_OUTPUT_SYNCHRONOUS);
-
-        gl::Enable(gl::BLEND);
-        gl::BlendFunc(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA);
-        gl::BlendFuncSeparate(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::ONE, gl::ZERO);
-
-        gl::DebugMessageCallback(Some(debug_callback), ptr::null_mut());
-        gl::Enable(gl::DEPTH_TEST);
-    }
-
-    (glfw, window, events)
-}
-
-/// The current context of the game.
-///
-/// Shouldn't be changed by a [`Controller`].
-pub struct GameContext<'a> {
-    /// The time between frames
-    pub delta: f64,
-    /// The current events of the frame.
-    ///
-    /// Including: keyboard inputs
-    pub window_events: Vec<WindowEvent>,
-    /// The current size of the window
-    pub window_size: UVec2,
-    /// Tile Mesh Manager
-    pub tile_manager: TileManager<'a>,
-}
-
-impl GameContext<'_> {
-    /// Resets the game context for a new frame.
-    pub fn reset(&mut self) {
-        self.window_events.clear();
-    }
-}
-
-load_textures_macro!("resources/textures");
-
 fn main() -> Result<(), Box<dyn Error>> {
-    let (mut glfw, mut window, events) = init_glfw();
+    let (mut glfw, mut window, events) = init_glfw(WINDOW_SIZE);
 
     println!("loading textures");
     let texture_map = load_textures();
@@ -245,18 +137,34 @@ fn main() -> Result<(), Box<dyn Error>> {
     load_map(include_str!("resources/map.xml"), &mut tile_manager)?;
 
     // Loading Sprites
-    let mut player = create_player(test_texture);
+    let player = create_player(test_texture);
     let mut bacteria = create_bacteria(bacteria_texture);
 
-    // Camera
     let mut time = glfw.get_time();
     let mut game_context = GameContext {
         delta: 0.0,
         window_events: Vec::<WindowEvent>::new(),
         window_size: WINDOW_SIZE,
-        tile_manager,
     };
-    bacteria.pathfind(Vec2::new(2.9, 2.9), &game_context);
+
+    let camera = Camera::default();
+
+    bacteria.pathfind(Vec2::new(2.9, 2.9), &tile_manager);
+    let mut game_state = GameState {
+        tile_manager,
+        controllers: HashMap::from([
+            (PLAYER_ID, Box::new(player) as Box<dyn Controller>),
+            (BACTERIA_ID, Box::new(bacteria) as Box<dyn Controller>),
+        ]),
+        camera,
+    };
+
+    if let Some(ray_res) = raycast(
+        Ray::new(Vec2::new(1.0, 0.5), Vec2::new(1.0, 0.5).normalized() * 15.0),
+        &game_state,
+    ) {
+        println!("ray_res: {ray_res:?}");
+    }
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
@@ -273,15 +181,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             gl::ClearColor(0.0, 0.0, 0.0, 1.0);
             gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
         }
-
-        tilemap_shader.use_prog();
-        tilemap_shader.set_uniform(c"view", player.camera.view);
-        game_context.tile_manager.draw(&tilemap_shader);
-
-        sprite_shader.use_prog();
-        sprite_shader.set_uniform(c"view", player.camera.view);
-        player.draw(&sprite_shader);
-        bacteria.draw(&sprite_shader);
 
         glfw.poll_events();
         for (_, event) in glfw::flush_messages(&events) {
@@ -301,8 +200,20 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
 
-        player.update(&game_context);
-        bacteria.update(&game_context);
+        tilemap_shader.use_prog();
+        tilemap_shader.set_uniform(c"view", game_state.camera.view);
+        game_state.tile_manager.draw(&tilemap_shader);
+
+        sprite_shader.use_prog();
+        sprite_shader.set_uniform(c"view", game_state.camera.view);
+        let game_ptr = &raw mut game_state;
+        for controller in game_state.controllers.values_mut() {
+            controller.update(&game_context, borrow_dodge!(game_ptr));
+            controller.draw(&sprite_shader);
+        }
+
+        // player.update(&game_context);
+        // bacteria.update(&game_context);
         game_context.reset();
     }
 

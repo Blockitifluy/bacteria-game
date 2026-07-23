@@ -1,6 +1,6 @@
 use ultraviolet::Vec2;
 
-use crate::GameContext;
+use crate::{GameContext, GameState, graphics::Drawable};
 
 fn bool_to_f32(x: bool) -> f32 {
     i32::from(x) as f32
@@ -64,12 +64,20 @@ impl MoveDir {
     }
 }
 
+/// The controller key for the Player Controller.
+pub const PLAYER_ID: u32 = 0;
+/// The controller key for the Bacteria Controller.
+pub const BACTERIA_ID: u32 = 1;
+
 /// A controller that updates every frame.
-pub trait Controller {
+pub trait Controller
+where
+    Self: Drawable,
+{
     /// Updates the controller.
     /// # Parameters
     /// - `context`: the unmutable game context
-    fn update(&mut self, context: &GameContext);
+    fn update(&mut self, context: &GameContext, state: &mut GameState);
 
     /// Sets the position of the [`Controller`].
     /// # Parameters

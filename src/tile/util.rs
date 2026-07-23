@@ -7,8 +7,8 @@ use crate::tile::{
     mesh::{TILEMESH_SCALE, TileMesh},
 };
 
-/// The ratio of [`TILEMESH_LENGTH`] and [`TILEMESH_SCALE`].
-pub const LENGTH_SCALE_RATIO: f32 = TILEMESH_LENGTH as f32 / TILEMESH_SCALE;
+/// The ratio of [`TILEMESH_SCALE`] and [`TILEMESH_LENGTH`].
+pub const SCALE_LENGTH_RATIO: f32 = TILEMESH_SCALE / TILEMESH_LENGTH as f32;
 
 /// Index to xy coordinate.
 /// # Parameters
@@ -66,7 +66,7 @@ pub const fn vec_to_i(coord: IVec2, size: i32) -> usize {
 /// A global tile coordinate
 #[must_use]
 pub fn global_to_global_coord(global: Vec2) -> IVec2 {
-    let coord = (global + TileMesh::size_of_mesh() / 2.0) * LENGTH_SCALE_RATIO;
+    let coord = (global + TileMesh::size_of_mesh() / 2.0) / SCALE_LENGTH_RATIO;
     IVec2::new(coord.x as i32, coord.y as i32)
 }
 
@@ -77,7 +77,7 @@ pub fn global_to_global_coord(global: Vec2) -> IVec2 {
 /// A global position
 #[must_use]
 pub fn global_coord_to_global(global_coord: IVec2) -> Vec2 {
-    Vec2::from(global_coord) / LENGTH_SCALE_RATIO - TileMesh::size_of_mesh() / 2.0
+    Vec2::from(global_coord) * SCALE_LENGTH_RATIO - TileMesh::size_of_mesh() / 2.0
 }
 
 /// Tile coordinates, that can be freely converted into:

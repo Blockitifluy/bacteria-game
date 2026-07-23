@@ -26,6 +26,7 @@ pub trait Directional {
 }
 
 /// The sprite object. Used for objects that can move.
+#[derive(Debug)]
 pub struct Sprite<'a> {
     vao: u32,
     vbo: u32,

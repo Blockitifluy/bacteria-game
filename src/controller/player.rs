@@ -1,9 +1,11 @@
 use crate::{
     GameContext,
     controller::{Controller, MoveDir, SpeedCont},
+    game::GameState,
     graphics::{Drawable, Texture},
     hitbox::Hitbox,
     sprite::Sprite,
+    tile::manager::TileManager,
 };
 use bacteria_derive::SpeedCont;
 use glfw::{Action, Key, WindowEvent};
@@ -18,9 +20,6 @@ use ultraviolet::{Mat4, Vec2};
 pub fn create_player(texture: &Texture) -> PlayerController<'_> {
     let start_pos = Vec2::new(1.0, 0.5);
 
-    let camera = Camera {
-        view: Mat4::identity().translated(&-start_pos.xyz()),
-    };
     let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.125);
 
     let mut sprite = Sprite::new_from_texture(texture);
@@ -33,7 +32,6 @@ pub fn create_player(texture: &Texture) -> PlayerController<'_> {
         current_speed: 0.0,
         acceleration: 1.5,
         sprite,
-        camera,
         hitbox,
         move_dir: MoveDir::default(),
     }
@@ -55,8 +53,6 @@ pub struct PlayerController<'a> {
     pub acceleration: f32,
     /// The player sprite
     pub sprite: Sprite<'a>,
-    /// The controlled camera
-    pub camera: Camera,
     hitbox: Hitbox,
     current_speed: f32,
     move_dir: MoveDir,
@@ -69,35 +65,34 @@ impl PlayerController<'_> {
         self.hitbox
     }
 
-    fn move_and_slide(&mut self, context: &GameContext, move_dir: Vec2) {
+    fn move_and_slide(&mut self, tile_manager: &TileManager, move_dir: Vec2) {
         let mut moved_hit = self
             .hitbox
             .centered(self.position() + Vec2::new(move_dir.x, 0.0));
-        if !context.tile_manager.is_intersecting_with_mesh(&moved_hit) {
+        if !tile_manager.is_intersecting_with_mesh(&moved_hit) {
             self.set_position(self.position() + Vec2::new(move_dir.x, 0.0));
         }
 
         moved_hit.set_center(self.position() + Vec2::new(0.0, move_dir.y));
-        if !context.tile_manager.is_intersecting_with_mesh(&moved_hit) {
+        if !tile_manager.is_intersecting_with_mesh(&moved_hit) {
             self.set_position(self.position() + Vec2::new(0.0, move_dir.y));
         }
     }
 
-    fn move_player(&mut self, context: &GameContext) {
+    fn move_player(&mut self, delta: f32, tile_manager: &TileManager) {
         let dir = self.move_dir.total_direction();
-        let f_delta = context.delta as f32;
 
-        self.accelerate(dir, f_delta);
+        self.accelerate(dir, delta);
         if dir != Vec2::zero() {
-            let move_dir = dir * self.current_speed * f_delta;
+            let move_dir = dir * self.current_speed * delta;
 
-            self.move_and_slide(context, move_dir);
+            self.move_and_slide(tile_manager, move_dir);
         }
     }
 }
 
 impl Controller for PlayerController<'_> {
-    fn update(&mut self, context: &GameContext) {
+    fn update(&mut self, context: &GameContext, state: &mut GameState) {
         for key in &context.window_events {
             use WindowEvent::Key as WKey;
             match key {
@@ -120,12 +115,12 @@ impl Controller for PlayerController<'_> {
             }
         }
 
-        self.move_player(context);
+        self.move_player(context.delta as f32, &state.tile_manager);
+        state.camera.view = Mat4::identity().translated(&-self.position().xyz());
     }
 
     fn set_position(&mut self, new: Vec2) {
         self.sprite.position = new;
-        self.camera.view = Mat4::identity().translated(&-new.xyz());
         self.hitbox.set_center(new);
     }
 

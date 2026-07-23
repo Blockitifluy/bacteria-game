@@ -4,9 +4,10 @@ use ultraviolet::Vec2;
 use crate::{
     GameContext,
     controller::{Controller, SpeedCont},
+    game::GameState,
     graphics::{Drawable, Texture},
     sprite::Sprite,
-    tile::pathfind::find_path,
+    tile::{manager::TileManager, pathfind::find_path},
 };
 
 /// Creates a new _Bacteria_ enemy.
@@ -78,8 +79,8 @@ impl BacteriaController<'_> {
     /// - `context`: the game context
     /// # Returns
     /// Returns `true`, if a path had been found, else if `false` then no path had been found.
-    pub fn pathfind(&mut self, to: Vec2, context: &GameContext) -> bool {
-        let Some(points) = find_path(self.sprite.position, to, &context.tile_manager) else {
+    pub fn pathfind(&mut self, to: Vec2, tile_manager: &TileManager) -> bool {
+        let Some(points) = find_path(self.sprite.position, to, tile_manager) else {
             return false;
         };
 
@@ -91,22 +92,20 @@ impl BacteriaController<'_> {
         true
     }
 
-    fn move_to_goal(&mut self, context: &GameContext) -> GoalState {
+    fn move_to_goal(&mut self, delta: f32) -> GoalState {
         const AT_GOAL_MARGIN: f32 = 0.005;
 
         let Some(move_goal) = self.move_to else {
             return GoalState::NotMoving;
         };
 
-        let f_delta = context.delta as f32;
-
         let current_position = self.position();
 
         // Movement
         let dir = (move_goal - current_position).normalized();
-        self.accelerate(dir, f_delta);
+        self.accelerate(dir, delta);
 
-        let move_change = dir * self.current_speed * f_delta;
+        let move_change = dir * self.current_speed * delta;
         self.set_position(current_position + move_change);
 
         // Stop moving if at goal
@@ -121,7 +120,7 @@ impl BacteriaController<'_> {
         }
     }
 
-    fn move_to_pathfind(&mut self, context: &GameContext) {
+    fn move_to_pathfind(&mut self, delta: f32) {
         if let Some(path) = &mut self.path {
             match path.points.get(path.index) {
                 Some(point) => self.move_to = Some(*point),
@@ -129,7 +128,7 @@ impl BacteriaController<'_> {
             }
         }
 
-        if self.move_to_goal(context) == GoalState::ReachedGoal
+        if self.move_to_goal(delta) == GoalState::ReachedGoal
             && let Some(path) = self.path.as_mut()
         {
             path.index += 1;
@@ -138,8 +137,8 @@ impl BacteriaController<'_> {
 }
 
 impl Controller for BacteriaController<'_> {
-    fn update(&mut self, context: &GameContext) {
-        self.move_to_pathfind(context);
+    fn update(&mut self, context: &GameContext, _state: &mut GameState) {
+        self.move_to_pathfind(context.delta as f32);
     }
 
     fn set_position(&mut self, new: Vec2) {
