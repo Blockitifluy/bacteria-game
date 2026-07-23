@@ -163,7 +163,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         Ray::new(Vec2::new(1.0, 0.5), Vec2::new(1.0, 0.5).normalized() * 15.0),
         &game_state,
     ) {
-        println!("ray_res: {ray_res:?}");
+        println!("ray res: {ray_res:?}");
     }
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
@@ -206,14 +206,12 @@ fn main() -> Result<(), Box<dyn Error>> {
 
         sprite_shader.use_prog();
         sprite_shader.set_uniform(c"view", game_state.camera.view);
-        let game_ptr = &raw mut game_state;
+        let state_ptr = &raw mut game_state;
         for controller in game_state.controllers.values_mut() {
-            controller.update(&game_context, borrow_dodge!(game_ptr));
+            controller.update(&game_context, borrow_dodge!(state_ptr));
             controller.draw(&sprite_shader);
         }
 
-        // player.update(&game_context);
-        // bacteria.update(&game_context);
         game_context.reset();
     }
 

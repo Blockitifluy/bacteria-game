@@ -3,9 +3,10 @@ use ultraviolet::Vec2;
 
 use crate::{
     GameContext,
-    controller::{Controller, SpeedCont},
+    controller::{Controller, PLAYER_ID, SpeedCont},
     game::GameState,
     graphics::{Drawable, Texture},
+    hitbox::Hitbox,
     sprite::Sprite,
     tile::{manager::TileManager, pathfind::find_path},
 };
@@ -112,7 +113,7 @@ impl BacteriaController<'_> {
         let goal_mag = (move_goal - self.sprite.position).mag_sq();
 
         if goal_mag < AT_GOAL_MARGIN * AT_GOAL_MARGIN {
-            self.set_position(move_goal);
+            // self.set_position(move_goal);
             self.move_to = None;
             GoalState::ReachedGoal
         } else {
@@ -147,6 +148,14 @@ impl Controller for BacteriaController<'_> {
 
     fn position(&self) -> Vec2 {
         self.sprite.position
+    }
+
+    fn id(&self) -> super::ControllerID {
+        PLAYER_ID
+    }
+
+    fn hitbox(&self) -> Option<&Hitbox> {
+        None
     }
 }
 

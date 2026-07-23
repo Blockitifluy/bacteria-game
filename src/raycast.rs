@@ -1,9 +1,14 @@
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
+    controller::ControllerID,
     game::GameState,
-    sprite::Sprite,
-    tile::{manager::TileManager, util::global_to_global_coord},
+    hitbox::Hitbox,
+    tile::{
+        manager::TileManager,
+        mesh::TileMesh,
+        util::{global_coord_to_global, global_to_global_coord},
+    },
 };
 
 /// A ray with an origin and direction.
@@ -32,26 +37,25 @@ impl Ray {
 }
 
 /// The result of a [`raycast`].
-#[derive(Debug, Clone)]
-pub struct RayResult<'a> {
+#[derive(Clone, Debug)]
+pub struct RayResult {
     /// The hit target
-    pub target: HitTarget<'a>,
+    pub target: RayTarget,
     /// Where the ray hit.
     pub hit: Vec2,
-    /// The normal of the hit
-    pub normal: Vec2,
 }
 
-/// The target that [`RayResult`] hits.
-#[derive(Debug, Clone)]
-pub enum HitTarget<'a> {
+/// The target that [`Ray`] hits.
+#[derive(Clone, Copy, Debug)]
+pub enum RayTarget {
     /// A tile with its global coordinate
     Tile(IVec2),
-    /// A borrow of a sprite
-    Sprite(&'a Sprite<'a>),
+    /// The ID of a controller
+    Controller(ControllerID),
 }
 
-fn raycast_tile<'a>(ray: Ray, manager: &'a TileManager, results: &mut Vec<RayResult<'a>>) {
+#[must_use]
+fn raycast_tile(ray: Ray, manager: &TileManager) -> Option<RayResult> {
     let Ray { origin, dir } = ray;
 
     let step = if dir.x.abs() >= dir.y.abs() {
@@ -60,23 +64,29 @@ fn raycast_tile<'a>(ray: Ray, manager: &'a TileManager, results: &mut Vec<RayRes
         dir.y.abs()
     };
 
+    let delta = dir / step;
+
     let mut current = origin;
     let mut i = 0f32;
     #[allow(clippy::while_float)]
     while i <= step {
         let t_coord = global_to_global_coord(current);
         let tile_def = manager.get_tile_def_at_global(t_coord);
+
         if tile_def.is_some_and(|def| def.is_collidable) {
-            results.push(RayResult {
-                hit: Vec2::zero(),
-                target: HitTarget::Tile(t_coord),
-                normal: Vec2::zero(),
+            let hitbox =
+                Hitbox::from_size(global_coord_to_global(t_coord), TileMesh::size_of_tile());
+            return Some(RayResult {
+                hit: hitbox.intersects_ray(ray).unwrap(),
+                target: RayTarget::Tile(t_coord),
             });
-            return;
         }
-        current += dir / step;
+
+        current += delta;
         i += 1f32;
     }
+
+    None
 }
 
 /// Raycasting.
@@ -89,13 +99,29 @@ fn raycast_tile<'a>(ray: Ray, manager: &'a TileManager, results: &mut Vec<RayRes
 /// [`None`], or when the ray hits something [`RayResult`], which is either [`HitTarget::Tile`] or
 /// [`HitTarget::Sprite`].
 #[must_use]
-pub fn raycast<'a>(ray: Ray, state: &'a GameState) -> Option<RayResult<'a>> {
-    let mut results: Vec<RayResult<'a>> = Vec::new();
+pub fn raycast<'a>(ray: Ray, state: &'a GameState<'a>) -> Option<RayResult> {
+    let mut results: Vec<RayResult> = Vec::new();
 
     // Tile hits
-    raycast_tile(ray, &state.tile_manager, &mut results);
+    if let Some(target) = raycast_tile(ray, &state.tile_manager) {
+        results.push(target);
+    }
 
     // Sprite hits
+    for controller in state.controllers.values() {
+        let Some(hitbox) = controller.hitbox() else {
+            continue;
+        };
+
+        let Some(hit) = hitbox.intersects_ray(ray) else {
+            continue;
+        };
+
+        results.push(RayResult {
+            target: RayTarget::Controller(controller.id()),
+            hit,
+        });
+    }
 
     let mut closest_index: Option<usize> = None;
     let mut distance = f32::MAX;

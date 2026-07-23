@@ -35,7 +35,6 @@ pub fn init_glfw(window_size: UVec2) -> (Glfw, PWindow, GlfwReceiver<(f64, Windo
 
         gl::Enable(gl::BLEND);
         gl::BlendFunc(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA);
-        gl::BlendFuncSeparate(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA, gl::ONE, gl::ZERO);
 
         gl::DebugMessageCallback(Some(debug_callback), ptr::null_mut());
         gl::Enable(gl::DEPTH_TEST);

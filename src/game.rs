@@ -4,7 +4,7 @@ use glfw::WindowEvent;
 use ultraviolet::UVec2;
 
 use crate::{
-    controller::{Controller, player::Camera},
+    controller::{Controller, ControllerID, player::Camera},
     tile::manager::TileManager,
 };
 
@@ -39,4 +39,27 @@ pub struct GameState<'a> {
     pub controllers: HashMap<u32, Box<dyn Controller + 'a>>,
     /// The main game camera
     pub camera: Camera,
+}
+
+impl<'a> GameState<'a> {
+    /// Gets the [`Controller`] from the [`ControllerID`].
+    /// # Parameters
+    /// - `id`: the [`ControllerID`]
+    /// # Returns
+    /// A [`Controller`], returns [`None`] if the `id` isn't valid.
+    pub fn get_dyn_controller<'b>(&'b self, id: ControllerID) -> Option<&'b (dyn Controller + 'b)> {
+        self.controllers.get(&id).map(|x| x.as_ref())
+    }
+
+    /// Gets the [`Controller`] as a mutable borrow from the [`ControllerID`].
+    /// # Parameters
+    /// - `id`: the [`ControllerID`]
+    /// # Returns
+    /// A [`Controller`], returns [`None`] if the `id` isn't valid.
+    pub fn get_dyn_controller_mut(
+        &'a mut self,
+        id: ControllerID,
+    ) -> Option<&'a mut (dyn Controller + 'a)> {
+        self.controllers.get_mut(&id).map(|x| x.as_mut())
+    }
 }

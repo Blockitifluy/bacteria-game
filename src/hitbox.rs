@@ -1,5 +1,7 @@
 use ultraviolet::Vec2;
 
+use crate::raycast::Ray;
+
 /// An AABB (axis aligned bounding box) used for collision
 ///
 /// This has a limitation of lack of rotation.
@@ -246,5 +248,33 @@ impl Hitbox {
             .copied()
             .filter(|hit| hit.hitbox_intersects(self))
             .collect()
+    }
+
+    /// Gets the point where the [`Ray`] intersects with `self`.
+    /// # Parameters
+    /// - `ray`
+    /// # Returns
+    /// [`None`], if it doesn't intersects with `self`, else
+    #[must_use]
+    pub fn intersects_ray(self, ray: Ray) -> Option<Vec2> {
+        // credits: https://gamedev.stackexchange.com/questions/207789/ray-square-intersection-where-the-ray-always-lies-on-the-interior-of-the-square
+        let Ray { origin, dir } = ray;
+        let Self { max, min } = self;
+
+        let limit = Vec2::new(
+            if dir.x >= 0.0 { max.x } else { min.x },
+            if dir.y >= 0.0 { max.y } else { min.y },
+        );
+
+        let from_limit = limit - origin;
+        let time_to_limit = from_limit / dir;
+
+        let t = time_to_limit.component_min();
+
+        if t >= 0.0 {
+            Some(origin + dir * t)
+        } else {
+            None
+        }
     }
 }

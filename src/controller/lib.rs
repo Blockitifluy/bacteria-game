@@ -1,7 +1,8 @@
 use ultraviolet::Vec2;
 
-use crate::{GameContext, GameState, graphics::Drawable};
+use crate::{GameContext, GameState, graphics::Drawable, hitbox::Hitbox};
 
+#[inline(always)]
 fn bool_to_f32(x: bool) -> f32 {
     i32::from(x) as f32
 }
@@ -64,10 +65,13 @@ impl MoveDir {
     }
 }
 
+/// The ID of a [`Controller`].
+pub type ControllerID = u32;
+
 /// The controller key for the Player Controller.
-pub const PLAYER_ID: u32 = 0;
+pub const PLAYER_ID: ControllerID = 0;
 /// The controller key for the Bacteria Controller.
-pub const BACTERIA_ID: u32 = 1;
+pub const BACTERIA_ID: ControllerID = 1;
 
 /// A controller that updates every frame.
 pub trait Controller
@@ -86,6 +90,12 @@ where
 
     /// The position of the [`Controller`].
     fn position(&self) -> Vec2;
+
+    /// The [`ControllerID`].
+    fn id(&self) -> ControllerID;
+
+    /// The hitbox, if it has one.
+    fn hitbox(&self) -> Option<&Hitbox>;
 }
 
 /// Handles the speed of a [`Controller`].

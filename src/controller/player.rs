@@ -1,6 +1,6 @@
 use crate::{
     GameContext,
-    controller::{Controller, MoveDir, SpeedCont},
+    controller::{BACTERIA_ID, Controller, MoveDir, SpeedCont},
     game::GameState,
     graphics::{Drawable, Texture},
     hitbox::Hitbox,
@@ -59,12 +59,6 @@ pub struct PlayerController<'a> {
 }
 
 impl PlayerController<'_> {
-    /// The hitbox of the player
-    #[must_use]
-    pub const fn hitbox(&self) -> Hitbox {
-        self.hitbox
-    }
-
     fn move_and_slide(&mut self, tile_manager: &TileManager, move_dir: Vec2) {
         let mut moved_hit = self
             .hitbox
@@ -91,7 +85,7 @@ impl PlayerController<'_> {
     }
 }
 
-impl Controller for PlayerController<'_> {
+impl<'a> Controller for PlayerController<'a> {
     fn update(&mut self, context: &GameContext, state: &mut GameState) {
         for key in &context.window_events {
             use WindowEvent::Key as WKey;
@@ -126,6 +120,14 @@ impl Controller for PlayerController<'_> {
 
     fn position(&self) -> Vec2 {
         self.sprite.position
+    }
+
+    fn id(&self) -> super::ControllerID {
+        BACTERIA_ID
+    }
+
+    fn hitbox(&self) -> Option<&Hitbox> {
+        Some(&self.hitbox)
     }
 }
 
