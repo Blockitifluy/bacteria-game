@@ -8,6 +8,7 @@ uniform vec2 position;
 uniform int z_index;
 
 uniform mat4 view;
+uniform mat4 proj;
 
 out vec2 tex_coord;
 
@@ -22,7 +23,7 @@ void main()
   vec4 local_position = vec4(
       scaled.x * rot_cos - scaled.y * rot_sin + position.x,
       scaled.x * rot_sin + scaled.y * rot_cos + position.y,
-      z_index, 1.0
+      -z_index, 1.0
     );
-  gl_Position = view * local_position;
+  gl_Position = proj * view * local_position;
 }

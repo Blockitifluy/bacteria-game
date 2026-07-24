@@ -20,7 +20,7 @@ use crate::{
 /// Handles the placement and rendering of [`TileMesh`].
 pub struct TileManager<'a> {
     tiles: HashMap<IVec2, TileMesh<'a>>,
-    atlas: &'a Atlas<'a>,
+    atlas: &'a Atlas,
     vao: u32,
     vbo: u32,
     ebo: u32,
@@ -33,7 +33,7 @@ impl<'a> TileManager<'a> {
     /// # Returns
     /// `self`
     #[must_use]
-    pub fn new(atlas: &'a Atlas<'a>) -> Self {
+    pub fn new(atlas: &'a Atlas) -> Self {
         let mut manager = Self {
             tiles: HashMap::new(),
             atlas,

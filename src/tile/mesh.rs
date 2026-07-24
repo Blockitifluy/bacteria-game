@@ -25,7 +25,7 @@ pub struct Tile<'a> {
 /// A mesh rendering tiles from an [`TileMesh::atlas`] texture.
 pub struct TileMesh<'a> {
     /// The atlas for the tiles
-    pub atlas: &'a Atlas<'a>,
+    pub atlas: &'a Atlas,
     /// The grid position of the [`TileMesh`].
     pub position: IVec2,
     pub(super) tile_texture: u32,
@@ -45,7 +45,7 @@ impl<'a> TileMesh<'a> {
     /// - [`TileMeshError::InvalidSize`]: when `tile_data`'s length is not equal to
     ///   [`TILEMESH_AREA`].
     pub fn new(
-        atlas: &'a Atlas<'a>,
+        atlas: &'a Atlas,
         position: IVec2,
         tile_data: Vec<TileID>,
     ) -> Result<Self, TileError> {

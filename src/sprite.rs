@@ -1,4 +1,4 @@
-use std::ptr;
+use std::{ptr, rc::Rc};
 
 use ultraviolet::Vec2;
 
@@ -27,13 +27,13 @@ pub trait Directional {
 
 /// The sprite object. Used for objects that can move.
 #[derive(Debug)]
-pub struct Sprite<'a> {
+pub struct Sprite {
     vao: u32,
     vbo: u32,
     ebo: u32,
 
     /// The texture that the image is using.
-    pub texture: &'a Texture,
+    pub texture: Rc<Texture>,
     /// The rotation of the sprite.
     pub rotation: f32,
     /// The depth of the sprite.
@@ -45,7 +45,7 @@ pub struct Sprite<'a> {
     /// The 2D scale transformation of the [`Sprite`].
     pub scale: Vec2,
 }
-impl<'a> Sprite<'a> {
+impl Sprite {
     /// Creates a new sprite.
     /// # Parameters
     /// - `position`
@@ -61,7 +61,7 @@ impl<'a> Sprite<'a> {
         rotation: f32,
         scale: Vec2,
         z_index: i32,
-        texture: &'a Texture,
+        texture: Rc<Texture>,
     ) -> Self {
         let mut sprite = Self {
             rotation,
@@ -86,7 +86,7 @@ impl<'a> Sprite<'a> {
     /// # Returns
     /// `Self`
     #[must_use]
-    pub fn new_from_texture(texture: &'a Texture) -> Self {
+    pub fn new_from_texture(texture: Rc<Texture>) -> Self {
         Self::new(Vec2::zero(), 0.0, Vec2::one(), 0, texture)
     }
 
@@ -117,7 +117,7 @@ impl<'a> Sprite<'a> {
     }
 }
 
-impl Directional for Sprite<'_> {
+impl Directional for Sprite {
     fn front(&self) -> Vec2 {
         Vec2::new(self.rotation.sin(), self.rotation.cos())
     }
@@ -132,7 +132,7 @@ impl Directional for Sprite<'_> {
     }
 }
 
-impl Drawable for Sprite<'_> {
+impl Drawable for Sprite {
     fn draw(&self, shader: &Shader) {
         unsafe {
             shader.use_prog();
@@ -151,7 +151,7 @@ impl Drawable for Sprite<'_> {
     }
 }
 
-impl Drop for Sprite<'_> {
+impl Drop for Sprite {
     fn drop(&mut self) {
         unsafe {
             gl::DeleteVertexArrays(1, &raw const self.vao);

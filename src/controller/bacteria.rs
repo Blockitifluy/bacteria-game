@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use bacteria_derive::SpeedCont;
 use ultraviolet::Vec2;
 
@@ -17,12 +19,12 @@ use crate::{
 /// # Returns
 /// The bacteria controller
 #[must_use]
-pub fn create_bacteria(texture: &Texture) -> BacteriaController<'_> {
+pub fn create_bacteria(texture: Rc<Texture>) -> BacteriaController {
     let start_pos = Vec2::new(-0.5, 0.0);
 
     let mut sprite = Sprite::new_from_texture(texture);
     sprite.position = start_pos;
-    sprite.z_index = -1;
+    sprite.z_index = 1;
     sprite.scale = Vec2::new(0.3, 0.3);
 
     BacteriaController {
@@ -59,13 +61,13 @@ struct PathData {
 
 /// Controls the player sprite.
 #[derive(SpeedCont)]
-pub struct BacteriaController<'a> {
+pub struct BacteriaController {
     /// The maximum walk speed
     pub max_speed: f32,
     /// The acceleration
     pub acceleration: f32,
     /// The sprite
-    pub sprite: Sprite<'a>,
+    pub sprite: Sprite,
     /// When [`Some`], it moving to a destination, else it is not moving
     pub move_to: Option<Vec2>,
     path: Option<PathData>,
@@ -73,7 +75,7 @@ pub struct BacteriaController<'a> {
     current_speed: f32,
 }
 
-impl BacteriaController<'_> {
+impl BacteriaController {
     /// Sets a pathfinding goal to `to`.
     /// # Parameters
     /// - `to`: the goal / final destination,
@@ -94,7 +96,7 @@ impl BacteriaController<'_> {
     }
 
     fn move_to_goal(&mut self, delta: f32) -> GoalState {
-        const AT_GOAL_MARGIN: f32 = 0.005;
+        const AT_GOAL_MARGIN: f32 = 0.05;
 
         let Some(move_goal) = self.move_to else {
             return GoalState::NotMoving;
@@ -112,7 +114,7 @@ impl BacteriaController<'_> {
         // Stop moving if at goal
         let goal_mag = (move_goal - self.sprite.position).mag_sq();
 
-        if goal_mag < AT_GOAL_MARGIN * AT_GOAL_MARGIN {
+        if goal_mag <= AT_GOAL_MARGIN * AT_GOAL_MARGIN {
             // self.set_position(move_goal);
             self.move_to = None;
             GoalState::ReachedGoal
@@ -137,7 +139,7 @@ impl BacteriaController<'_> {
     }
 }
 
-impl Controller for BacteriaController<'_> {
+impl Controller for BacteriaController {
     fn update(&mut self, context: &GameContext, _state: &mut GameState) {
         self.move_to_pathfind(context.delta as f32);
     }
@@ -159,7 +161,7 @@ impl Controller for BacteriaController<'_> {
     }
 }
 
-impl Drawable for BacteriaController<'_> {
+impl Drawable for BacteriaController {
     fn draw(&self, shader: &crate::graphics::Shader) {
         self.sprite.draw(shader);
     }

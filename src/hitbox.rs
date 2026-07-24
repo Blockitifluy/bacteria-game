@@ -258,7 +258,7 @@ impl Hitbox {
     #[must_use]
     pub fn intersects_ray(self, ray: Ray) -> Option<Vec2> {
         // credits: https://gamedev.stackexchange.com/questions/207789/ray-square-intersection-where-the-ray-always-lies-on-the-interior-of-the-square
-        let Ray { origin, dir } = ray;
+        let Ray { origin, dir, .. } = ray;
         let Self { max, min } = self;
 
         let limit = Vec2::new(

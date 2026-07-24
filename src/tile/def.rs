@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use crate::{
     Texture,
@@ -49,7 +50,7 @@ macro_rules! add_defs {
         /// # Returns
         /// The atlas texture
         #[must_use]
-        pub fn load_atlas(atlas_texture: &Texture) -> Atlas<'_> {
+        pub fn load_atlas(atlas_texture: Rc<Texture>) -> Atlas {
             let defs = HashMap::from([
                 $(($id, TileDef { atlas_index: $id, name: stringify!($name), $($prop: $value,)* ..Default::default() }),)*
             ]);

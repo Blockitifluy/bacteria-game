@@ -47,8 +47,9 @@ impl<'a> GameState<'a> {
     /// - `id`: the [`ControllerID`]
     /// # Returns
     /// A [`Controller`], returns [`None`] if the `id` isn't valid.
+    #[must_use]
     pub fn get_dyn_controller<'b>(&'b self, id: ControllerID) -> Option<&'b (dyn Controller + 'b)> {
-        self.controllers.get(&id).map(|x| x.as_ref())
+        self.controllers.get(&id).map(std::convert::AsRef::as_ref)
     }
 
     /// Gets the [`Controller`] as a mutable borrow from the [`ControllerID`].
@@ -60,6 +61,6 @@ impl<'a> GameState<'a> {
         &'a mut self,
         id: ControllerID,
     ) -> Option<&'a mut (dyn Controller + 'a)> {
-        self.controllers.get_mut(&id).map(|x| x.as_mut())
+        self.controllers.get_mut(&id).map(std::convert::AsMut::as_mut)
     }
 }

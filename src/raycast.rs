@@ -15,12 +15,16 @@ use crate::{
 /// # Note
 /// [`Ray::dir`] isn't normalised; this is because the magititude is how long the raycast will
 /// search for.
-#[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Ray {
     /// The start point of the ray.
     pub origin: Vec2,
     /// The direction of the ray. The magititude is how long the raycast will search for.
     pub dir: Vec2,
+    /// Can the ray hit controllers.
+    pub hit_controllers: bool,
+    /// Can the ray hit tiles.
+    pub hit_tiles: bool,
 }
 
 impl Ray {
@@ -31,8 +35,23 @@ impl Ray {
     /// # Returns
     /// `self`
     #[must_use]
-    pub const fn new(origin: Vec2, dir: Vec2) -> Self {
-        Self { origin, dir }
+    pub fn new(origin: Vec2, dir: Vec2) -> Self {
+        Self {
+            origin,
+            dir,
+            ..Default::default()
+        }
+    }
+}
+
+impl Default for Ray {
+    fn default() -> Self {
+        Self {
+            origin: Vec2::zero(),
+            dir: Vec2::zero(),
+            hit_controllers: true,
+            hit_tiles: true,
+        }
     }
 }
 
@@ -56,7 +75,7 @@ pub enum RayTarget {
 
 #[must_use]
 fn raycast_tile(ray: Ray, manager: &TileManager) -> Option<RayResult> {
-    let Ray { origin, dir } = ray;
+    let Ray { origin, dir, .. } = ray;
 
     let step = if dir.x.abs() >= dir.y.abs() {
         dir.x.abs()
@@ -103,24 +122,28 @@ pub fn raycast<'a>(ray: Ray, state: &'a GameState<'a>) -> Option<RayResult> {
     let mut results: Vec<RayResult> = Vec::new();
 
     // Tile hits
-    if let Some(target) = raycast_tile(ray, &state.tile_manager) {
+    if ray.hit_tiles
+        && let Some(target) = raycast_tile(ray, &state.tile_manager)
+    {
         results.push(target);
     }
 
     // Sprite hits
-    for controller in state.controllers.values() {
-        let Some(hitbox) = controller.hitbox() else {
-            continue;
-        };
+    if ray.hit_controllers {
+        for controller in state.controllers.values() {
+            let Some(hitbox) = controller.hitbox() else {
+                continue;
+            };
 
-        let Some(hit) = hitbox.intersects_ray(ray) else {
-            continue;
-        };
+            let Some(hit) = hitbox.intersects_ray(ray) else {
+                continue;
+            };
 
-        results.push(RayResult {
-            target: RayTarget::Controller(controller.id()),
-            hit,
-        });
+            results.push(RayResult {
+                target: RayTarget::Controller(controller.id()),
+                hit,
+            });
+        }
     }
 
     let mut closest_index: Option<usize> = None;

@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use ultraviolet::IVec2;
 
 use crate::{
@@ -17,14 +19,14 @@ pub const TILEMESH_AREA: i32 = TILEMESH_LENGTH * TILEMESH_LENGTH;
 
 /// A texture representing a tile atlas.
 #[derive(Debug)]
-pub struct Atlas<'a> {
+pub struct Atlas {
     /// The texture
-    pub texture: &'a Texture,
+    pub texture: Rc<Texture>,
     /// The definitions to all tiles.
     pub defs: DefMap,
 }
 
-impl<'a> Atlas<'a> {
+impl Atlas {
     /// Creates `Self` from a texture.
     /// # Parameters
     /// - `texture`,
@@ -33,7 +35,7 @@ impl<'a> Atlas<'a> {
     /// # Returns
     /// `Self`
     #[must_use]
-    pub const fn new(texture: &'a Texture, defs: DefMap) -> Self {
+    pub const fn new(texture: Rc<Texture>, defs: DefMap) -> Self {
         Self { texture, defs }
     }
 

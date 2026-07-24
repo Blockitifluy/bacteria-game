@@ -8,7 +8,7 @@ pub fn speed_cont_impl(stream: TokenStream) -> TokenStream {
     let DeriveInput { ident, .. } = item;
 
     quote! {
-        impl SpeedCont for #ident<'_> {
+        impl SpeedCont for #ident {
             fn accelerate(&mut self, dir: Vec2, f_delta: f32) {
                 self.current_speed = if dir == Vec2::zero() {
                     0f32.max(self.acceleration.mul_add(-f_delta, self.current_speed))

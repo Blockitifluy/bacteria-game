@@ -60,7 +60,7 @@ pub fn gen_texture_pair(path: PathBuf) -> proc_macro2::TokenStream {
     let byte_lit: LitByteStr = LitByteStr::new(&b, Span2::call_site());
 
     quote! {
-        (#name, Texture::from_bytes(#byte_lit, #flip).expect("couldn't load textures")),
+        (#name, Rc::new(Texture::from_bytes(#byte_lit, #flip).expect("couldn't load textures"))),
     }
 }
 
@@ -74,7 +74,7 @@ pub fn load_textures_impl(input: TokenStream) -> TokenStream {
     let Some(texture_path) = get_texture_path(&texture_dir) else {
         return quote! {
             #[doc = #texture_docs]
-            fn load_textures() -> HashMap<&'static str, Texture> {
+            fn load_textures() -> HashMap<&'static str, std::rc::Rc<Texture>> {
                 /* compile time */
                 unimplemented!()
             }
@@ -88,7 +88,7 @@ pub fn load_textures_impl(input: TokenStream) -> TokenStream {
 
     quote! {
         #[doc = #texture_docs]
-        fn load_textures() -> HashMap<&'static str, Texture> {
+        fn load_textures() -> HashMap<&'static str, std::rc::Rc<Texture>> {
             let textures = HashMap::from([
                 #(#texture_pairs)*
             ]);

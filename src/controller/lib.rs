@@ -2,13 +2,13 @@ use ultraviolet::Vec2;
 
 use crate::{GameContext, GameState, graphics::Drawable, hitbox::Hitbox};
 
-#[inline(always)]
+#[inline]
 fn bool_to_f32(x: bool) -> f32 {
     i32::from(x) as f32
 }
 
 /// A helper struct for computing movement from 2 axes.
-#[derive(Default)]
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MoveDir {
     /// Is moving forwards
     pub forward: bool,
