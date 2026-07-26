@@ -80,6 +80,22 @@ pub fn global_coord_to_global(global_coord: IVec2) -> Vec2 {
     Vec2::from(global_coord) * SCALE_LENGTH_RATIO - TileMesh::size_of_mesh() / 2.0
 }
 
+/// Gets the `minor` and `major` coordinate from a global coordinate.
+/// # Returns
+/// - minor coordinate,
+/// - major coordinate; mesh grid coordinate
+#[must_use]
+pub fn global_coord_minor_major(global_coord: IVec2) -> (IVec2, IVec2) {
+    let major = Vec2::from(global_coord) / TILEMESH_LENGTH as f32;
+    let major = IVec2::new(major.x as i32, major.y as i32);
+    let minor = IVec2::new(
+        global_coord.x % TILEMESH_LENGTH,
+        global_coord.y % TILEMESH_LENGTH,
+    );
+
+    (minor, major)
+}
+
 /// Tile coordinates, that can be freely converted into:
 /// - index,
 /// - tile coordinate,

@@ -81,11 +81,18 @@ impl<'a> TileMesh<'a> {
     /// This doesn't set with a row basis. Use [`modify_tiles_rect`] instead.
     pub fn modify_tiles(
         &mut self,
-        start: usize,
+        start: impl TileCoordinate,
         tile_data: &[TileID],
         regen: bool,
     ) -> Result<(), TileError> {
-        if (0..TILEMESH_AREA as usize).contains(&(start + tile_data.len())) {
+        let Some(start) = start.to_index(self) else {
+            // TODO:
+            todo!()
+        };
+
+        let end = start + tile_data.len();
+
+        if !(0..TILEMESH_AREA as usize).contains(&end) {
             return Err(TileError::ModifyOutOfRange {
                 start,
                 len: tile_data.len(),
@@ -93,15 +100,14 @@ impl<'a> TileMesh<'a> {
         }
 
         // Updating struct data
-        self.tile_data
-            .splice(start..tile_data.len(), tile_data.iter().copied());
+        self.tile_data.splice(start..end, tile_data.iter().copied());
 
         // Updating GPU data
         unsafe {
             gl::BindBuffer(gl::TEXTURE_BUFFER, self.tile_buffer);
             gl::BufferSubData(
                 gl::TEXTURE_BUFFER,
-                start.cast_signed(),
+                (start * size_of::<TileID>()).cast_signed(),
                 std::mem::size_of_val(tile_data).cast_signed(),
                 tile_data.as_ptr().cast(),
             );
@@ -146,10 +152,14 @@ impl<'a> TileMesh<'a> {
     pub fn modify_tiles_rect(
         &mut self,
         tile_data: &[TileID],
-        top_left: IVec2,
+        top_left: impl TileCoordinate,
         row_size: i32,
         regen: bool,
     ) -> Result<(), TileError> {
+        let Some(top_left) = top_left.to_coord(self) else {
+            // TODO:
+            todo!()
+        };
         let (width, height) = (row_size, tile_data.len() as i32 / row_size);
 
         // Invalid rect check
@@ -204,7 +214,7 @@ impl<'a> TileMesh<'a> {
 
             gl::BufferData(
                 gl::TEXTURE_BUFFER,
-                (self.tile_data.len() * size_of::<i16>()).cast_signed(),
+                size_of_val(self.tile_data.as_slice()).cast_signed(),
                 self.tile_data.as_ptr().cast(),
                 gl::STATIC_DRAW,
             );

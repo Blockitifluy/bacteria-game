@@ -21,7 +21,7 @@ extern crate glfw;
 use std::{collections::HashMap, error::Error, rc::Rc};
 
 use glfw::{Action, Context, Key, WindowEvent};
-use ultraviolet::{Mat4, UVec2, Vec2};
+use ultraviolet::{UVec2, Vec2};
 
 use crate::{
     controller::{
@@ -37,7 +37,6 @@ use crate::{
     },
     init::init_glfw,
     map::loader::load_map,
-    raycast::{Ray, raycast},
     tile::{def::load_atlas, manager::TileManager},
 };
 use bacteria_derive::load_textures_macro;
@@ -121,7 +120,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let test_texture = texture_map["test"].clone();
     let bacteria_texture = texture_map["bacteria_enemy"].clone();
     let atlas_texture = texture_map["ship_atlas"].clone();
-    let atlas = load_atlas(atlas_texture.clone());
+    let atlas = load_atlas(atlas_texture);
 
     // Sprite
     println!("compiling shaders");
@@ -137,12 +136,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     load_map(include_str!("resources/map.xml"), &mut tile_manager)?;
 
     // Loading Sprites
-    let player = create_player(test_texture.clone());
-    let mut bacteria = create_bacteria(bacteria_texture.clone());
+    let player = create_player(test_texture);
+    let mut bacteria = create_bacteria(bacteria_texture);
 
-    let mut time = glfw.get_time();
+    let mut last_time = glfw.get_time();
     let mut game_context = GameContext {
         delta: 0.0,
+        current_time: 0.0,
+        mouse_pos: Vec2::zero(),
         window_events: Vec::<WindowEvent>::new(),
         window_size: WINDOW_SIZE,
     };
@@ -159,19 +160,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         camera,
     };
 
-    if let Some(ray_res) = raycast(
-        Ray::new(Vec2::new(1.0, 0.5), Vec2::new(1.0, 0.5).normalized() * 15.0),
-        &game_state,
-    ) {
-        println!("ray res: {ray_res:?}");
-    }
-
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
     while !window.should_close() {
-        let current_time = glfw.get_time();
-        let delta = current_time - time;
-        time = current_time;
+        game_context.current_time = glfw.get_time();
+        let delta = game_context.current_time - last_time;
 
         game_context.delta = delta;
 
@@ -194,6 +187,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                     game_context.window_size =
                         UVec2::new(width.cast_unsigned(), height.cast_unsigned());
                 },
+                WindowEvent::CursorPos(x, y) => {
+                    game_context.mouse_pos = Vec2::new(x as f32, y as f32);
+                }
                 key => {
                     game_context.window_events.push(key);
                 }
@@ -201,22 +197,23 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
 
         // TODO:
-        let projection = Mat4::identity(); // Camera::projection(game_context.window_size.into());
+        let projection = Camera::projection(game_context.window_size.into());
 
         tilemap_shader.use_prog();
-        tilemap_shader.set_uniform(c"view", game_state.camera.view);
-        tilemap_shader.set_uniform(c"proj", projection);
+        tilemap_shader.set_uniform(c"view", &game_state.camera.view);
+        tilemap_shader.set_uniform(c"proj", &projection);
         game_state.tile_manager.draw(&tilemap_shader);
 
         sprite_shader.use_prog();
-        sprite_shader.set_uniform(c"view", game_state.camera.view);
-        sprite_shader.set_uniform(c"proj", projection);
+        sprite_shader.set_uniform(c"view", &game_state.camera.view);
+        sprite_shader.set_uniform(c"proj", &projection);
         let state_ptr = &raw mut game_state;
         for controller in game_state.controllers.values_mut() {
             controller.update(&game_context, borrow_dodge!(state_ptr));
             controller.draw(&sprite_shader);
         }
 
+        last_time = game_context.current_time;
         game_context.reset();
     }
 

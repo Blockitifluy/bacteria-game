@@ -5,7 +5,7 @@ use ultraviolet::Vec2;
 
 use crate::{
     GameContext,
-    controller::{Controller, PLAYER_ID, SpeedCont},
+    controller::{BACTERIA_ID, Controller, SpeedCont},
     game::GameState,
     graphics::{Drawable, Texture},
     hitbox::Hitbox,
@@ -22,6 +22,8 @@ use crate::{
 pub fn create_bacteria(texture: Rc<Texture>) -> BacteriaController {
     let start_pos = Vec2::new(-0.5, 0.0);
 
+    let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.35);
+
     let mut sprite = Sprite::new_from_texture(texture);
     sprite.position = start_pos;
     sprite.z_index = 1;
@@ -32,6 +34,7 @@ pub fn create_bacteria(texture: Rc<Texture>) -> BacteriaController {
         current_speed: 0.0,
         acceleration: 1.5,
         sprite,
+        hitbox,
         path: None,
         move_to: None,
     }
@@ -70,9 +73,10 @@ pub struct BacteriaController {
     pub sprite: Sprite,
     /// When [`Some`], it moving to a destination, else it is not moving
     pub move_to: Option<Vec2>,
-    path: Option<PathData>,
 
+    path: Option<PathData>,
     current_speed: f32,
+    hitbox: Hitbox,
 }
 
 impl BacteriaController {
@@ -146,6 +150,7 @@ impl Controller for BacteriaController {
 
     fn set_position(&mut self, new: Vec2) {
         self.sprite.position = new;
+        self.hitbox.set_position(new);
     }
 
     fn position(&self) -> Vec2 {
@@ -153,11 +158,11 @@ impl Controller for BacteriaController {
     }
 
     fn id(&self) -> super::ControllerID {
-        PLAYER_ID
+        BACTERIA_ID
     }
 
     fn hitbox(&self) -> Option<&Hitbox> {
-        None
+        Some(&self.hitbox)
     }
 }
 

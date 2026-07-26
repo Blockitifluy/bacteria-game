@@ -5,6 +5,7 @@ use crate::{
     game::GameState,
     hitbox::Hitbox,
     tile::{
+        atlas::TILEMESH_LENGTH,
         manager::TileManager,
         mesh::TileMesh,
         util::{global_coord_to_global, global_to_global_coord},
@@ -21,6 +22,8 @@ pub struct Ray {
     pub origin: Vec2,
     /// The direction of the ray. The magititude is how long the raycast will search for.
     pub dir: Vec2,
+    /// Ignores this [`ControllerID`]
+    pub ignore: Option<ControllerID>,
     /// Can the ray hit controllers.
     pub hit_controllers: bool,
     /// Can the ray hit tiles.
@@ -48,9 +51,10 @@ impl Default for Ray {
     fn default() -> Self {
         Self {
             origin: Vec2::zero(),
-            dir: Vec2::zero(),
+            dir: Vec2::unit_y(),
             hit_controllers: true,
             hit_tiles: true,
+            ignore: None,
         }
     }
 }
@@ -73,6 +77,46 @@ pub enum RayTarget {
     Controller(ControllerID),
 }
 
+impl RayTarget {
+    /// Unwraps [`RayTarget::Tile`] from `self`.
+    /// # Panics
+    /// Panickes when self is not a [`RayTarget::Tile`].
+    #[must_use]
+    #[inline]
+    pub const fn unwrap_tile(self) -> IVec2 {
+        let Self::Tile(tile) = self else {
+            panic!("not tile");
+        };
+        tile
+    }
+
+    /// Unwraps [`RayTarget::Controller`] from `self`.
+    /// # Panics
+    /// Panickes when self is not a [`RayTarget::Controller`].
+    #[must_use]
+    #[inline]
+    pub const fn unwrap_controller(self) -> ControllerID {
+        let Self::Controller(id) = self else {
+            panic!("not controller");
+        };
+        id
+    }
+
+    /// Is `self` a [`RayTarget::Tile`].
+    #[must_use]
+    #[inline]
+    pub const fn is_tile(&self) -> bool {
+        matches!(self, Self::Tile(_))
+    }
+
+    /// Is `self` a [`RayTarget::Controller`].
+    #[must_use]
+    #[inline]
+    pub const fn is_controller(&self) -> bool {
+        matches!(self, Self::Controller(_))
+    }
+}
+
 #[must_use]
 fn raycast_tile(ray: Ray, manager: &TileManager) -> Option<RayResult> {
     let Ray { origin, dir, .. } = ray;
@@ -81,12 +125,12 @@ fn raycast_tile(ray: Ray, manager: &TileManager) -> Option<RayResult> {
         dir.x.abs()
     } else {
         dir.y.abs()
-    };
+    } * TILEMESH_LENGTH as f32;
 
-    let delta = dir / step;
+    let delta = Vec2::new(dir.x, dir.y) / step;
 
     let mut current = origin;
-    let mut i = 0f32;
+    let mut i = 0.0;
     #[allow(clippy::while_float)]
     while i <= step {
         let t_coord = global_to_global_coord(current);
@@ -102,24 +146,21 @@ fn raycast_tile(ray: Ray, manager: &TileManager) -> Option<RayResult> {
         }
 
         current += delta;
-        i += 1f32;
+        i += 1.0;
     }
 
     None
 }
 
-/// Raycasting.
-///
-/// Can hit either `tile`s or [`Sprite`]s.
+/// Gets all hits that the `ray` (unsorted).
 /// # Parameters
-/// - `ray`: a ray,
-/// - `state`: the current state of the game
+/// - `ray`,
+/// - `state`: the game state
 /// # Returns
-/// [`None`], or when the ray hits something [`RayResult`], which is either [`HitTarget::Tile`] or
-/// [`HitTarget::Sprite`].
+/// All the [`RayResult`]s unsorted.
 #[must_use]
-pub fn raycast<'a>(ray: Ray, state: &'a GameState<'a>) -> Option<RayResult> {
-    let mut results: Vec<RayResult> = Vec::new();
+pub fn raycast_vec_unsorted<'a>(ray: Ray, state: &'a GameState<'a>) -> Vec<RayResult> {
+    let mut results: Vec<RayResult> = Vec::with_capacity(4);
 
     // Tile hits
     if ray.hit_tiles
@@ -131,6 +172,10 @@ pub fn raycast<'a>(ray: Ray, state: &'a GameState<'a>) -> Option<RayResult> {
     // Sprite hits
     if ray.hit_controllers {
         for controller in state.controllers.values() {
+            if Some(controller.id()) == ray.ignore {
+                continue;
+            }
+
             let Some(hitbox) = controller.hitbox() else {
                 continue;
             };
@@ -146,10 +191,45 @@ pub fn raycast<'a>(ray: Ray, state: &'a GameState<'a>) -> Option<RayResult> {
         }
     }
 
+    results
+}
+
+/// Gets all hits that the `ray`.
+/// # Parameters
+/// - `ray`,
+/// - `state`: the game state
+/// # Returns
+/// All the [`RayResult`]s.
+#[must_use]
+pub fn raycast_vec<'a>(ray: Ray, state: &'a GameState<'a>) -> Vec<RayResult> {
+    let mut results = raycast_vec_unsorted(ray, state);
+
+    results.sort_by(|a, b| {
+        let a_mag = (a.hit - ray.origin).mag_sq();
+        let b_mag = (b.hit - ray.origin).mag_sq();
+
+        a_mag.total_cmp(&b_mag)
+    });
+    results
+}
+
+/// Raycasting.
+///
+/// Can hit either `tile`s or [`Sprite`]s.
+/// # Parameters
+/// - `ray`: a ray,
+/// - `state`: the current state of the game
+/// # Returns
+/// [`None`], or when the ray hits something [`RayResult`], which is either [`HitTarget::Tile`] or
+/// [`HitTarget::Sprite`].
+#[must_use]
+pub fn raycast<'a>(ray: Ray, state: &'a GameState<'a>) -> Option<RayResult> {
+    let results = raycast_vec_unsorted(ray, state);
+
     let mut closest_index: Option<usize> = None;
     let mut distance = f32::MAX;
     for (i, res) in results.iter().enumerate() {
-        let current_distance = res.hit.mag_sq();
+        let current_distance = (res.hit - ray.origin).mag_sq();
         if current_distance < distance {
             closest_index = Some(i);
             distance = current_distance;

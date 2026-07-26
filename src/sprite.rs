@@ -1,6 +1,6 @@
 use std::{ptr, rc::Rc};
 
-use ultraviolet::Vec2;
+use ultraviolet::{Mat4, Vec2, Vec3};
 
 use crate::graphics::{
     Shader,
@@ -34,7 +34,7 @@ pub struct Sprite {
 
     /// The texture that the image is using.
     pub texture: Rc<Texture>,
-    /// The rotation of the sprite.
+    /// The rotation of the sprite (in radians).
     pub rotation: f32,
     /// The depth of the sprite.
     ///
@@ -137,10 +137,13 @@ impl Drawable for Sprite {
         unsafe {
             shader.use_prog();
 
-            shader.set_uniform(c"rotation", self.rotation);
-            shader.set_uniform(c"scale", self.scale);
-            shader.set_uniform(c"position", self.position);
-            shader.set_uniform(c"z_index", self.z_index);
+            shader.set_uniform(c"z_index", &self.z_index);
+
+            let scale = Vec3::new(self.scale.x, self.scale.y, 1.0);
+            let transformation = Mat4::from_translation(self.position.xyz())
+                * Mat4::from_rotation_z(self.rotation)
+                * Mat4::from_nonuniform_scale(scale);
+            shader.set_uniform(c"model", &transformation);
 
             gl::ActiveTexture(gl::TEXTURE0);
             gl::BindTexture(gl::TEXTURE_2D, self.texture.0);

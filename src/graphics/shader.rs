@@ -4,7 +4,7 @@ use std::{
 };
 
 use gl::types;
-use ultraviolet::{IVec2, Mat4, Vec2};
+use ultraviolet::{IVec2, Mat3, Mat4, Vec2};
 
 use crate::tile::{atlas::TILEMESH_LENGTH, mesh::TILEMESH_SCALE};
 
@@ -23,7 +23,7 @@ pub fn compile_sprite_shader() -> Result<Shader, String> {
 
     let shader = Shader::new(&frag_source, &vert_source)?;
     shader.use_prog();
-    shader.set_uniform(c"texture0", 0);
+    shader.set_uniform(c"texture0", &0);
 
     Ok(shader)
 }
@@ -43,10 +43,10 @@ pub fn compile_tilemap_shader() -> Result<Shader, String> {
 
     let shader = Shader::new(&frag_source, &vert_source)?;
     shader.use_prog();
-    shader.set_uniform(c"atlas", 0);
-    shader.set_uniform(c"tilemap", 1);
-    shader.set_uniform(c"tile_length", TILEMESH_LENGTH);
-    shader.set_uniform(c"scale", TILEMESH_SCALE);
+    shader.set_uniform(c"atlas", &0);
+    shader.set_uniform(c"tilemap", &1);
+    shader.set_uniform(c"tile_length", &TILEMESH_LENGTH);
+    shader.set_uniform(c"scale", &TILEMESH_SCALE);
 
     Ok(shader)
 }
@@ -151,7 +151,7 @@ impl Shader {
     /// # Parameters
     /// - `name`: the name of the uniform
     /// - `value`: the new value
-    pub fn set_uniform(&self, name: &CStr, value: impl ShaderUniform) {
+    pub fn set_uniform(&self, name: &CStr, value: &impl ShaderUniform) {
         value.set_to_uniform_named(self, name);
     }
 
@@ -159,7 +159,7 @@ impl Shader {
     /// # Parameters
     /// - `location`: the location of the uniform
     /// - `value`: the new value
-    pub fn set_uniform_loc(&self, location: gl::types::GLint, value: impl ShaderUniform) {
+    pub fn set_uniform_loc(&self, location: gl::types::GLint, value: &impl ShaderUniform) {
         value.set_to_uniform(location);
     }
 }
@@ -183,34 +183,34 @@ where
     /// Sets the uniform (`location`) to `self`.
     /// # Parameters
     /// - `location`: the location of the uniform
-    fn set_to_uniform(self, location: gl::types::GLint);
+    fn set_to_uniform(&self, location: gl::types::GLint);
 
     /// Sets the uniform (`location`) to `self`.
     /// # Parameters
     /// - `name`: the name of the uniform
-    fn set_to_uniform_named(self, shader: &Shader, name: &CStr) {
+    fn set_to_uniform_named(&self, shader: &Shader, name: &CStr) {
         self.set_to_uniform(shader.get_uniform_location(name));
     }
 }
 
 impl ShaderUniform for i32 {
-    fn set_to_uniform(self, location: gl::types::GLint) {
+    fn set_to_uniform(&self, location: gl::types::GLint) {
         unsafe {
-            gl::Uniform1i(location, self);
+            gl::Uniform1i(location, *self);
         }
     }
 }
 
 impl ShaderUniform for f32 {
-    fn set_to_uniform(self, location: gl::types::GLint) {
+    fn set_to_uniform(&self, location: gl::types::GLint) {
         unsafe {
-            gl::Uniform1f(location, self);
+            gl::Uniform1f(location, *self);
         }
     }
 }
 
 impl ShaderUniform for Vec2 {
-    fn set_to_uniform(self, location: gl::types::GLint) {
+    fn set_to_uniform(&self, location: gl::types::GLint) {
         unsafe {
             gl::Uniform2f(location, self.x, self.y);
         }
@@ -218,7 +218,7 @@ impl ShaderUniform for Vec2 {
 }
 
 impl ShaderUniform for IVec2 {
-    fn set_to_uniform(self, location: gl::types::GLint) {
+    fn set_to_uniform(&self, location: gl::types::GLint) {
         unsafe {
             gl::Uniform2i(location, self.x, self.y);
         }
@@ -226,9 +226,17 @@ impl ShaderUniform for IVec2 {
 }
 
 impl ShaderUniform for Mat4 {
-    fn set_to_uniform(self, location: gl::types::GLint) {
+    fn set_to_uniform(&self, location: gl::types::GLint) {
         unsafe {
             gl::UniformMatrix4fv(location, 1, gl::FALSE, self.as_ptr());
+        }
+    }
+}
+
+impl ShaderUniform for Mat3 {
+    fn set_to_uniform(&self, location: gl::types::GLint) {
+        unsafe {
+            gl::UniformMatrix3fv(location, 1, gl::FALSE, self.as_ptr());
         }
     }
 }

@@ -1,16 +1,17 @@
-use std::rc::Rc;
+use std::{f32, rc::Rc};
 
 use crate::{
     GameContext,
-    controller::{BACTERIA_ID, Controller, MoveDir, SpeedCont},
+    controller::{Controller, MoveDir, PLAYER_ID, SpeedCont},
     game::GameState,
     graphics::{Drawable, Texture},
     hitbox::Hitbox,
+    raycast::{Ray, RayTarget, raycast},
     sprite::Sprite,
-    tile::manager::TileManager,
+    tile::{manager::TileManager, util::global_coord_minor_major},
 };
 use bacteria_derive::SpeedCont;
-use glfw::{Action, Key, WindowEvent};
+use glfw::{Action, Key, MouseButton, WindowEvent};
 use ultraviolet::{Mat4, Vec2, Vec3, projection::orthographic_gl};
 
 /// Creates a new player
@@ -50,7 +51,16 @@ impl Camera {
     /// The projection matrix
     #[must_use]
     pub fn projection(dim: Vec2) -> Mat4 {
-        orthographic_gl(0.0, dim.x, 0.0, dim.y, -1.0, 1.0)
+        const DIM_SCALE_DOWN: f32 = 400.0;
+        let dim = dim / DIM_SCALE_DOWN;
+        orthographic_gl(
+            -dim.x / 2.0,
+            dim.x / 2.0,
+            -dim.y / 2.0,
+            dim.y / 2.0,
+            -10.0,
+            10.0,
+        )
     }
 }
 
@@ -69,20 +79,6 @@ pub struct PlayerController {
 }
 
 impl PlayerController {
-    fn move_and_slide(&mut self, tile_manager: &TileManager, move_dir: Vec2) {
-        let mut moved_hit = self
-            .hitbox
-            .centered(self.position() + Vec2::new(move_dir.x, 0.0));
-        if !tile_manager.is_intersecting_with_mesh(&moved_hit) {
-            self.set_position(self.position() + Vec2::new(move_dir.x, 0.0));
-        }
-
-        moved_hit.set_center(self.position() + Vec2::new(0.0, move_dir.y));
-        if !tile_manager.is_intersecting_with_mesh(&moved_hit) {
-            self.set_position(self.position() + Vec2::new(0.0, move_dir.y));
-        }
-    }
-
     fn move_player(&mut self, delta: f32, tile_manager: &TileManager) {
         let dir = self.move_dir.total_direction();
 
@@ -93,16 +89,45 @@ impl PlayerController {
             self.move_and_slide(tile_manager, move_dir);
         }
     }
+
+    fn rotate_player(&mut self, mouse_pos: Vec2) {
+        let angle = mouse_pos.x.atan2(mouse_pos.y);
+
+        self.sprite.rotation = -angle;
+    }
+
+    fn click_cast(&self, dir: Vec2, state: &mut GameState) {
+        let mut ray = Ray::new(self.position(), dir * 50.0);
+        ray.ignore = Some(self.id());
+
+        if let Some(ray_res) = raycast(ray, state) {
+            match ray_res.target {
+                RayTarget::Tile(tile) => {
+                    let (minor, major) = global_coord_minor_major(tile);
+
+                    if let Some(mesh) = state.tile_manager.get_mesh_at_mut(&major) {
+                        mesh.modify_tiles(minor, &[2u16], true).unwrap();
+                    }
+                }
+                RayTarget::Controller(id) => {
+                    println!("id: {id}");
+                }
+            }
+
+            println!("ray res: {ray_res:?}");
+        } else {
+            println!("ray hit nothing");
+        }
+    }
 }
 
 impl Controller for PlayerController {
     fn update(&mut self, context: &GameContext, state: &mut GameState) {
+        let mouse_dir = context.mouse_pos_to_screen().normalized();
+
         for key in &context.window_events {
             use WindowEvent::Key as WKey;
             match key {
-                WKey(Key::R, _, Action::Press, _) => {
-                    self.sprite.rotation += 45f32.to_radians();
-                }
                 WKey(Key::W, _, action, _) => {
                     self.move_dir.forward = *action == Action::Press;
                 }
@@ -115,11 +140,16 @@ impl Controller for PlayerController {
                 WKey(Key::D, _, action, _) => {
                     self.move_dir.right = *action == Action::Press;
                 }
+                WindowEvent::MouseButton(MouseButton::Left, Action::Press, _) => {
+                    self.click_cast(-mouse_dir, state);
+                }
                 _ => {}
             }
         }
 
         self.move_player(context.delta as f32, &state.tile_manager);
+
+        self.rotate_player(mouse_dir);
 
         let camera_pos = Vec3::new(-self.position().x, -self.position().y, 0.5);
         state.camera.view = Mat4::identity().translated(&camera_pos);
@@ -130,14 +160,17 @@ impl Controller for PlayerController {
         self.hitbox.set_center(new);
     }
 
+    #[inline]
     fn position(&self) -> Vec2 {
         self.sprite.position
     }
 
+    #[inline]
     fn id(&self) -> super::ControllerID {
-        BACTERIA_ID
+        PLAYER_ID
     }
 
+    #[inline]
     fn hitbox(&self) -> Option<&Hitbox> {
         Some(&self.hitbox)
     }

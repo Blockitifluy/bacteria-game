@@ -1,6 +1,8 @@
 use ultraviolet::Vec2;
 
-use crate::{GameContext, GameState, graphics::Drawable, hitbox::Hitbox};
+use crate::{
+    GameContext, GameState, graphics::Drawable, hitbox::Hitbox, tile::manager::TileManager,
+};
 
 #[inline]
 fn bool_to_f32(x: bool) -> f32 {
@@ -96,6 +98,27 @@ where
 
     /// The hitbox, if it has one.
     fn hitbox(&self) -> Option<&Hitbox>;
+
+    /// Moves and slides `self`.
+    /// # Parameters
+    /// - `tile_manager`,
+    /// - `move_dir`: the movement displacement
+    fn move_and_slide(&mut self, tile_manager: &TileManager, move_dir: Vec2) {
+        let Some(hitbox) = self.hitbox() else {
+            self.set_position(self.position() + move_dir);
+            return;
+        };
+
+        let mut moved_hit = hitbox.centered(self.position() + Vec2::new(move_dir.x, 0.0));
+        if !tile_manager.is_intersecting_with_mesh(&moved_hit) {
+            self.set_position(self.position() + Vec2::new(move_dir.x, 0.0));
+        }
+
+        moved_hit.set_center(self.position() + Vec2::new(0.0, move_dir.y));
+        if !tile_manager.is_intersecting_with_mesh(&moved_hit) {
+            self.set_position(self.position() + Vec2::new(0.0, move_dir.y));
+        }
+    }
 }
 
 /// Handles the speed of a [`Controller`].

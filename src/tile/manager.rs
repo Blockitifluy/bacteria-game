@@ -169,7 +169,7 @@ impl Drawable for TileManager<'_> {
                 gl::ActiveTexture(gl::TEXTURE1);
                 gl::BindTexture(gl::TEXTURE_BUFFER, tile.tile_texture);
 
-                shader.set_uniform(c"grid_pos", tile.position);
+                shader.set_uniform(c"grid_pos", &tile.position);
 
                 gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, ptr::null());
             }
