@@ -145,7 +145,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         delta: 0.0,
         current_time: 0.0,
         mouse_pos: Vec2::zero(),
-        window_events: Vec::<WindowEvent>::new(),
+        window_events: Vec::<WindowEvent>::with_capacity(16),
         window_size: WINDOW_SIZE,
     };
 

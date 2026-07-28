@@ -2,11 +2,11 @@ use std::{f32, rc::Rc};
 
 use crate::{
     GameContext,
-    controller::{Controller, MoveDir, PLAYER_ID, SpeedCont},
+    controller::{Controller, HealthController, MoveDir, PLAYER_ID, SpeedCont},
     game::GameState,
     graphics::{Drawable, Texture},
     hitbox::Hitbox,
-    raycast::{Ray, RayTarget, raycast},
+    raycast::{Ray, RayTarget, raycast_tile},
     sprite::Sprite,
     tile::{manager::TileManager, util::global_coord_minor_major},
 };
@@ -34,6 +34,10 @@ pub fn create_player(texture: Rc<Texture>) -> PlayerController {
         max_speed: 1.0,
         current_speed: 0.0,
         acceleration: 1.5,
+
+        health: 100.0,
+        max_health: 100.0,
+
         sprite,
         hitbox,
         move_dir: MoveDir::default(),
@@ -81,6 +85,10 @@ pub struct PlayerController {
     pub acceleration: f32,
     /// The player sprite
     pub sprite: Sprite,
+
+    health: f32,
+    max_health: f32,
+
     hitbox: Hitbox,
     current_speed: f32,
     move_dir: MoveDir,
@@ -109,23 +117,16 @@ impl PlayerController {
         ray.hit_controllers = false;
         ray.ignore = Some(self.id());
 
-        if let Some(ray_res) = raycast(ray, state) {
-            match ray_res.target {
-                RayTarget::Tile(tile) => {
-                    let (minor, major) = global_coord_minor_major(tile);
+        match raycast_tile(ray, &state.tile_manager) {
+            Some(ray) if let RayTarget::Tile(tile) = ray.target => {
+                let (minor, major) = global_coord_minor_major(tile);
 
-                    if let Some(mesh) = state.tile_manager.get_mesh_at_mut(&major) {
-                        mesh.modify_tiles(minor, &[2u16], true).unwrap();
-                    }
-                }
-                RayTarget::Controller(id) => {
-                    println!("id: {id}");
+                if let Some(mesh) = state.tile_manager.get_mesh_at_mut(&major) {
+                    mesh.modify_tiles(minor, &[2u16], true).unwrap();
                 }
             }
-
-            println!("ray res: {ray_res:?}");
-        } else {
-            println!("ray hit nothing");
+            None => println!("ray hit nothing"),
+            _ => unreachable!(),
         }
     }
 }
@@ -190,6 +191,28 @@ impl Controller for PlayerController {
 
     fn as_mut_any(&mut self) -> &mut dyn std::any::Any {
         self
+    }
+}
+
+impl HealthController for PlayerController {
+    fn health(&self) -> Option<f32> {
+        Some(self.health)
+    }
+
+    fn set_health(&mut self, new_h: f32) {
+        self.health = new_h;
+    }
+
+    fn max_health(&self) -> Option<f32> {
+        Some(self.max_health)
+    }
+
+    fn set_max_health(&mut self, new_max: f32) {
+        self.max_health = new_max;
+    }
+
+    fn is_invinible(&self) -> bool {
+        false
     }
 }
 

@@ -106,8 +106,8 @@ impl<'a> TileManager<'a> {
     /// When creating [`TileMesh`] in [`TileMesh::new`] and when overwritting a tile at `at`
     /// ([`TileError::TileMeshOverwrite`]).
     /// # Returns
-    /// a mutable borrow of the [`TileMesh`] created
-    pub fn create_mesh(
+    /// a mutable reference of the [`TileMesh`] created
+    pub fn create_mesh_mut(
         &'a mut self,
         at: IVec2,
         tile_data: Vec<TileID>,
@@ -118,6 +118,20 @@ impl<'a> TileManager<'a> {
         } else {
             Err(TileError::TileMeshOverwrite { at })
         }
+    }
+
+    /// Creates a new [`TileMesh`] at `at` with the data of `tile_data`.
+    /// # Parameters
+    /// - `at`: grid coordinate
+    /// - `tile_data`: the set tile data
+    /// # Errors
+    /// When creating [`TileMesh`] in [`TileMesh::new`] and when overwritting a tile at `at`
+    /// ([`TileError::TileMeshOverwrite`]).
+    /// # Returns
+    /// `()`
+    pub fn create_mesh(&'a mut self, at: IVec2, tile_data: Vec<TileID>) -> Result<(), TileError> {
+        self.create_mesh_mut(at, tile_data)?;
+        Ok(())
     }
 
     /// Gets all [`TileMesh`] intersecting with `hitbox`.

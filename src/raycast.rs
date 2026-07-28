@@ -117,8 +117,30 @@ impl RayTarget {
     }
 }
 
+/// Raycasting, but for only tiles.
+/// # Parameters
+/// - `ray`,
+/// - `manager`: the tile manager
+/// # Example
+/// ```ignore
+/// use crate::{raycast::Ray, tile::{manager::TileManager, util::global_coord_minor_major};
+///
+/// let manager: TileManager = todo!();
+/// let ray = Ray::new(Vec2::zero(), Vec2::unit_y());
+///
+/// match raycast_tile(ray, &manager) {
+///     Some(ray) if let RayTarget::Tile(tile) = ray.target => {
+///         let (minor, major) = global_coord_minor_major(tile);
+///         println!("{minor} {major}");
+///     },
+///     None => println!("ray hit nothing"),
+///     _ => unreachable!(),
+/// }
+/// ```
+/// # Note
+/// This function doesn't care if [`Ray::hit_tiles`] is `false` or `true`.
 #[must_use]
-fn raycast_tile(ray: Ray, manager: &TileManager) -> Option<RayResult> {
+pub fn raycast_tile(ray: Ray, manager: &TileManager) -> Option<RayResult> {
     let Ray { origin, dir, .. } = ray;
 
     let step = if dir.x.abs() >= dir.y.abs() {
