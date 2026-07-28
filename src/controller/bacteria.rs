@@ -1,16 +1,16 @@
-use std::rc::Rc;
-
 use bacteria_derive::SpeedCont;
+use std::{f32, rc::Rc};
 use ultraviolet::Vec2;
 
 use crate::{
     GameContext,
-    controller::{BACTERIA_ID, Controller, SpeedCont},
+    controller::{BACTERIA_ID, Controller, PLAYER_ID, SpeedCont},
     game::GameState,
     graphics::{Drawable, Texture},
     hitbox::Hitbox,
+    raycast::{Ray, raycast_vec},
     sprite::Sprite,
-    tile::{manager::TileManager, pathfind::find_path},
+    tile::pathfind::find_path,
 };
 
 /// Creates a new _Bacteria_ enemy.
@@ -22,7 +22,7 @@ use crate::{
 pub fn create_bacteria(texture: Rc<Texture>) -> BacteriaController {
     let start_pos = Vec2::new(-0.5, 0.0);
 
-    let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.35);
+    let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.2);
 
     let mut sprite = Sprite::new_from_texture(texture);
     sprite.position = start_pos;
@@ -30,9 +30,10 @@ pub fn create_bacteria(texture: Rc<Texture>) -> BacteriaController {
     sprite.scale = Vec2::new(0.3, 0.3);
 
     BacteriaController {
-        max_speed: 1.1,
+        max_speed: 0.8,
         current_speed: 0.0,
         acceleration: 1.5,
+        since_last_pathfind: 0.0,
         sprite,
         hitbox,
         path: None,
@@ -54,7 +55,6 @@ pub enum GoalState {
 #[derive(Default)]
 struct PathData {
     /// The final goal
-    #[allow(dead_code)]
     pub to: Vec2,
     /// All the points to the destination
     pub points: Vec<Vec2>,
@@ -74,20 +74,42 @@ pub struct BacteriaController {
     /// When [`Some`], it moving to a destination, else it is not moving
     pub move_to: Option<Vec2>,
 
+    since_last_pathfind: f64,
     path: Option<PathData>,
     current_speed: f32,
     hitbox: Hitbox,
 }
 
 impl BacteriaController {
+    const PATHFIND_COOLDOWN: f64 = 0.25;
+
     /// Sets a pathfinding goal to `to`.
     /// # Parameters
     /// - `to`: the goal / final destination,
     /// - `context`: the game context
     /// # Returns
     /// Returns `true`, if a path had been found, else if `false` then no path had been found.
-    pub fn pathfind(&mut self, to: Vec2, tile_manager: &TileManager) -> bool {
-        let Some(points) = find_path(self.sprite.position, to, tile_manager) else {
+    pub fn pathfind(&mut self, to: Vec2, state: &GameState) -> bool {
+        if let Some(last_path) = &self.path
+            && last_path.to == to
+        {
+            return true;
+        }
+
+        let dir = to - self.position();
+        let mut ray = Ray::new(self.position(), dir);
+        ray.hit_controllers = false;
+
+        if raycast_vec(ray, state).is_empty() {
+            self.path = Some(PathData {
+                to,
+                points: vec![to],
+                index: 0,
+            });
+            return true;
+        }
+
+        let Some(points) = find_path(self.sprite.position, to, &state.tile_manager) else {
             return false;
         };
 
@@ -119,7 +141,6 @@ impl BacteriaController {
         let goal_mag = (move_goal - self.sprite.position).mag_sq();
 
         if goal_mag <= AT_GOAL_MARGIN * AT_GOAL_MARGIN {
-            // self.set_position(move_goal);
             self.move_to = None;
             GoalState::ReachedGoal
         } else {
@@ -130,8 +151,10 @@ impl BacteriaController {
     fn move_to_pathfind(&mut self, delta: f32) {
         if let Some(path) = &mut self.path {
             match path.points.get(path.index) {
-                Some(point) => self.move_to = Some(*point),
-                None => self.path = None,
+                Some(&point) => {
+                    self.move_to = Some(point);
+                }
+                None => self.path = None, // Out of range
             }
         }
 
@@ -144,13 +167,22 @@ impl BacteriaController {
 }
 
 impl Controller for BacteriaController {
-    fn update(&mut self, context: &GameContext, _state: &mut GameState) {
+    fn update(&mut self, context: &GameContext, state: &mut GameState) {
+        if let Some(player_con) = state.controllers.get_mut(&PLAYER_ID) {
+            let pos = player_con.position();
+
+            if context.current_time - self.since_last_pathfind >= Self::PATHFIND_COOLDOWN {
+                self.pathfind(pos, &state);
+                self.since_last_pathfind = context.current_time;
+            }
+        };
+
         self.move_to_pathfind(context.delta as f32);
     }
 
     fn set_position(&mut self, new: Vec2) {
         self.sprite.position = new;
-        self.hitbox.set_position(new);
+        self.hitbox.set_center(self.sprite.position);
     }
 
     fn position(&self) -> Vec2 {
@@ -163,6 +195,14 @@ impl Controller for BacteriaController {
 
     fn hitbox(&self) -> Option<&Hitbox> {
         Some(&self.hitbox)
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn as_mut_any(&mut self) -> &mut dyn std::any::Any {
+        self
     }
 }
 

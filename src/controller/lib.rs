@@ -1,3 +1,5 @@
+use std::any::Any;
+
 use ultraviolet::Vec2;
 
 use crate::{
@@ -119,6 +121,12 @@ where
             self.set_position(self.position() + Vec2::new(0.0, move_dir.y));
         }
     }
+
+    /// As any dynamic cast
+    fn as_any(&self) -> &dyn Any;
+
+    /// As any mut dynamic cast
+    fn as_mut_any(&mut self) -> &mut dyn Any;
 }
 
 /// Handles the speed of a [`Controller`].
@@ -133,6 +141,7 @@ where
     /// - `dir`: the direction of movement,
     /// - `f_delta`: the delta
     fn accelerate(&mut self, dir: Vec2, f_delta: f32);
+
     /// Gets the current speed.
     /// # Returns
     /// The current speed

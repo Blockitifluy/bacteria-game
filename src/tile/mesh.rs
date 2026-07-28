@@ -3,7 +3,7 @@ use ultraviolet::{IVec2, Vec2};
 use crate::{
     hitbox::Hitbox,
     tile::{
-        atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH, TileID},
+        atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH, TILEMESH_LENGTH_F, TileID},
         def::TileDef,
         util::{TileCoordinate, TileError, vec_to_i, xy_to_i},
     },
@@ -86,8 +86,7 @@ impl<'a> TileMesh<'a> {
         regen: bool,
     ) -> Result<(), TileError> {
         let Some(start) = start.to_index(self) else {
-            // TODO:
-            todo!()
+            return Err(TileError::CoordOutOfRange);
         };
 
         let end = start + tile_data.len();
@@ -157,8 +156,7 @@ impl<'a> TileMesh<'a> {
         regen: bool,
     ) -> Result<(), TileError> {
         let Some(top_left) = top_left.to_coord(self) else {
-            // TODO:
-            todo!()
+            return Err(TileError::CoordOutOfRange);
         };
         let (width, height) = (row_size, tile_data.len() as i32 / row_size);
 
@@ -316,14 +314,14 @@ impl<'a> TileMesh<'a> {
     /// Grid space vector
     #[must_use]
     pub fn global_to_grid(global: Vec2) -> IVec2 {
-        let grid_f = global * 2.0 / TILEMESH_SCALE;
+        let grid_f = global / TILEMESH_SCALE;
         IVec2::new(grid_f.x as i32, grid_f.y as i32)
     }
 
     /// The size of a single tile in a [`TileMesh`].
     #[must_use]
     pub fn size_of_tile() -> Vec2 {
-        Self::size_of_mesh() / TILEMESH_LENGTH as f32
+        Self::size_of_mesh() / TILEMESH_LENGTH_F
     }
 
     /// The size of a [`TileMesh`]

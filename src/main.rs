@@ -6,6 +6,7 @@
     clippy::nursery,
     clippy::pedantic,
     clippy::style,
+    clippy::todo,
     missing_docs
 )]
 #![allow(
@@ -137,7 +138,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // Loading Sprites
     let player = create_player(test_texture);
-    let mut bacteria = create_bacteria(bacteria_texture);
+    let bacteria = create_bacteria(bacteria_texture);
 
     let mut last_time = glfw.get_time();
     let mut game_context = GameContext {
@@ -150,7 +151,6 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let camera = Camera::default();
 
-    bacteria.pathfind(Vec2::new(2.9, 2.9), &tile_manager);
     let mut game_state = GameState {
         tile_manager,
         controllers: HashMap::from([
@@ -161,6 +161,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
+    game_state
+        .camera
+        .update_projection(game_context.window_size.into());
 
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
@@ -186,6 +189,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                     gl::Viewport(0, 0, width, height);
                     game_context.window_size =
                         UVec2::new(width.cast_unsigned(), height.cast_unsigned());
+                    game_state
+                        .camera
+                        .update_projection(game_context.window_size.into());
                 },
                 WindowEvent::CursorPos(x, y) => {
                     game_context.mouse_pos = Vec2::new(x as f32, y as f32);
@@ -196,8 +202,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
 
-        // TODO:
-        let projection = Camera::projection(game_context.window_size.into());
+        let projection = game_state.camera.projection();
 
         tilemap_shader.use_prog();
         tilemap_shader.set_uniform(c"view", &game_state.camera.view);

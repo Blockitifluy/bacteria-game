@@ -5,7 +5,7 @@ use crate::{
     game::GameState,
     hitbox::Hitbox,
     tile::{
-        atlas::TILEMESH_LENGTH,
+        atlas::TILEMESH_LENGTH_F,
         manager::TileManager,
         mesh::TileMesh,
         util::{global_coord_to_global, global_to_global_coord},
@@ -125,7 +125,8 @@ fn raycast_tile(ray: Ray, manager: &TileManager) -> Option<RayResult> {
         dir.x.abs()
     } else {
         dir.y.abs()
-    } * TILEMESH_LENGTH as f32;
+    } * TILEMESH_LENGTH_F
+        * 2.0;
 
     let delta = Vec2::new(dir.x, dir.y) / step;
 
@@ -139,8 +140,9 @@ fn raycast_tile(ray: Ray, manager: &TileManager) -> Option<RayResult> {
         if tile_def.is_some_and(|def| def.is_collidable) {
             let hitbox =
                 Hitbox::from_size(global_coord_to_global(t_coord), TileMesh::size_of_tile());
+            let intersection = hitbox.intersects_ray(ray)?;
             return Some(RayResult {
-                hit: hitbox.intersects_ray(ray).unwrap(),
+                hit: intersection,
                 target: RayTarget::Tile(t_coord),
             });
         }

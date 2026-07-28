@@ -33,7 +33,7 @@ impl GameContext {
         self.current_time - self.delta
     }
 
-    /// The mouse position normalised to the bottom left corner of the screen
+    /// The mouse position normalised to the bottom left corner of the screen.
     #[must_use]
     pub fn mouse_pos_normalised(&self) -> Vec2 {
         self.mouse_pos / Vec2::from(self.window_size)
@@ -53,10 +53,10 @@ impl GameContext {
     /// # Returns
     /// The mouse position in view space
     #[must_use]
-    pub fn mouse_pos_to_screen(&self) -> Vec2 {
+    pub fn mouse_pos_to_screen(&self, camera: &Camera) -> Vec2 {
         let norm = self.mouse_dir();
 
-        let dir = Camera::projection(self.window_size.into()) * norm.xyzw();
+        let dir = camera.projection().inversed() * norm.xyzw();
         dir.xy()
     }
 
@@ -73,33 +73,26 @@ pub struct GameState<'a> {
     /// Tile Mesh Manager
     pub tile_manager: TileManager<'a>,
     /// A hash map to [`Sprite`]s.
-    pub controllers: HashMap<ControllerID, Box<dyn Controller + 'a>>,
-    /// The main game camera
+    /// # Examples
+    /// To get a reference or mutable reference, use the following:
+    /// ## Reference
+    /// To get a reference for example ([`PLAYER_ID`]):
+    /// ```ignore
+    /// let state: GameState = todo!() /* access from Controller::update */;
+    /// if let Some(cont) = state.controllers.get(&PLAYER_ID) {
+    ///     let player: &PlayerController = cont.as_any().downcast_ref().unwrap();
+    ///     println!("{}", player.max_speed);
+    /// }
+    /// ```
+    /// ## Mutable Reference
+    /// ```ignore
+    /// let mut state: GameState = todo!() /* access from Controller::update */;
+    /// if let Some(cont) = state.controllers.get_mut(&PLAYER_ID) {
+    ///     let player: &mut PlayerController = cont.as_mut_any().downcast_mut().unwrap();
+    ///     player.max_speed = -1.0;
+    /// }
+    /// ```
+    pub controllers: HashMap<ControllerID, Box<dyn Controller + 'static>>,
+    /// The main game camera.
     pub camera: Camera,
-}
-
-impl<'a> GameState<'a> {
-    /// Gets the [`Controller`] from the [`ControllerID`].
-    /// # Parameters
-    /// - `id`: the [`ControllerID`]
-    /// # Returns
-    /// A [`Controller`], returns [`None`] if the `id` isn't valid.
-    #[must_use]
-    pub fn get_dyn_controller(&'a self, id: ControllerID) -> Option<&'a dyn Controller> {
-        self.controllers.get(&id).map(std::convert::AsRef::as_ref)
-    }
-
-    /// Gets the [`Controller`] as a mutable borrow from the [`ControllerID`].
-    /// # Parameters
-    /// - `id`: the [`ControllerID`]
-    /// # Returns
-    /// A [`Controller`], returns [`None`] if the `id` isn't valid.
-    pub fn get_dyn_controller_mut(
-        &'a mut self,
-        id: ControllerID,
-    ) -> Option<&'a mut (dyn Controller + 'a)> {
-        self.controllers
-            .get_mut(&id)
-            .map(std::convert::AsMut::as_mut)
-    }
 }

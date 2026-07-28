@@ -12,6 +12,9 @@ pub type TileID = u16;
 
 /// The dimensions of the [`TileMesh`]. In terms of tiles as measurement.
 pub const TILEMESH_LENGTH: i32 = 10;
+
+/// [`TILEMESH_LENGTH`] as a float.
+pub const TILEMESH_LENGTH_F: f32 = TILEMESH_LENGTH as f32;
 /// The area of the [`TileMesh`]. In terms of tiles as measurement.
 ///
 /// This value should be equal to `TILEMESH_LENGTH * TILEMESH_LENGTH`.

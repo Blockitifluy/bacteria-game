@@ -3,12 +3,12 @@ use std::{error, fmt};
 use ultraviolet::{IVec2, Vec2};
 
 use crate::tile::{
-    atlas::{TILEMESH_AREA, TILEMESH_LENGTH},
+    atlas::{TILEMESH_AREA, TILEMESH_LENGTH, TILEMESH_LENGTH_F},
     mesh::{TILEMESH_SCALE, TileMesh},
 };
 
 /// The ratio of [`TILEMESH_SCALE`] and [`TILEMESH_LENGTH`].
-pub const SCALE_LENGTH_RATIO: f32 = TILEMESH_SCALE / TILEMESH_LENGTH as f32;
+pub const SCALE_LENGTH_RATIO: f32 = TILEMESH_SCALE / TILEMESH_LENGTH_F;
 
 /// Index to xy coordinate.
 /// # Parameters
@@ -86,7 +86,7 @@ pub fn global_coord_to_global(global_coord: IVec2) -> Vec2 {
 /// - major coordinate; mesh grid coordinate
 #[must_use]
 pub fn global_coord_minor_major(global_coord: IVec2) -> (IVec2, IVec2) {
-    let major = Vec2::from(global_coord) / TILEMESH_LENGTH as f32;
+    let major = Vec2::from(global_coord) / TILEMESH_LENGTH_F;
     let major = IVec2::new(major.x as i32, major.y as i32);
     let minor = IVec2::new(
         global_coord.x % TILEMESH_LENGTH,
@@ -208,6 +208,8 @@ pub enum TileError {
         /// The length
         len: usize,
     },
+    /// Coordinate out of range.
+    CoordOutOfRange,
     /// An invalid rectangle that's length is less the area of a [`TileMesh`]
     InvalidRect,
     /// Returned when creating a tile where one already exists.
@@ -225,6 +227,7 @@ impl fmt::Display for TileError {
                 f,
                 "tried to modify tile data out of range (start: {start}, length: {len})"
             ),
+            Self::CoordOutOfRange => writeln!(f, "coordinate out of range"),
             Self::InvalidRect => writeln!(f, "invalid rectangle"),
             Self::TileMeshOverwrite { at } => {
                 writeln!(f, "tile mesh overwrite at {}, {}", at.x, at.y)

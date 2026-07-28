@@ -41,26 +41,34 @@ pub fn create_player(texture: Rc<Texture>) -> PlayerController {
 }
 
 /// The camera
-#[derive(Debug, Default, Clone, Copy, PartialEq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct Camera {
     /// The camera's transformation matrix.
     pub view: Mat4,
+    projection: Mat4,
 }
 
 impl Camera {
-    /// The projection matrix
-    #[must_use]
-    pub fn projection(dim: Vec2) -> Mat4 {
+    /// Updates the projection for the camera.
+    /// # Parameters
+    /// - `dim`: window dimensions
+    pub fn update_projection(&mut self, dim: Vec2) {
         const DIM_SCALE_DOWN: f32 = 400.0;
         let dim = dim / DIM_SCALE_DOWN;
-        orthographic_gl(
+        self.projection = orthographic_gl(
             -dim.x / 2.0,
             dim.x / 2.0,
             -dim.y / 2.0,
             dim.y / 2.0,
             -10.0,
             10.0,
-        )
+        );
+    }
+
+    /// The projection matrix
+    #[must_use]
+    pub const fn projection(&self) -> Mat4 {
+        self.projection
     }
 }
 
@@ -91,13 +99,14 @@ impl PlayerController {
     }
 
     fn rotate_player(&mut self, mouse_pos: Vec2) {
-        let angle = mouse_pos.x.atan2(mouse_pos.y);
+        let angle = (-mouse_pos.x).atan2(mouse_pos.y);
 
-        self.sprite.rotation = -angle;
+        self.sprite.rotation = angle;
     }
 
     fn click_cast(&self, dir: Vec2, state: &mut GameState) {
-        let mut ray = Ray::new(self.position(), dir * 50.0);
+        let mut ray = Ray::new(self.position(), dir * 2.5);
+        ray.hit_controllers = false;
         ray.ignore = Some(self.id());
 
         if let Some(ray_res) = raycast(ray, state) {
@@ -123,7 +132,7 @@ impl PlayerController {
 
 impl Controller for PlayerController {
     fn update(&mut self, context: &GameContext, state: &mut GameState) {
-        let mouse_dir = context.mouse_pos_to_screen().normalized();
+        let mouse_dir = context.mouse_pos_to_screen(&state.camera).normalized();
 
         for key in &context.window_events {
             use WindowEvent::Key as WKey;
@@ -173,6 +182,14 @@ impl Controller for PlayerController {
     #[inline]
     fn hitbox(&self) -> Option<&Hitbox> {
         Some(&self.hitbox)
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn as_mut_any(&mut self) -> &mut dyn std::any::Any {
+        self
     }
 }
 
