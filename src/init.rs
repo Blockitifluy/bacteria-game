@@ -1,7 +1,13 @@
-use std::{ffi::CStr, os::raw::c_void, ptr};
+use std::{ffi::CStr, os::raw::c_void, ptr, rc::Rc};
 
+use freetype::{Face, FtResult, Library, face::LoadFlag};
 use glfw::{Context, Glfw, GlfwReceiver, PWindow, WindowEvent};
-use ultraviolet::UVec2;
+use ultraviolet::{IVec2, UVec2};
+
+use crate::graphics::{
+    Texture,
+    text::{CharFont, FontMap},
+};
 
 /// Initalises GLFW.
 /// # Parameters
@@ -42,6 +48,83 @@ pub fn init_glfw(window_size: UVec2) -> (Glfw, PWindow, GlfwReceiver<(f64, Windo
     }
 
     (glfw, window, events)
+}
+
+fn load_characters(face: &Face) -> FtResult<FontMap> {
+    let mut font_map = FontMap::with_capacity(128);
+
+    unsafe {
+        gl::PixelStorei(gl::UNPACK_ALIGNMENT, 1);
+
+        for c in 0..128u8 {
+            face.load_char(c as usize, LoadFlag::RENDER)?;
+
+            let mut texture_id = 0;
+            gl::GenTextures(1, &raw mut texture_id);
+            gl::BindTexture(gl::TEXTURE_2D, texture_id);
+
+            let glyph = face.glyph();
+            let bitmap = glyph.bitmap();
+            gl::TexImage2D(
+                gl::TEXTURE_2D,
+                0,
+                gl::RED.cast_signed(),
+                bitmap.width(),
+                bitmap.rows(),
+                0,
+                gl::RED,
+                gl::UNSIGNED_BYTE,
+                bitmap.buffer().as_ptr().cast(),
+            );
+            gl::TexParameteri(
+                gl::TEXTURE_2D,
+                gl::TEXTURE_WRAP_S,
+                gl::CLAMP_TO_EDGE.cast_signed(),
+            );
+            gl::TexParameteri(
+                gl::TEXTURE_2D,
+                gl::TEXTURE_WRAP_T,
+                gl::CLAMP_TO_EDGE.cast_signed(),
+            );
+            gl::TexParameteri(
+                gl::TEXTURE_2D,
+                gl::TEXTURE_MIN_FILTER,
+                gl::LINEAR.cast_signed(),
+            );
+            gl::TexParameteri(
+                gl::TEXTURE_2D,
+                gl::TEXTURE_MAG_FILTER,
+                gl::LINEAR.cast_signed(),
+            );
+
+            let texture = Texture::from_id(texture_id);
+
+            gl::BindTexture(gl::TEXTURE_2D, 0);
+
+            let char_font = CharFont {
+                texture,
+                size: IVec2::new(bitmap.width(), bitmap.rows()),
+                bearing: IVec2::new(glyph.bitmap_left(), glyph.bitmap_top()),
+                advance: glyph.advance().x as i32,
+            };
+            font_map.insert(c as char, char_font);
+        }
+
+        Ok(font_map)
+    }
+}
+
+/// Initalises freetype.
+/// # Returns
+/// A [`FontMap`] with a [`char`] as keys and [`FontChar`] values.
+pub fn init_freetype() -> FtResult<FontMap> {
+    let lib = Library::init()?;
+
+    let font_bytes: Rc<Vec<u8>> = Rc::new(include_bytes!("resources/Roboto-Regular.ttf").to_vec());
+    let face = lib.new_memory_face(font_bytes, 0)?;
+    face.set_char_size(40 * 64, 0, 50, 0)?;
+
+    load_characters(&face)
 }
 
 extern "system" fn debug_callback(

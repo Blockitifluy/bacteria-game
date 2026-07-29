@@ -16,6 +16,7 @@
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss
 )]
+extern crate freetype;
 extern crate gl;
 extern crate glfw;
 
@@ -36,7 +37,7 @@ use crate::{
         shader::{compile_sprite_shader, compile_tilemap_shader},
         texture::Texture,
     },
-    init::init_glfw,
+    init::{init_freetype, init_glfw},
     map::loader::load_map,
     tile::{def::load_atlas, manager::TileManager},
 };
@@ -73,6 +74,8 @@ pub mod graphics {
     pub mod drawable;
     /// A shader; a program used for drawing objects to a screen.
     pub mod shader;
+    /// Text rendering
+    pub mod text;
     /// A 2D texture
     pub mod texture;
 }
@@ -112,7 +115,11 @@ load_textures_macro!("resources/textures");
 const WINDOW_SIZE: UVec2 = UVec2::new(900, 900);
 
 fn main() -> Result<(), Box<dyn Error>> {
+    println!("glfw init");
     let (mut glfw, mut window, events) = init_glfw(WINDOW_SIZE);
+
+    println!("loading font");
+    let _font_map = init_freetype()?;
 
     println!("loading textures");
     let texture_map = load_textures();

@@ -55,6 +55,16 @@ impl Texture {
         }
     }
 
+    /// Creates `self` from an opengl texture ID.
+    /// # Parameters
+    /// - `id`: the texture ID
+    /// # Returns
+    /// `self`
+    #[must_use]
+    pub const fn from_id(id: u32) -> Self {
+        Self(id)
+    }
+
     /// Gets the image size of `self`.
     /// # Returns
     /// The height and width in pixels
