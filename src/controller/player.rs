@@ -49,7 +49,8 @@ pub fn create_player(texture: Rc<Texture>) -> PlayerController {
 pub struct Camera {
     /// The camera's transformation matrix.
     pub view: Mat4,
-    projection: Mat4,
+    screen_projection: Mat4,
+    scaled_projection: Mat4,
 }
 
 impl Camera {
@@ -58,8 +59,9 @@ impl Camera {
     /// - `dim`: window dimensions
     pub fn update_projection(&mut self, dim: Vec2) {
         const DIM_SCALE_DOWN: f32 = 400.0;
+        self.screen_projection = orthographic_gl(0.0, dim.x, 0.0, dim.y, -10.0, 10.0);
         let dim = dim / DIM_SCALE_DOWN;
-        self.projection = orthographic_gl(
+        self.scaled_projection = orthographic_gl(
             -dim.x / 2.0,
             dim.x / 2.0,
             -dim.y / 2.0,
@@ -69,14 +71,16 @@ impl Camera {
         );
     }
 
-    /// The projection matrix
+    /// The scaled projection matrix
     #[must_use]
     pub const fn projection(&self) -> Mat4 {
-        self.projection
+        self.scaled_projection
     }
 
-    pub fn screen_projection(dim: Vec2) -> Mat4 {
-        orthographic_gl(0.0, dim.x, 0.0, dim.y, -10.0, 10.0)
+    /// The screen projection matrix
+    #[must_use]
+    pub const fn screen_projection(&self) -> Mat4 {
+        self.screen_projection
     }
 }
 

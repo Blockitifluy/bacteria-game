@@ -237,10 +237,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
 
         text_shader.use_prog();
-        text_shader.set_uniform(
-            c"projection",
-            &Camera::screen_projection(game_context.window_size.into()),
-        );
+        text_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
         text_ui.draw(&text_shader);
 
         last_time = game_context.current_time;

@@ -21,10 +21,15 @@ pub struct CharFont {
 /// A hashmap with keys [`char`] and character glyphs ([`CharFont`]) as values.
 pub type FontMap = HashMap<char, CharFont>;
 
+/// Text shown on a window
 pub struct Text<'a> {
+    /// The text shown
     pub text: String,
+    /// Position of the text
     pub pos: Vec2,
+    /// Scale of the text
     pub scale: f32,
+    /// Color
     pub color: Rgb<f32>,
 
     font_map: &'a FontMap,
@@ -33,6 +38,15 @@ pub struct Text<'a> {
 }
 
 impl<'a> Text<'a> {
+    /// Creates a new `self`.
+    /// # Parameters
+    /// - `text`: the text shown,
+    /// - `pos`: Position of the text
+    /// - `scale`: scale of text,
+    /// - `color`: color,
+    /// - `font_map`: character to glyph hashmap
+    /// # Returns
+    /// `self`
     #[must_use]
     pub fn new(
         text: String,
@@ -54,6 +68,11 @@ impl<'a> Text<'a> {
         text
     }
 
+    /// Creates a new `self` from `text`.
+    /// # Parameters
+    /// - `text`: the text shown,
+    /// # Returns
+    /// `self`
     #[must_use]
     pub fn from_text(text: String, font_map: &'a FontMap) -> Self {
         Self::new(text, Vec2::zero(), 1.0, Rgb::new(1.0, 1.0, 1.0), font_map)
@@ -103,8 +122,8 @@ impl Drawable for Text<'_> {
                     continue;
                 };
 
-                let x_pos = x + ch.bearing.x as f32 * self.scale;
-                let y_pos = self.pos.y - (ch.size.y - ch.bearing.y) as f32 * self.scale;
+                let x_pos = (ch.bearing.x as f32).mul_add(self.scale, x);
+                let y_pos = ((ch.size.y - ch.bearing.y) as f32).mul_add(-self.scale, self.pos.y);
 
                 let w = ch.size.x as f32 * self.scale;
                 let h = ch.size.y as f32 * self.scale;
@@ -129,7 +148,7 @@ impl Drawable for Text<'_> {
 
                 gl::DrawArrays(gl::TRIANGLES, 0, 6);
 
-                x += (ch.advance >> 6) as f32 * self.scale;
+                x = ((ch.advance >> 6) as f32).mul_add(self.scale, x);
             }
 
             gl::BindVertexArray(0);

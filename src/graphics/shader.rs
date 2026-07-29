@@ -52,6 +52,13 @@ pub fn compile_tilemap_shader() -> Result<Shader, String> {
     Ok(shader)
 }
 
+/// Compiles the text rendering [`Shader`].
+/// # Panics
+/// When shaders can't be converted into [`CString`].
+/// # Errors
+/// Returns errors about compiling GLSL shaders.
+/// # Returns
+/// The compiled shader program
 pub fn compile_text_shader() -> Result<Shader, String> {
     let frag_source = CString::new(include_str!("shader/text/text.frag"))
         .expect("text frag shader failed to compile");
