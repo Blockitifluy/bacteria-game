@@ -74,6 +74,10 @@ impl Camera {
     pub const fn projection(&self) -> Mat4 {
         self.projection
     }
+
+    pub fn screen_projection(dim: Vec2) -> Mat4 {
+        orthographic_gl(0.0, dim.x, 0.0, dim.y, -10.0, 10.0)
+    }
 }
 
 /// Controls the player sprite.

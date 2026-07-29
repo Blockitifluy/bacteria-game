@@ -4,6 +4,7 @@ use std::{
 };
 
 use gl::types;
+use prisma::Rgb;
 use ultraviolet::{IVec2, Mat3, Mat4, Vec2};
 
 use crate::tile::{atlas::TILEMESH_LENGTH, mesh::TILEMESH_SCALE};
@@ -16,9 +17,9 @@ use crate::tile::{atlas::TILEMESH_LENGTH, mesh::TILEMESH_SCALE};
 /// # Returns
 /// The compiled shader program
 pub fn compile_sprite_shader() -> Result<Shader, String> {
-    let frag_source = CString::new(include_str!("shader/sprite.frag"))
+    let frag_source = CString::new(include_str!("shader/sprite/sprite.frag"))
         .expect("sprite frag shader failed to compile");
-    let vert_source = CString::new(include_str!("shader/sprite.vert"))
+    let vert_source = CString::new(include_str!("shader/sprite/sprite.vert"))
         .expect("sprite vert shader failed to compile");
 
     let shader = Shader::new(&frag_source, &vert_source)?;
@@ -36,10 +37,10 @@ pub fn compile_sprite_shader() -> Result<Shader, String> {
 /// # Returns
 /// The compiled shader program
 pub fn compile_tilemap_shader() -> Result<Shader, String> {
-    let frag_source =
-        CString::new(include_str!("shader/tile.frag")).expect("tile frag shader failed to compile");
-    let vert_source =
-        CString::new(include_str!("shader/tile.vert")).expect("tile vert shader failed to compile");
+    let frag_source = CString::new(include_str!("shader/tile/tile.frag"))
+        .expect("tile frag shader failed to compile");
+    let vert_source = CString::new(include_str!("shader/tile/tile.vert"))
+        .expect("tile vert shader failed to compile");
 
     let shader = Shader::new(&frag_source, &vert_source)?;
     shader.use_prog();
@@ -51,8 +52,21 @@ pub fn compile_tilemap_shader() -> Result<Shader, String> {
     Ok(shader)
 }
 
+pub fn compile_text_shader() -> Result<Shader, String> {
+    let frag_source = CString::new(include_str!("shader/text/text.frag"))
+        .expect("text frag shader failed to compile");
+    let vert_source = CString::new(include_str!("shader/text/text.vert"))
+        .expect("text vert shader failed to compile");
+
+    let shader = Shader::new(&frag_source, &vert_source)?;
+    shader.use_prog();
+    shader.set_uniform(c"text", &0);
+
+    Ok(shader)
+}
+
 /// A shader; A program used to draw pixels from a mesh.
-pub struct Shader(u32);
+pub struct Shader(pub u32);
 
 impl Shader {
     fn compile_shader(source: &CStr, shader_type: types::GLenum) -> Result<u32, String> {
@@ -237,6 +251,14 @@ impl ShaderUniform for Mat3 {
     fn set_to_uniform(&self, location: gl::types::GLint) {
         unsafe {
             gl::UniformMatrix3fv(location, 1, gl::FALSE, self.as_ptr());
+        }
+    }
+}
+
+impl ShaderUniform for Rgb<f32> {
+    fn set_to_uniform(&self, location: gl::types::GLint) {
+        unsafe {
+            gl::Uniform3f(location, self.red(), self.green(), self.blue());
         }
     }
 }

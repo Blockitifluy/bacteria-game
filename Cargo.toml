@@ -15,6 +15,7 @@ serde-xml-rs = "0.8.2"
 serde = {version = "1.0.229", features = ["derive"]}
 hex = "0.4.3"
 freetype-rs = "0.38.0"
+prisma = "0.1.1"
 
 [profile.release]
 lto = true

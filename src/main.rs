@@ -19,10 +19,12 @@
 extern crate freetype;
 extern crate gl;
 extern crate glfw;
+extern crate prisma;
 
 use std::{collections::HashMap, error::Error, rc::Rc};
 
 use glfw::{Action, Context, Key, WindowEvent};
+use prisma::Rgb;
 use ultraviolet::{UVec2, Vec2};
 
 use crate::{
@@ -34,7 +36,8 @@ use crate::{
     game::{GameContext, GameState},
     graphics::{
         Drawable,
-        shader::{compile_sprite_shader, compile_tilemap_shader},
+        shader::{compile_sprite_shader, compile_text_shader, compile_tilemap_shader},
+        text::Text,
         texture::Texture,
     },
     init::{init_freetype, init_glfw},
@@ -119,7 +122,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (mut glfw, mut window, events) = init_glfw(WINDOW_SIZE);
 
     println!("loading font");
-    let _font_map = init_freetype()?;
+    let font_map = init_freetype()?;
 
     println!("loading textures");
     let texture_map = load_textures();
@@ -138,6 +141,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Tilemap
     println!("\n tilemap shader:");
     let tilemap_shader = compile_tilemap_shader()?;
+
+    println!("\n text shader:");
+    let text_shader = compile_text_shader()?;
 
     let mut tile_manager = TileManager::new(&atlas);
 
@@ -171,6 +177,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     game_state
         .camera
         .update_projection(game_context.window_size.into());
+
+    let mut text_ui = Text::from_text("hello world".to_owned(), &font_map);
+    text_ui.pos = Vec2::new(0.0, 0.0);
+    text_ui.color = Rgb::new(0.5, 0.8, 0.2);
 
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
@@ -219,11 +229,19 @@ fn main() -> Result<(), Box<dyn Error>> {
         sprite_shader.use_prog();
         sprite_shader.set_uniform(c"view", &game_state.camera.view);
         sprite_shader.set_uniform(c"proj", &projection);
+
         let state_ptr = &raw mut game_state;
         for controller in game_state.controllers.values_mut() {
             controller.update(&game_context, borrow_dodge!(state_ptr));
             controller.draw(&sprite_shader);
         }
+
+        text_shader.use_prog();
+        text_shader.set_uniform(
+            c"projection",
+            &Camera::screen_projection(game_context.window_size.into()),
+        );
+        text_ui.draw(&text_shader);
 
         last_time = game_context.current_time;
         game_context.reset();
