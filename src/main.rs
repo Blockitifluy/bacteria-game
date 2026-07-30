@@ -42,7 +42,7 @@ use crate::{
     },
     init::{init_freetype, init_glfw},
     map::loader::load_map,
-    tile::{def::load_atlas, manager::TileManager},
+    tile::{atlas::Atlas, def::load_atlas, manager::TileManager},
 };
 use bacteria_derive::load_textures_macro;
 
@@ -117,6 +117,37 @@ load_textures_macro!("resources/textures");
 
 const WINDOW_SIZE: UVec2 = UVec2::new(900, 900);
 
+fn context_and_state(
+    atlas: &Atlas,
+    player_texture: Rc<Texture>,
+    bacteria_texture: Rc<Texture>,
+) -> Result<(GameContext, GameState<'_>), Box<dyn Error>> {
+    let game_context = GameContext {
+        window_size: WINDOW_SIZE,
+        ..Default::default()
+    };
+
+    let mut camera = Camera::default();
+    camera.update_projection(game_context.window_size.into());
+
+    let mut tile_manager = TileManager::new(atlas);
+    load_map(include_str!("resources/map.xml"), &mut tile_manager)?;
+
+    let player = create_player(player_texture);
+    let bacteria = create_bacteria(bacteria_texture);
+
+    let game_state = GameState::new(
+        tile_manager,
+        HashMap::from([
+            (PLAYER_ID, Box::new(player) as Box<dyn Controller>),
+            (BACTERIA_ID, Box::new(bacteria) as Box<dyn Controller>),
+        ]),
+        camera,
+    );
+
+    Ok((game_context, game_state))
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     println!("glfw init");
     let (mut glfw, mut window, events) = init_glfw(WINDOW_SIZE);
@@ -145,42 +176,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("\n text shader:");
     let text_shader = compile_text_shader()?;
 
-    let mut tile_manager = TileManager::new(&atlas);
-
-    load_map(include_str!("resources/map.xml"), &mut tile_manager)?;
-
     // Loading Sprites
-    let player = create_player(test_texture);
-    let bacteria = create_bacteria(bacteria_texture);
-
     let mut last_time = glfw.get_time();
-    let mut game_context = GameContext {
-        delta: 0.0,
-        current_time: 0.0,
-        mouse_pos: Vec2::zero(),
-        window_events: Vec::<WindowEvent>::with_capacity(16),
-        window_size: WINDOW_SIZE,
-    };
-
-    let camera = Camera::default();
-
-    let mut game_state = GameState {
-        tile_manager,
-        controllers: HashMap::from([
-            (PLAYER_ID, Box::new(player) as Box<dyn Controller>),
-            (BACTERIA_ID, Box::new(bacteria) as Box<dyn Controller>),
-        ]),
-        camera,
-    };
+    let (mut game_context, mut game_state) =
+        context_and_state(&atlas, test_texture, bacteria_texture)?;
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
-    game_state
-        .camera
-        .update_projection(game_context.window_size.into());
 
-    let mut text_ui = Text::from_text("hello world".to_owned(), &font_map);
-    text_ui.pos = Vec2::new(0.0, 0.0);
-    text_ui.color = Rgb::new(0.5, 0.8, 0.2);
+    let mut fps_text = Text::from_text(String::default(), &font_map);
+    fps_text.pos = Vec2::new(0.0, 0.0);
+    fps_text.color = Rgb::new(0.5, 0.8, 0.2);
 
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
@@ -231,16 +236,22 @@ fn main() -> Result<(), Box<dyn Error>> {
         sprite_shader.set_uniform(c"proj", &projection);
 
         let state_ptr = &raw mut game_state;
-        for controller in game_state.controllers.values_mut() {
-            controller.update(&game_context, borrow_dodge!(state_ptr));
+        for controller in game_state.get_controllers_mut() {
+            controller.update(&game_context, borrow_dodge!(state_ptr)); // Don't worry it's safe
             controller.draw(&sprite_shader);
         }
 
+        unsafe {
+            gl::Clear(gl::DEPTH_BUFFER_BIT);
+        }
         text_shader.use_prog();
         text_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
-        text_ui.draw(&text_shader);
+
+        format!("FPS: {}", (1.0 / game_context.delta).round()).clone_into(&mut fps_text.text);
+        fps_text.draw(&text_shader);
 
         last_time = game_context.current_time;
+        game_state.clear_deletions();
         game_context.reset();
     }
 

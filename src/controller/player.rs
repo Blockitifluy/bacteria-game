@@ -59,7 +59,7 @@ impl Camera {
     /// - `dim`: window dimensions
     pub fn update_projection(&mut self, dim: Vec2) {
         const DIM_SCALE_DOWN: f32 = 400.0;
-        self.screen_projection = orthographic_gl(0.0, dim.x, 0.0, dim.y, -10.0, 10.0);
+        self.screen_projection = orthographic_gl(0.0, dim.x, 0.0, dim.y, -1.0, 1.0);
         let dim = dim / DIM_SCALE_DOWN;
         self.scaled_projection = orthographic_gl(
             -dim.x / 2.0,

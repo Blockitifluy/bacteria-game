@@ -195,7 +195,7 @@ pub fn raycast_vec_unsorted<'a>(ray: Ray, state: &'a GameState<'a>) -> Vec<RayRe
 
     // Sprite hits
     if ray.hit_controllers {
-        for controller in state.controllers.values() {
+        for controller in state.get_controllers() {
             if Some(controller.id()) == ray.ignore {
                 continue;
             }

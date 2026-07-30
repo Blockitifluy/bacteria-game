@@ -1,4 +1,7 @@
-use std::collections::HashMap;
+use std::{
+    collections::{HashMap, hash_map},
+    io::{Write, stdout},
+};
 
 use glfw::WindowEvent;
 use ultraviolet::{UVec2, Vec2};
@@ -11,6 +14,7 @@ use crate::{
 /// The current context of the game.
 ///
 /// Shouldn't be changed by a [`Controller`].
+#[derive(Debug, Default)]
 pub struct GameContext {
     /// The mouse position in screen space.
     pub mouse_pos: Vec2,
@@ -66,12 +70,17 @@ impl GameContext {
     }
 }
 
+/// A [`Controller`] in a `dyn Box`.
+pub type ControllerBox = Box<dyn Controller + 'static>;
+
 /// The current state of the game.
 ///
 /// Can be changed by a [`Controller`].
 pub struct GameState<'a> {
     /// Tile Mesh Manager
     pub tile_manager: TileManager<'a>,
+    /// The main game camera.
+    pub camera: Camera,
     /// A hash map to [`Sprite`]s.
     /// # Examples
     /// To get a reference or mutable reference, use the following:
@@ -92,7 +101,101 @@ pub struct GameState<'a> {
     ///     player.max_speed = -1.0;
     /// }
     /// ```
-    pub controllers: HashMap<ControllerID, Box<dyn Controller + 'static>>,
-    /// The main game camera.
-    pub camera: Camera,
+    controllers: HashMap<ControllerID, ControllerBox>,
+    for_deletion: Vec<ControllerID>,
+}
+
+impl<'a> GameState<'a> {
+    /// Creates a new [`GameState`].
+    /// # Parameters
+    /// - `manager`: tile manager,
+    /// - `controllers`: a hashmap of controllers,
+    /// - `camera`: a 3D game camera
+    /// # Returns
+    /// `self`
+    #[must_use]
+    pub fn new(
+        tile_manager: TileManager<'a>,
+        controllers: HashMap<ControllerID, ControllerBox>,
+        camera: Camera,
+    ) -> Self {
+        Self {
+            tile_manager,
+            controllers,
+            camera,
+            for_deletion: Vec::new(),
+        }
+    }
+
+    /// Gets every controller as a mutable reference.
+    pub fn get_controllers_mut(&mut self) -> hash_map::ValuesMut<'_, ControllerID, ControllerBox> {
+        self.controllers.values_mut()
+    }
+
+    /// Gets every controller as a reference.
+    #[must_use]
+    pub fn get_controllers(&self) -> hash_map::Values<'_, ControllerID, ControllerBox> {
+        self.controllers.values()
+    }
+
+    /// Deletes the controller with the id.
+    /// # Parameters
+    /// - `id`: id of the controller to be deleted
+    /// # Note
+    /// This doesn't delete the controller immeditately, only before the next frame.
+    /// # Returns
+    /// If there is a controller with the id to be deleted.
+    pub fn delete_controller(&mut self, id: ControllerID) -> bool {
+        if self.controllers.contains_key(&id) {
+            self.for_deletion.push(id);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Deletes a controller by force.
+    /// # Parameters
+    /// - `id`: id of the controller to be deleted.
+    /// # Safety
+    /// As opposed to [`GameState::delete_controller`], this deletes the controller immeditately;
+    /// without the need of [`GameState::clear_deletions`].
+    pub unsafe fn delete_controller_force(&mut self, id: &ControllerID) {
+        self.controllers.remove(id);
+    }
+
+    /// Gets the controller with `id`.
+    /// # Parameters
+    /// - `id`: id of the controller
+    /// # Returns
+    /// A reference to a controller; can be [`None`].
+    #[must_use]
+    pub fn get_controller(&self, id: &ControllerID) -> Option<&(dyn Controller + 'static)> {
+        self.controllers.get(id).map(std::convert::AsRef::as_ref)
+    }
+
+    /// Gets the controller with `id`.
+    /// # Parameters
+    /// - `id`: id of the controller
+    /// # Returns
+    /// A mutable reference to a controller; can be [`None`].
+    pub fn get_controller_mut(
+        &mut self,
+        id: &ControllerID,
+    ) -> Option<&mut (dyn Controller + 'static)> {
+        self.controllers
+            .get_mut(id)
+            .map(std::convert::AsMut::as_mut)
+    }
+
+    /// Clears every controller from [`GameState::for_deletion`].
+    /// # Note
+    /// This shouldn't be called for a [`Controller`].
+    pub fn clear_deletions(&mut self) {
+        let mut lock = stdout().lock();
+        for id in self.for_deletion.drain(..) {
+            writeln!(lock, "deleted controller: {id}").unwrap();
+            self.controllers.remove(&id);
+        }
+    }
 }

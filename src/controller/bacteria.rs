@@ -91,7 +91,7 @@ impl PathfindController for BacteriaController {
 
 impl Controller for BacteriaController {
     fn update(&mut self, context: &GameContext, state: &mut GameState) {
-        if let Some(player_con) = state.controllers.get_mut(&PLAYER_ID) {
+        if let Some(player_con) = state.get_controller(&PLAYER_ID) {
             let pos = player_con.position();
 
             if context.current_time - self.since_last_pathfind >= Self::PATHFIND_COOLDOWN {
