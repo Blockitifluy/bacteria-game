@@ -1,14 +1,12 @@
-use prisma::{Alpha, Rgb, Rgba};
+use prisma::{Rgb, Rgba};
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
     hitbox::Hitbox,
-    light::Light,
-    raycast::{Ray, raycast_tile},
     tile::{
         atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH, TILEMESH_LENGTH_F, TileID},
         def::TileDef,
-        manager::TileManager,
+        manager::TILE_LIGHT_QUALITY,
         util::{TileCoordinate, TileError, vec_to_i, xy_to_i},
     },
 };
@@ -39,6 +37,7 @@ pub struct TileMesh<'a> {
 
     pub(super) light_texture: u32,
 
+    pub(super) updated_since_light: bool,
     collision_map: Vec<bool>,
 }
 
@@ -67,6 +66,7 @@ impl<'a> TileMesh<'a> {
             tile_texture: 0,
             tile_buffer: 0,
             light_texture: 0,
+            updated_since_light: true,
             tile_data,
             collision_map: Vec::new(),
         };
@@ -125,6 +125,7 @@ impl<'a> TileMesh<'a> {
         // Regenerating hitboxes
         if regen {
             self.gen_collisions();
+            self.updated_since_light = true;
         }
 
         Ok(())
@@ -139,6 +140,9 @@ impl<'a> TileMesh<'a> {
     pub fn modify_all_tiles(&mut self, tile_data: &[TileID], regen: bool) {
         self.modify_tiles(0, tile_data, regen)
             .expect("modify out of range for modify_all_tiles");
+        if regen {
+            self.updated_since_light = true;
+        }
     }
 
     /// Overwrites tiles on a row by row basis with `tile_data` starting at `top_left`.
@@ -194,6 +198,7 @@ impl<'a> TileMesh<'a> {
 
         if regen {
             self.gen_collisions();
+            self.updated_since_light = true;
         }
 
         Ok(())
@@ -253,15 +258,23 @@ impl<'a> TileMesh<'a> {
                 gl::CLAMP_TO_EDGE.cast_signed(),
             );
 
-            gl::TexParameteri(TEXTURE_2D, gl::TEXTURE_MIN_FILTER, gl::LINEAR.cast_signed());
-            gl::TexParameteri(TEXTURE_2D, gl::TEXTURE_MAG_FILTER, gl::LINEAR.cast_signed());
+            gl::TexParameteri(
+                TEXTURE_2D,
+                gl::TEXTURE_MIN_FILTER,
+                gl::NEAREST.cast_signed(),
+            );
+            gl::TexParameteri(
+                TEXTURE_2D,
+                gl::TEXTURE_MAG_FILTER,
+                gl::NEAREST.cast_signed(),
+            );
 
             gl::TexImage2D(
                 TEXTURE_2D,
                 0,
                 gl::RGBA.cast_signed(),
-                TILEMESH_LENGTH,
-                TILEMESH_LENGTH,
+                TILEMESH_LENGTH * TILE_LIGHT_QUALITY,
+                TILEMESH_LENGTH * TILE_LIGHT_QUALITY,
                 0,
                 gl::RGBA,
                 gl::FLOAT,
@@ -381,65 +394,18 @@ impl<'a> TileMesh<'a> {
         Hitbox::from_center(pos, Self::size_of_mesh())
     }
 
-    fn black_lighting() -> Vec<Rgba<f32>> {
-        vec![Rgba::new(Rgb::new(0.0f32, 0.0, 0.0), 1.0f32); TILEMESH_AREA as usize]
-    }
-
-    fn get_lighting(&self, lights: &[Light], manager: &TileManager) -> Vec<Rgba<f32>> {
-        let mut lighting = Self::black_lighting();
-
-        if lights.is_empty() {
-            // No lights
-            return lighting;
-        }
-
-        for (i, color) in lighting.iter_mut().enumerate() {
-            let Some(global) = i.to_global(self) else {
-                continue;
-            };
-
-            let mut samples: [f32; 4] = [0.0, 0.0, 0.0, 0.0];
-            let mut len = 0.0;
-            for light in lights {
-                let vec = global - light.position;
-                let distance = vec.mag();
-
-                if distance > light.radius {
-                    continue;
-                }
-
-                let ray = Ray::new(light.position, vec);
-                if raycast_tile(ray, manager).is_some() {
-                    continue;
-                }
-
-                let distance_ratio = (distance / light.radius).mul_add(-(distance / light.radius), 1.0);
-                let final_color = Alpha::new(light.color, distance_ratio);
-                samples = [
-                    samples[0] + final_color.red(),
-                    samples[1] + final_color.green(),
-                    samples[2] + final_color.blue(),
-                    samples[3] + final_color.alpha(),
-                ];
-                len += 1.0;
-            }
-
-            *color = Rgba::new(
-                Rgb::new(samples[0] / len, samples[1] / len, samples[2] / len),
-                samples[3] / len,
-            );
-        }
-
-        lighting
+    pub(super) fn black_lighting() -> Vec<Rgba<f32>> {
+        vec![
+            Rgba::new(Rgb::new(0.2, 0.2, 0.2), 1.0f32);
+            (TILEMESH_LENGTH * TILE_LIGHT_QUALITY).pow(2) as usize
+        ]
     }
 
     /// Updates the lighting for the tile.
     /// # Parameters
     /// - `lights`: the lights in the scene,
     /// - `manager`: the tile manager,
-    pub fn update_lighting(&mut self, lights: &[Light], manager: &TileManager) {
-        let lighting = self.get_lighting(lights, manager);
-
+    pub fn update_lighting(&mut self, lighting: &[Rgba<f32>]) {
         unsafe {
             gl::BindTexture(gl::TEXTURE_2D, self.light_texture);
             gl::TexSubImage2D(
@@ -447,13 +413,13 @@ impl<'a> TileMesh<'a> {
                 0,
                 0,
                 0,
-                TILEMESH_LENGTH,
-                TILEMESH_LENGTH,
+                TILEMESH_LENGTH * TILE_LIGHT_QUALITY,
+                TILEMESH_LENGTH * TILE_LIGHT_QUALITY,
                 gl::RGBA,
                 gl::FLOAT,
                 lighting.as_ptr().cast(),
             );
-            gl::BindTexture(gl::TEXTURE_2D, self.light_texture);
+            gl::BindTexture(gl::TEXTURE_2D, 0);
         }
     }
 }

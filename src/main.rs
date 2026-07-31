@@ -191,10 +191,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     fps_text.color = Rgb::new(0.5, 0.8, 0.2);
 
     let lights = vec![
-        Light::new(Vec2::unit_x(), Rgb::new(1.0, 0.0, 0.0), 2.0),
-        Light::new(Vec2::unit_x() * 1.5, Rgb::new(1.0, 1.0, 1.0), 1.0),
+        Light::new(Vec2::unit_x(), Rgb::new(1.0, 1.0, 1.0), 2.5),
+        // Light::new(Vec2::zero(), Rgb::new(1.0, 0.0, 0.0), 1.0),
     ];
-    game_state.tile_manager.update_lighting(&lights);
+    game_state.tile_manager.update_lighting(&lights, false);
 
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
@@ -257,7 +257,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         text_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
 
         format!("FPS: {}", (1.0 / game_context.delta).round()).clone_into(&mut fps_text.text);
-        game_state.tile_manager.update_lighting(&lights);
+        game_state.tile_manager.update_lighting(&lights, false);
         fps_text.draw(&text_shader);
 
         last_time = game_context.current_time;
