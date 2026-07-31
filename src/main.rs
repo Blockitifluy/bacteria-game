@@ -64,6 +64,7 @@ pub mod game;
 pub mod hitbox;
 /// Initalising `GLFW`.
 mod init;
+/// Scene lights
 pub mod light;
 /// Raycasting
 pub mod raycast;
@@ -190,8 +191,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     fps_text.color = Rgb::new(0.5, 0.8, 0.2);
 
     let lights = vec![
-        Light::new(Vec2::unit_x(), Rgb::new(1.0, 0.0, 0.0), 1.0),
-        Light::new(Vec2::unit_x() * 1.5, Rgb::new(0.0, 1.0, 0.0), 1.0),
+        Light::new(Vec2::unit_x(), Rgb::new(1.0, 0.0, 0.0), 2.0),
+        Light::new(Vec2::unit_x() * 1.5, Rgb::new(1.0, 1.0, 1.0), 1.0),
     ];
     game_state.tile_manager.update_lighting(&lights);
 

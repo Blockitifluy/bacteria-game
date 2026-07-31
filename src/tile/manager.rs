@@ -169,8 +169,11 @@ impl<'a> TileManager<'a> {
         false
     }
 
+    /// Updates lighting for all tiles.
+    /// # Parameters
+    /// - `lights`: all the scene lights
     pub fn update_lighting(&mut self, lights: &[Light]) {
-        let ptr = borrow_dodge!(self as *mut TileManager);
+        let ptr = borrow_dodge!(std::ptr::from_mut::<TileManager>(self));
         for tile in self.tiles.values_mut() {
             tile.update_lighting(lights, ptr);
         }

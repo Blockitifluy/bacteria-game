@@ -1,6 +1,4 @@
-use std::ptr;
-
-use prisma::{Alpha, Rgb, Rgba, channel::ChannelFormatCast};
+use prisma::{Alpha, Rgb, Rgba};
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
@@ -395,7 +393,7 @@ impl<'a> TileMesh<'a> {
             return lighting;
         }
 
-        for i in 0..TILEMESH_AREA as usize {
+        for (i, color) in lighting.iter_mut().enumerate() {
             let Some(global) = i.to_global(self) else {
                 continue;
             };
@@ -415,7 +413,7 @@ impl<'a> TileMesh<'a> {
                     continue;
                 }
 
-                let distance_ratio = 1.0 - (distance / light.radius).powf(2.0);
+                let distance_ratio = (distance / light.radius).mul_add(-(distance / light.radius), 1.0);
                 let final_color = Alpha::new(light.color, distance_ratio);
                 samples = [
                     samples[0] + final_color.red(),
@@ -426,17 +424,19 @@ impl<'a> TileMesh<'a> {
                 len += 1.0;
             }
 
-            let color = Rgba::new(
+            *color = Rgba::new(
                 Rgb::new(samples[0] / len, samples[1] / len, samples[2] / len),
                 samples[3] / len,
             );
-
-            lighting[i] = color;
         }
 
         lighting
     }
 
+    /// Updates the lighting for the tile.
+    /// # Parameters
+    /// - `lights`: the lights in the scene,
+    /// - `manager`: the tile manager,
     pub fn update_lighting(&mut self, lights: &[Light], manager: &TileManager) {
         let lighting = self.get_lighting(lights, manager);
 

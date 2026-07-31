@@ -1,15 +1,25 @@
 use prisma::Rgb;
 use ultraviolet::Vec2;
 
+/// A light in the scene.
 #[derive(Debug)]
 pub struct Light {
+    /// The global position of the light
     pub position: Vec2,
+    /// The light color
     pub color: Rgb<f32>,
+    /// The light radius
     pub radius: f32,
 }
 
 impl Light {
-    pub fn new(position: Vec2, color: Rgb<f32>, radius: f32) -> Self {
+    /// Creates a new [`Light`].
+    /// # Parameters
+    /// - `position`: light position,
+    /// - `color`: light color,
+    /// - `radius`: light radius
+    #[must_use]
+    pub const fn new(position: Vec2, color: Rgb<f32>, radius: f32) -> Self {
         Self {
             position,
             color,
