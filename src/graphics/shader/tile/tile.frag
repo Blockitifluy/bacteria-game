@@ -2,7 +2,9 @@
 out vec4 FragColor;
 
 uniform sampler2D atlas;
+uniform sampler2D lighting;
 uniform isamplerBuffer tilemap;
+
 uniform int tile_length;
 
 in vec2 coord;
@@ -52,5 +54,9 @@ void main()
 
   vec2 uv = get_uv(tile_value, coord);
 
-  FragColor = texture(atlas, uv);
+  vec4 light = texture(lighting, coord);
+  vec4 atlas_sample = texture(atlas, uv);
+
+  FragColor = atlas_sample * vec4(light.rgb, 1.0) * light.a;
+  // FragColor = vec4(light.a, light.a, light.a, 1.0);
 }

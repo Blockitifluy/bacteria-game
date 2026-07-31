@@ -46,6 +46,7 @@ pub fn compile_tilemap_shader() -> Result<Shader, String> {
     shader.use_prog();
     shader.set_uniform(c"atlas", &0);
     shader.set_uniform(c"tilemap", &1);
+    shader.set_uniform(c"lighting", &2);
     shader.set_uniform(c"tile_length", &TILEMESH_LENGTH);
     shader.set_uniform(c"scale", &TILEMESH_SCALE);
 

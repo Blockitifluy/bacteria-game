@@ -41,6 +41,7 @@ use crate::{
         texture::Texture,
     },
     init::{init_freetype, init_glfw},
+    light::Light,
     map::loader::load_map,
     tile::{atlas::Atlas, def::load_atlas, manager::TileManager},
 };
@@ -63,6 +64,7 @@ pub mod game;
 pub mod hitbox;
 /// Initalising `GLFW`.
 mod init;
+pub mod light;
 /// Raycasting
 pub mod raycast;
 /// A sprite used for rendering interactable objects that can move with the use of [`Controller`]s.
@@ -187,6 +189,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     fps_text.pos = Vec2::new(0.0, 0.0);
     fps_text.color = Rgb::new(0.5, 0.8, 0.2);
 
+    let lights = vec![
+        Light::new(Vec2::unit_x(), Rgb::new(1.0, 0.0, 0.0), 1.0),
+        Light::new(Vec2::unit_x() * 1.5, Rgb::new(0.0, 1.0, 0.0), 1.0),
+    ];
+    game_state.tile_manager.update_lighting(&lights);
+
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
         let delta = game_context.current_time - last_time;
@@ -248,6 +256,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         text_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
 
         format!("FPS: {}", (1.0 / game_context.delta).round()).clone_into(&mut fps_text.text);
+        game_state.tile_manager.update_lighting(&lights);
         fps_text.draw(&text_shader);
 
         last_time = game_context.current_time;

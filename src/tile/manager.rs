@@ -9,6 +9,7 @@ use ultraviolet::{IVec2, Vec2};
 use crate::{
     graphics::{Drawable, drawable::create_quad_vao},
     hitbox::Hitbox,
+    light::Light,
     tile::{
         atlas::{Atlas, TILEMESH_LENGTH, TileID},
         def::TileDef,
@@ -167,6 +168,13 @@ impl<'a> TileManager<'a> {
         }
         false
     }
+
+    pub fn update_lighting(&mut self, lights: &[Light]) {
+        let ptr = borrow_dodge!(self as *mut TileManager);
+        for tile in self.tiles.values_mut() {
+            tile.update_lighting(lights, ptr);
+        }
+    }
 }
 
 impl Drawable for TileManager<'_> {
@@ -182,6 +190,8 @@ impl Drawable for TileManager<'_> {
             for tile in self.tiles.values() {
                 gl::ActiveTexture(gl::TEXTURE1);
                 gl::BindTexture(gl::TEXTURE_BUFFER, tile.tile_texture);
+                gl::ActiveTexture(gl::TEXTURE2);
+                gl::BindTexture(gl::TEXTURE_2D, tile.light_texture);
 
                 shader.set_uniform(c"grid_pos", &tile.position);
 

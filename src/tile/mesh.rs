@@ -1,10 +1,16 @@
+use std::ptr;
+
+use prisma::{Alpha, Rgb, Rgba, channel::ChannelFormatCast};
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
     hitbox::Hitbox,
+    light::Light,
+    raycast::{Ray, raycast_tile},
     tile::{
         atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH, TILEMESH_LENGTH_F, TileID},
         def::TileDef,
+        manager::TileManager,
         util::{TileCoordinate, TileError, vec_to_i, xy_to_i},
     },
 };
@@ -29,8 +35,12 @@ pub struct TileMesh<'a> {
     /// The grid position of the [`TileMesh`].
     pub position: IVec2,
     pub(super) tile_texture: u32,
+
     tile_buffer: u32,
     tile_data: Vec<TileID>,
+
+    pub(super) light_texture: u32,
+
     collision_map: Vec<bool>,
 }
 
@@ -58,6 +68,7 @@ impl<'a> TileMesh<'a> {
             position,
             tile_texture: 0,
             tile_buffer: 0,
+            light_texture: 0,
             tile_data,
             collision_map: Vec::new(),
         };
@@ -205,6 +216,8 @@ impl<'a> TileMesh<'a> {
 
     fn create_tilemap_texture(&mut self) {
         unsafe {
+            use gl::TEXTURE_2D;
+
             // tile buffer
             gl::CreateBuffers(1, &raw mut self.tile_buffer);
             assert_ne!(self.tile_buffer, 0);
@@ -225,6 +238,37 @@ impl<'a> TileMesh<'a> {
 
             gl::BindBuffer(gl::TEXTURE_BUFFER, 0);
             gl::BindTexture(gl::TEXTURE_BUFFER, 0);
+
+            // light texture
+            gl::GenTextures(1, &raw mut self.light_texture);
+            assert_ne!(self.light_texture, 0);
+            gl::BindTexture(TEXTURE_2D, self.light_texture);
+
+            gl::TexParameteri(
+                TEXTURE_2D,
+                gl::TEXTURE_WRAP_S,
+                gl::CLAMP_TO_EDGE.cast_signed(),
+            );
+            gl::TexParameteri(
+                TEXTURE_2D,
+                gl::TEXTURE_WRAP_T,
+                gl::CLAMP_TO_EDGE.cast_signed(),
+            );
+
+            gl::TexParameteri(TEXTURE_2D, gl::TEXTURE_MIN_FILTER, gl::LINEAR.cast_signed());
+            gl::TexParameteri(TEXTURE_2D, gl::TEXTURE_MAG_FILTER, gl::LINEAR.cast_signed());
+
+            gl::TexImage2D(
+                TEXTURE_2D,
+                0,
+                gl::RGBA.cast_signed(),
+                TILEMESH_LENGTH,
+                TILEMESH_LENGTH,
+                0,
+                gl::RGBA,
+                gl::FLOAT,
+                Self::black_lighting().as_ptr().cast(),
+            );
         }
     }
 
@@ -337,6 +381,80 @@ impl<'a> TileMesh<'a> {
     pub fn hitbox(&self) -> Hitbox {
         let pos = Self::grid_to_global(self.position);
         Hitbox::from_center(pos, Self::size_of_mesh())
+    }
+
+    fn black_lighting() -> Vec<Rgba<f32>> {
+        vec![Rgba::new(Rgb::new(0.0f32, 0.0, 0.0), 1.0f32); TILEMESH_AREA as usize]
+    }
+
+    fn get_lighting(&self, lights: &[Light], manager: &TileManager) -> Vec<Rgba<f32>> {
+        let mut lighting = Self::black_lighting();
+
+        if lights.is_empty() {
+            // No lights
+            return lighting;
+        }
+
+        for i in 0..TILEMESH_AREA as usize {
+            let Some(global) = i.to_global(self) else {
+                continue;
+            };
+
+            let mut samples: [f32; 4] = [0.0, 0.0, 0.0, 0.0];
+            let mut len = 0.0;
+            for light in lights {
+                let vec = global - light.position;
+                let distance = vec.mag();
+
+                if distance > light.radius {
+                    continue;
+                }
+
+                let ray = Ray::new(light.position, vec);
+                if raycast_tile(ray, manager).is_some() {
+                    continue;
+                }
+
+                let distance_ratio = 1.0 - (distance / light.radius).powf(2.0);
+                let final_color = Alpha::new(light.color, distance_ratio);
+                samples = [
+                    samples[0] + final_color.red(),
+                    samples[1] + final_color.green(),
+                    samples[2] + final_color.blue(),
+                    samples[3] + final_color.alpha(),
+                ];
+                len += 1.0;
+            }
+
+            let color = Rgba::new(
+                Rgb::new(samples[0] / len, samples[1] / len, samples[2] / len),
+                samples[3] / len,
+            );
+
+            lighting[i] = color;
+        }
+
+        lighting
+    }
+
+    pub fn update_lighting(&mut self, lights: &[Light], manager: &TileManager) {
+        let lighting = self.get_lighting(lights, manager);
+
+        unsafe {
+            gl::BindTexture(gl::TEXTURE_2D, self.light_texture);
+            gl::TexSubImage2D(
+                gl::TEXTURE_2D,
+                0,
+                0,
+                0,
+                TILEMESH_LENGTH,
+                TILEMESH_LENGTH,
+                gl::RGBA,
+                gl::FLOAT,
+                lighting.as_ptr().cast(),
+            );
+            gl::BindTexture(gl::TEXTURE_2D, self.light_texture);
+        }
     }
 }
 
