@@ -21,7 +21,7 @@ extern crate gl;
 extern crate glfw;
 extern crate prisma;
 
-use std::{collections::HashMap, error::Error, rc::Rc};
+use std::{collections::HashMap, error::Error, sync::Arc};
 
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 use prisma::Rgb;
@@ -53,7 +53,7 @@ use bacteria_derive::load_textures_macro;
 macro_rules! borrow_dodge {
     ($e:expr) => {{
         let e = $e;
-        unsafe { e.as_mut().unwrap() }
+        unsafe { &mut *e }
     }};
 }
 
@@ -122,10 +122,10 @@ load_textures_macro!("resources/textures");
 const WINDOW_SIZE: UVec2 = UVec2::new(900, 900);
 
 fn context_and_state(
-    atlas: &Atlas,
-    player_texture: Rc<Texture>,
-    bacteria_texture: Rc<Texture>,
-) -> Result<(GameContext, GameState<'_>), Box<dyn Error>> {
+    atlas: Arc<Atlas>,
+    player_texture: Arc<Texture>,
+    bacteria_texture: Arc<Texture>,
+) -> Result<(GameContext, GameState), Box<dyn Error>> {
     let game_context = GameContext {
         window_size: WINDOW_SIZE,
         ..Default::default()
@@ -194,7 +194,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let test_texture = texture_map["test"].clone();
     let bacteria_texture = texture_map["bacteria_enemy"].clone();
     let atlas_texture = texture_map["ship_atlas"].clone();
-    let atlas = load_atlas(atlas_texture);
+    let atlas = Arc::new(load_atlas(atlas_texture));
 
     // Sprite
     println!("compiling shaders");
@@ -211,7 +211,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // Loading Sprites
     let mut last_time = glfw.get_time();
     let (mut game_context, mut game_state) =
-        context_and_state(&atlas, test_texture, bacteria_texture)?;
+        context_and_state(atlas, test_texture, bacteria_texture)?;
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 

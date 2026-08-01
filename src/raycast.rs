@@ -6,6 +6,7 @@ use crate::{
     hitbox::Hitbox,
     tile::{
         atlas::TILEMESH_LENGTH_F,
+        def::TileDef,
         manager::TileManager,
         mesh::TileMesh,
         util::{global_coord_to_global, global_to_global_coord},
@@ -119,7 +120,10 @@ impl RayTarget {
 
 /// Does the raycast hit a tile. Doesn't care about where it hits.
 #[must_use]
-pub fn raycast_does_hit_tile(ray: Ray, manager: &TileManager) -> bool {
+pub fn raycast_does_hit_tile<HitCheck>(ray: Ray, manager: &TileManager, hit_check: HitCheck) -> bool
+where
+    HitCheck: Fn(&TileDef) -> bool,
+{
     let Ray { origin, dir, .. } = ray;
 
     let step = if dir.x.abs() >= dir.y.abs() {
@@ -138,7 +142,7 @@ pub fn raycast_does_hit_tile(ray: Ray, manager: &TileManager) -> bool {
         let t_coord = global_to_global_coord(current);
         let tile_def = manager.get_tile_def_at_global(t_coord);
 
-        if tile_def.is_some_and(|def| def.is_collidable) {
+        if tile_def.is_some_and(&hit_check) {
             return true;
         }
 
@@ -172,7 +176,14 @@ pub fn raycast_does_hit_tile(ray: Ray, manager: &TileManager) -> bool {
 /// # Note
 /// This function doesn't care if [`Ray::hit_tiles`] is `false` or `true`.
 #[must_use]
-pub fn raycast_tile(ray: Ray, manager: &TileManager) -> Option<RayResult> {
+pub fn raycast_tile<HitCheck>(
+    ray: Ray,
+    manager: &TileManager,
+    hit_check: HitCheck,
+) -> Option<RayResult>
+where
+    HitCheck: Fn(&TileDef) -> bool,
+{
     let Ray { origin, dir, .. } = ray;
 
     let step = if dir.x.abs() >= dir.y.abs() {
@@ -191,7 +202,7 @@ pub fn raycast_tile(ray: Ray, manager: &TileManager) -> Option<RayResult> {
         let t_coord = global_to_global_coord(current);
         let tile_def = manager.get_tile_def_at_global(t_coord);
 
-        if tile_def.is_some_and(|def| def.is_collidable) {
+        if tile_def.is_some_and(&hit_check) {
             let hitbox =
                 Hitbox::from_size(global_coord_to_global(t_coord), TileMesh::size_of_tile());
             let intersection = hitbox.intersects_ray(ray)?;
@@ -215,12 +226,12 @@ pub fn raycast_tile(ray: Ray, manager: &TileManager) -> Option<RayResult> {
 /// # Returns
 /// All the [`RayResult`]s unsorted.
 #[must_use]
-pub fn raycast_vec_unsorted<'a>(ray: Ray, state: &'a GameState<'a>) -> Vec<RayResult> {
+pub fn raycast_vec_unsorted(ray: Ray, state: &GameState) -> Vec<RayResult> {
     let mut results: Vec<RayResult> = Vec::with_capacity(4);
 
     // Tile hits
     if ray.hit_tiles
-        && let Some(target) = raycast_tile(ray, &state.map.tile_manager)
+        && let Some(target) = raycast_tile(ray, &state.map.tile_manager, |def| def.is_collidable)
     {
         results.push(target);
     }
@@ -257,7 +268,7 @@ pub fn raycast_vec_unsorted<'a>(ray: Ray, state: &'a GameState<'a>) -> Vec<RayRe
 /// # Returns
 /// All the [`RayResult`]s.
 #[must_use]
-pub fn raycast_vec<'a>(ray: Ray, state: &'a GameState<'a>) -> Vec<RayResult> {
+pub fn raycast_vec(ray: Ray, state: &GameState) -> Vec<RayResult> {
     let mut results = raycast_vec_unsorted(ray, state);
 
     results.sort_by(|a, b| {
@@ -279,7 +290,7 @@ pub fn raycast_vec<'a>(ray: Ray, state: &'a GameState<'a>) -> Vec<RayResult> {
 /// [`None`], or when the ray hits something [`RayResult`], which is either [`HitTarget::Tile`] or
 /// [`HitTarget::Sprite`].
 #[must_use]
-pub fn raycast<'a>(ray: Ray, state: &'a GameState<'a>) -> Option<RayResult> {
+pub fn raycast(ray: Ray, state: &GameState) -> Option<RayResult> {
     let results = raycast_vec_unsorted(ray, state);
 
     let mut closest_index: Option<usize> = None;

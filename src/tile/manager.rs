@@ -1,9 +1,11 @@
 use std::{
     collections::{HashMap, hash_map::Entry},
     ptr,
+    sync::Arc,
 };
 
-use prisma::{Alpha, Rgb, Rgba};
+use prisma::{Alpha, Bounded, Rgb, Rgba};
+use rayon::iter::{IndexedParallelIterator, IntoParallelRefMutIterator, ParallelIterator};
 use smallvec::SmallVec;
 use ultraviolet::{IVec2, Vec2};
 
@@ -23,24 +25,23 @@ use crate::{
 /// How many mini tile samples are used in lights.
 /// The true amount of samples is the square of this value.
 pub const TILE_LIGHT_QUALITY: i32 = 4;
-
 /// Handles the placement and rendering of [`TileMesh`].
-pub struct TileManager<'a> {
-    tiles: HashMap<IVec2, TileMesh<'a>>,
-    atlas: &'a Atlas,
+pub struct TileManager {
+    tiles: HashMap<IVec2, TileMesh>,
+    atlas: Arc<Atlas>,
     vao: u32,
     vbo: u32,
     ebo: u32,
 }
 
-impl<'a> TileManager<'a> {
+impl TileManager {
     /// Creates a new [`TileManager`].
     /// # Parameters
     /// - `atlas`: atlas texture
     /// # Returns
     /// `self`
     #[must_use]
-    pub fn new(atlas: &'a Atlas) -> Self {
+    pub fn new(atlas: Arc<Atlas>) -> Self {
         let mut manager = Self {
             tiles: HashMap::new(),
             atlas,
@@ -64,7 +65,7 @@ impl<'a> TileManager<'a> {
     /// # Returns
     /// A [`HashMap`] with keys [`IVec2`] and values [`TileMesh`]
     #[must_use]
-    pub const fn get_map(&self) -> &HashMap<IVec2, TileMesh<'a>> {
+    pub const fn get_map(&self) -> &HashMap<IVec2, TileMesh> {
         &self.tiles
     }
 
@@ -74,7 +75,7 @@ impl<'a> TileManager<'a> {
     /// # Returns
     /// An optional of [`TileMesh`] borrow
     #[must_use]
-    pub fn get_mesh_at(&self, at: &IVec2) -> Option<&TileMesh<'a>> {
+    pub fn get_mesh_at(&self, at: &IVec2) -> Option<&TileMesh> {
         self.tiles.get(at)
     }
 
@@ -83,7 +84,7 @@ impl<'a> TileManager<'a> {
     /// - `at`: grid coordinate
     /// # Returns
     /// An optional of [`TileMesh`] mutable borrow
-    pub fn get_mesh_at_mut(&mut self, at: &IVec2) -> Option<&mut TileMesh<'a>> {
+    pub fn get_mesh_at_mut(&mut self, at: &IVec2) -> Option<&mut TileMesh> {
         self.tiles.get_mut(at)
     }
 
@@ -93,7 +94,7 @@ impl<'a> TileManager<'a> {
     /// # Returns
     /// A tile definition (can be [`None`])
     #[must_use]
-    pub fn get_tile_def_at_global(&'a self, global_coord: IVec2) -> Option<&'a TileDef> {
+    pub fn get_tile_def_at_global(&self, global_coord: IVec2) -> Option<&TileDef> {
         let minor_coord = IVec2::new(
             global_coord.x % TILEMESH_LENGTH,
             global_coord.y % TILEMESH_LENGTH,
@@ -115,12 +116,12 @@ impl<'a> TileManager<'a> {
     /// # Returns
     /// a mutable reference of the [`TileMesh`] created
     pub fn create_mesh_mut(
-        &'a mut self,
+        &mut self,
         at: IVec2,
         tile_data: Vec<TileID>,
-    ) -> Result<&'a mut TileMesh<'a>, TileError> {
+    ) -> Result<&mut TileMesh, TileError> {
         if let Entry::Vacant(e) = self.tiles.entry(at) {
-            let mesh = TileMesh::new(self.atlas, at, tile_data)?;
+            let mesh = TileMesh::new(self.atlas.clone(), at, tile_data)?;
             Ok(e.insert(mesh))
         } else {
             Err(TileError::TileMeshOverwrite { at })
@@ -136,7 +137,7 @@ impl<'a> TileManager<'a> {
     /// ([`TileError::TileMeshOverwrite`]).
     /// # Returns
     /// `()`
-    pub fn create_mesh(&'a mut self, at: IVec2, tile_data: Vec<TileID>) -> Result<(), TileError> {
+    pub fn create_mesh(&mut self, at: IVec2, tile_data: Vec<TileID>) -> Result<(), TileError> {
         self.create_mesh_mut(at, tile_data)?;
         Ok(())
     }
@@ -147,7 +148,7 @@ impl<'a> TileManager<'a> {
     /// # Returns
     /// A [`SmallVec`] containing a borrow of a [`TileMesh`] (expected length: 4).
     #[must_use]
-    pub fn get_intersecting_meshes(&'a self, hitbox: &Hitbox) -> SmallVec<[&'a TileMesh<'a>; 4]> {
+    pub fn get_intersecting_meshes(&self, hitbox: &Hitbox) -> SmallVec<[&TileMesh; 4]> {
         self.tiles
             .values()
             .filter(|t| t.hitbox().hitbox_intersects(hitbox))
@@ -182,7 +183,6 @@ impl<'a> TileManager<'a> {
     #[must_use]
     pub fn get_color_from_light(&self, global: Vec2, lights: &[Light]) -> Rgba<f32> {
         let mut samples: [f32; 4] = [0.0, 0.0, 0.0, 0.0];
-        let mut len = 0.0;
 
         for light in lights {
             let vec = global - light.position;
@@ -193,7 +193,7 @@ impl<'a> TileManager<'a> {
             }
 
             let ray = Ray::new(light.position, vec);
-            if raycast_does_hit_tile(ray, self) {
+            if raycast_does_hit_tile(ray, self, |def| !def.is_transparent) {
                 continue;
             }
 
@@ -205,13 +205,9 @@ impl<'a> TileManager<'a> {
                 samples[2] + final_color.blue(),
                 samples[3] + final_color.alpha(),
             ];
-            len += 1.0;
         }
 
-        Rgba::new(
-            Rgb::new(samples[0] / len, samples[1] / len, samples[2] / len),
-            samples[3] / len,
-        )
+        Rgba::new(Rgb::new(samples[0], samples[1], samples[2]), samples[3]).normalize()
     }
 
     /// Updates lighting for all tiles.
@@ -221,7 +217,7 @@ impl<'a> TileManager<'a> {
     /// # Parameters
     /// - `lights`: all the scene lights
     pub fn update_lighting(&mut self, lights: &[Light], force: bool) {
-        let ptr = borrow_dodge!(std::ptr::from_mut::<TileManager>(self));
+        let ptr = borrow_dodge!(std::ptr::from_mut::<Self>(self));
 
         for tile in self.tiles.values_mut() {
             if !(tile.updated_since_light || force) {
@@ -238,20 +234,20 @@ impl<'a> TileManager<'a> {
 
             let tile_offset = TileMesh::size_of_mesh() * Vec2::from(tile.position)
                 - TileMesh::size_of_mesh() / 2.0;
-            for (i, color) in lighting.iter_mut().enumerate() {
+            lighting.par_iter_mut().enumerate().for_each(|(i, color)| {
                 let light_coord = i_to_vec(i, TILEMESH_LENGTH * TILE_LIGHT_QUALITY);
 
                 let global = Vec2::from(light_coord) / TILE_LIGHT_QUALITY as f32;
                 let global = global * SCALE_LENGTH_RATIO + tile_offset;
                 *color = ptr.get_color_from_light(global, lights);
-            }
+            });
 
             tile.update_lighting(&lighting);
         }
     }
 }
 
-impl Drawable for TileManager<'_> {
+impl Drawable for TileManager {
     fn draw(&self, shader: &crate::graphics::Shader) {
         shader.use_prog();
 
@@ -276,7 +272,7 @@ impl Drawable for TileManager<'_> {
     }
 }
 
-impl Drop for TileManager<'_> {
+impl Drop for TileManager {
     fn drop(&mut self) {
         unsafe {
             gl::DeleteBuffers(1, &raw const self.ebo);

@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::sync::Arc;
 
 use ultraviolet::IVec2;
 
@@ -24,7 +24,7 @@ pub const TILEMESH_AREA: i32 = TILEMESH_LENGTH * TILEMESH_LENGTH;
 #[derive(Debug)]
 pub struct Atlas {
     /// The texture
-    pub texture: Rc<Texture>,
+    pub texture: Arc<Texture>,
     /// The definitions to all tiles.
     pub defs: DefMap,
 }
@@ -38,7 +38,7 @@ impl Atlas {
     /// # Returns
     /// `Self`
     #[must_use]
-    pub const fn new(texture: Rc<Texture>, defs: DefMap) -> Self {
+    pub const fn new(texture: Arc<Texture>, defs: DefMap) -> Self {
         Self { texture, defs }
     }
 

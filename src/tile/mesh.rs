@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use prisma::{Rgb, Rgba};
 use ultraviolet::{IVec2, Vec2};
 
@@ -25,9 +27,9 @@ pub struct Tile<'a> {
 }
 
 /// A mesh rendering tiles from an [`TileMesh::atlas`] texture.
-pub struct TileMesh<'a> {
+pub struct TileMesh {
     /// The atlas for the tiles
-    pub atlas: &'a Atlas,
+    pub atlas: Arc<Atlas>,
     /// The grid position of the [`TileMesh`].
     pub position: IVec2,
     pub(super) tile_texture: u32,
@@ -41,7 +43,7 @@ pub struct TileMesh<'a> {
     collision_map: Vec<bool>,
 }
 
-impl<'a> TileMesh<'a> {
+impl TileMesh {
     /// Creates a new [`TileMesh`] from an atlas and `tile_data`.
     /// # Parameters
     /// - `atlas`: a texture containing tile textures,
@@ -52,7 +54,7 @@ impl<'a> TileMesh<'a> {
     /// - [`TileMeshError::InvalidSize`]: when `tile_data`'s length is not equal to
     ///   [`TILEMESH_AREA`].
     pub fn new(
-        atlas: &'a Atlas,
+        atlas: Arc<Atlas>,
         position: IVec2,
         tile_data: Vec<TileID>,
     ) -> Result<Self, TileError> {
@@ -326,7 +328,7 @@ impl<'a> TileMesh<'a> {
     /// # Returns
     /// A slice of booleans.
     #[must_use]
-    pub fn get_collisions(&'a self) -> &'a [bool] {
+    pub fn get_collisions(&self) -> &[bool] {
         &self.collision_map
     }
 
@@ -338,7 +340,7 @@ impl<'a> TileMesh<'a> {
     /// # Returns
     /// A slice of [`TileID`].
     #[must_use]
-    pub fn get_tile_data(&'a self) -> &'a [TileID] {
+    pub fn get_tile_data(&self) -> &[TileID] {
         &self.tile_data
     }
 
@@ -347,7 +349,7 @@ impl<'a> TileMesh<'a> {
     /// - `coord`: the coordinate
     /// # Returns
     /// The [`TileDef`] at `coord`, returns [`None`] when the tile or coordinate is invalid.
-    pub fn get_def<C: TileCoordinate>(&'a self, coord: C) -> Option<&'a TileDef> {
+    pub fn get_def<C: TileCoordinate>(&self, coord: C) -> Option<&TileDef> {
         let id = self.get_tile_data()[coord.to_index(self)?];
         self.atlas.get_def_from_id(id)
     }
@@ -424,7 +426,7 @@ impl<'a> TileMesh<'a> {
     }
 }
 
-impl Drop for TileMesh<'_> {
+impl Drop for TileMesh {
     fn drop(&mut self) {
         unsafe {
             gl::DeleteBuffers(1, &raw const self.tile_buffer);

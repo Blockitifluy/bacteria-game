@@ -19,7 +19,15 @@
     <light x="1.0" y="0.0">
       <r>0.0</r>
       <g>1.0</g>
-      <b>1.0</b>
+      <b>0.0</b>
+
+      <radius>2.0</radius>
+      <intensity>2.0</intensity>
+    </light>
+    <light x="3.0" y="2.0">
+      <r>1.0</r>
+      <g>0.0</g>
+      <b>0.0</b>
 
       <radius>2.0</radius>
       <intensity>0.5</intensity>

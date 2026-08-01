@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::{
     Texture,
@@ -16,6 +16,8 @@ pub struct TileDef {
     pub atlas_index: i32,
     /// Is the tile collidable
     pub is_collidable: bool,
+    /// Can light go through the tile
+    pub is_transparent: bool,
     /// The name of the tile.
     pub name: &'static str,
     /// The pathfinding cost, the greater the value the least likely to pathfind of.
@@ -27,6 +29,7 @@ impl Default for TileDef {
         Self {
             atlas_index: 0,
             is_collidable: false,
+            is_transparent: true,
             name: "unnamed",
             cost: 1,
         }
@@ -50,7 +53,7 @@ macro_rules! add_defs {
         /// # Returns
         /// The atlas texture
         #[must_use]
-        pub fn load_atlas(atlas_texture: Rc<Texture>) -> Atlas {
+        pub fn load_atlas(atlas_texture: Arc<Texture>) -> Atlas {
             let defs = HashMap::from([
                 $(($id, TileDef { atlas_index: $id, name: stringify!($name), $($prop: $value,)* ..Default::default() }),)*
             ]);
@@ -67,6 +70,7 @@ macro_rules! add_defs {
 
 add_defs!(
     NONE, 0, "nothing", is_collidable: false;
-    WALL, 1, "a metal wall", is_collidable: true;
+    WALL, 1, "a metal wall", is_collidable: true, is_transparent: false;
     FLOOR, 2, "a metal floor", is_collidable: false;
+    GLASS, 3, "a glass window", is_collidable: true, is_transparent: true;
 );

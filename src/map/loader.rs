@@ -1,4 +1,4 @@
-use std::{error::Error, fmt};
+use std::{error::Error, fmt, sync::Arc};
 
 use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2};
@@ -123,7 +123,7 @@ impl Error for MapLoadError {}
 /// - Tile data length mismatch [`MapLoadError::TileDataIncorrectLength`]
 /// # Returns
 /// `()`
-pub fn load_map<'a>(data: &str, atlas: &'a Atlas) -> Result<map::Map<'a>, Box<dyn Error>> {
+pub fn load_map(data: &str, atlas: Arc<Atlas>) -> Result<map::Map, Box<dyn Error>> {
     let map_data: MapData = serde_xml_rs::from_str(data)?;
 
     let mut tile_manager = TileManager::new(atlas);

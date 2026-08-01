@@ -1,5 +1,5 @@
 use bacteria_derive::SpeedCont;
-use std::{f32, rc::Rc};
+use std::{f32, sync::Arc};
 use ultraviolet::Vec2;
 
 use crate::{
@@ -20,7 +20,7 @@ use crate::{
 /// # Returns
 /// The bacteria controller
 #[must_use]
-pub fn create_bacteria(texture: Rc<Texture>) -> BacteriaController {
+pub fn create_bacteria(texture: Arc<Texture>) -> BacteriaController {
     let start_pos = Vec2::new(-0.5, 0.0);
 
     let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.2);

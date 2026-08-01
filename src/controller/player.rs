@@ -1,4 +1,4 @@
-use std::{f32, rc::Rc};
+use std::{f32, sync::Arc};
 
 use crate::{
     GameContext,
@@ -20,7 +20,7 @@ use ultraviolet::{Mat4, Vec2, Vec3, projection::orthographic_gl};
 /// # Returns
 /// The player controller
 #[must_use]
-pub fn create_player(texture: Rc<Texture>) -> PlayerController {
+pub fn create_player(texture: Arc<Texture>) -> PlayerController {
     let start_pos = Vec2::new(1.0, 0.5);
 
     let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.125);
@@ -125,7 +125,7 @@ impl PlayerController {
         ray.hit_controllers = false;
         ray.ignore = Some(self.id());
 
-        match raycast_tile(ray, &state.map.tile_manager) {
+        match raycast_tile(ray, &state.map.tile_manager, |def| def.is_collidable) {
             Some(ray) if let RayTarget::Tile(tile) = ray.target => {
                 let (minor, major) = global_coord_minor_major(tile);
 

@@ -1,4 +1,4 @@
-use std::{ptr, rc::Rc};
+use std::{ptr, sync::Arc};
 
 use prisma::{Rgb, Rgba};
 use ultraviolet::{Mat4, Vec2, Vec3};
@@ -39,7 +39,7 @@ pub struct Sprite {
     light_color: Rgb<f32>,
 
     /// The texture that the image is using.
-    pub texture: Rc<Texture>,
+    pub texture: Arc<Texture>,
     /// The rotation of the sprite (in radians).
     pub rotation: f32,
     /// The depth of the sprite.
@@ -67,7 +67,7 @@ impl Sprite {
         rotation: f32,
         scale: Vec2,
         z_index: i32,
-        texture: Rc<Texture>,
+        texture: Arc<Texture>,
     ) -> Self {
         let mut sprite = Self {
             rotation,
@@ -93,7 +93,7 @@ impl Sprite {
     /// # Returns
     /// `Self`
     #[must_use]
-    pub fn new_from_texture(texture: Rc<Texture>) -> Self {
+    pub fn new_from_texture(texture: Arc<Texture>) -> Self {
         Self::new(Vec2::zero(), 0.0, Vec2::one(), 0, texture)
     }
 

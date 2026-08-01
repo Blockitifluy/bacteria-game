@@ -76,9 +76,9 @@ pub type ControllerBox = Box<dyn Controller + 'static>;
 /// The current state of the game.
 ///
 /// Can be changed by a [`Controller`].
-pub struct GameState<'a> {
+pub struct GameState {
     /// Game map
-    pub map: map::Map<'a>,
+    pub map: map::Map,
     /// The main game camera.
     pub camera: Camera,
     /// A hash map to [`Sprite`]s.
@@ -105,7 +105,7 @@ pub struct GameState<'a> {
     for_deletion: Vec<ControllerID>,
 }
 
-impl<'a> GameState<'a> {
+impl GameState {
     /// Creates a new [`GameState`].
     /// # Parameters
     /// - `manager`: tile manager,
@@ -115,7 +115,7 @@ impl<'a> GameState<'a> {
     /// `self`
     #[must_use]
     pub fn new(
-        map: map::Map<'a>,
+        map: map::Map,
         controllers: HashMap<ControllerID, ControllerBox>,
         camera: Camera,
     ) -> Self {
