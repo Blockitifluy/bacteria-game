@@ -11,7 +11,7 @@ use crate::{
     graphics::{Drawable, drawable::create_quad_vao},
     hitbox::Hitbox,
     light::Light,
-    raycast::{Ray, raycast_tile},
+    raycast::{Ray, raycast_does_hit_tile},
     tile::{
         atlas::{Atlas, TILEMESH_LENGTH, TileID},
         def::TileDef,
@@ -175,7 +175,12 @@ impl<'a> TileManager<'a> {
         false
     }
 
-    fn get_color_from_light(&self, global: Vec2, lights: &[Light]) -> Rgba<f32> {
+    /// Gets the final light color at `global` from a collection of `lights`.
+    /// # Parameters
+    /// - `global`: global position,
+    /// - `lights`: lights in the map
+    #[must_use]
+    pub fn get_color_from_light(&self, global: Vec2, lights: &[Light]) -> Rgba<f32> {
         let mut samples: [f32; 4] = [0.0, 0.0, 0.0, 0.0];
         let mut len = 0.0;
 
@@ -188,17 +193,17 @@ impl<'a> TileManager<'a> {
             }
 
             let ray = Ray::new(light.position, vec);
-            if raycast_tile(ray, self).is_some() {
+            if raycast_does_hit_tile(ray, self) {
                 continue;
             }
 
-            let distance_ratio = (distance / light.radius).mul_add(-(distance / light.radius), 1.0);
+            let distance_ratio = 1.0 - (distance / light.radius).powf(light.intensity);
             let final_color = Alpha::new(light.color, distance_ratio);
             samples = [
                 samples[0] + final_color.red(),
                 samples[1] + final_color.green(),
                 samples[2] + final_color.blue(),
-                samples[3].max(final_color.alpha()),
+                samples[3] + final_color.alpha(),
             ];
             len += 1.0;
         }
@@ -231,12 +236,13 @@ impl<'a> TileManager<'a> {
                 continue;
             }
 
+            let tile_offset = TileMesh::size_of_mesh() * Vec2::from(tile.position)
+                - TileMesh::size_of_mesh() / 2.0;
             for (i, color) in lighting.iter_mut().enumerate() {
                 let light_coord = i_to_vec(i, TILEMESH_LENGTH * TILE_LIGHT_QUALITY);
 
                 let global = Vec2::from(light_coord) / TILE_LIGHT_QUALITY as f32;
-                let global = global * SCALE_LENGTH_RATIO - TileMesh::size_of_mesh() / 2.0
-                    + TileMesh::size_of_mesh() * Vec2::from(tile.position);
+                let global = global * SCALE_LENGTH_RATIO + tile_offset;
                 *color = ptr.get_color_from_light(global, lights);
             }
 

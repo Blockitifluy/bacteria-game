@@ -117,6 +117,38 @@ impl RayTarget {
     }
 }
 
+/// Does the raycast hit a tile. Doesn't care about where it hits.
+#[must_use]
+pub fn raycast_does_hit_tile(ray: Ray, manager: &TileManager) -> bool {
+    let Ray { origin, dir, .. } = ray;
+
+    let step = if dir.x.abs() >= dir.y.abs() {
+        dir.x.abs()
+    } else {
+        dir.y.abs()
+    } * TILEMESH_LENGTH_F
+        * 2.0;
+
+    let delta = Vec2::new(dir.x, dir.y) / step;
+
+    let mut current = origin;
+    let mut i = 0.0;
+    #[allow(clippy::while_float)]
+    while i <= step {
+        let t_coord = global_to_global_coord(current);
+        let tile_def = manager.get_tile_def_at_global(t_coord);
+
+        if tile_def.is_some_and(|def| def.is_collidable) {
+            return true;
+        }
+
+        current += delta;
+        i += 1.0;
+    }
+
+    false
+}
+
 /// Raycasting, but for only tiles.
 /// # Parameters
 /// - `ray`,

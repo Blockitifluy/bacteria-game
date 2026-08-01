@@ -42,7 +42,7 @@ use crate::{
     },
     init::{init_freetype, init_glfw},
     map::loader::load_map,
-    tile::{atlas::Atlas, def::load_atlas, manager::TileManager},
+    tile::{atlas::Atlas, def::load_atlas},
 };
 use bacteria_derive::load_textures_macro;
 
@@ -159,7 +159,7 @@ fn update_events(
     state: &mut GameState,
 ) {
     glfw.poll_events();
-    for (_, event) in glfw::flush_messages(&events) {
+    for (_, event) in glfw::flush_messages(events) {
         use WindowEvent::Key as WKey;
         match event {
             WKey(Key::Escape, _, Action::Press, _) => {
@@ -215,6 +215,10 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
+    let mut fps_min = f32::INFINITY;
+    let mut fps_min_text = Text::from_text(String::default(), &font_map);
+    fps_min_text.pos = Vec2::new(0.0, 50.0);
+    fps_min_text.color = Rgb::new(0.0, 0.8, 1.0);
     let mut fps_text = Text::from_text(String::default(), &font_map);
     fps_text.pos = Vec2::new(0.0, 0.0);
     fps_text.color = Rgb::new(0.5, 0.8, 0.2);
@@ -265,9 +269,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         text_shader.use_prog();
         text_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
 
+        fps_min = fps_min.min(1.0 / game_context.delta as f32);
         format!("FPS: {}", (1.0 / game_context.delta).round()).clone_into(&mut fps_text.text);
+        format!("MIN FPS: {}", fps_min.round()).clone_into(&mut fps_min_text.text);
+
         game_state.map.update_lighting(false);
         fps_text.draw(&text_shader);
+        fps_min_text.draw(&text_shader);
 
         last_time = game_context.current_time;
         game_state.clear_deletions();

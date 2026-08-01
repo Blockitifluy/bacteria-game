@@ -10,6 +10,8 @@ pub struct Light {
     pub color: Rgb<f32>,
     /// The light radius
     pub radius: f32,
+    /// How bright the light is.
+    pub intensity: f32,
 }
 
 impl Light {
@@ -19,11 +21,12 @@ impl Light {
     /// - `color`: light color,
     /// - `radius`: light radius
     #[must_use]
-    pub const fn new(position: Vec2, color: Rgb<f32>, radius: f32) -> Self {
+    pub const fn new(position: Vec2, color: Rgb<f32>, radius: f32, intensity: f32) -> Self {
         Self {
             position,
             color,
             radius,
+            intensity,
         }
     }
 }

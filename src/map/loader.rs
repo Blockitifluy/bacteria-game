@@ -51,10 +51,11 @@ struct LightData {
     pub b: f32,
 
     pub radius: f32,
+    pub intensity: f32,
 }
 
 impl LightData {
-    pub fn position(&self) -> Vec2 {
+    pub const fn position(&self) -> Vec2 {
         Vec2::new(self.x, self.y)
     }
 
@@ -63,7 +64,7 @@ impl LightData {
     }
 
     pub fn to_light(&self) -> Light {
-        Light::new(self.position(), self.color(), self.radius)
+        Light::new(self.position(), self.color(), self.radius, self.intensity)
     }
 }
 
@@ -122,7 +123,6 @@ impl Error for MapLoadError {}
 /// - Tile data length mismatch [`MapLoadError::TileDataIncorrectLength`]
 /// # Returns
 /// `()`
-#[must_use]
 pub fn load_map<'a>(data: &str, atlas: &'a Atlas) -> Result<map::Map<'a>, Box<dyn Error>> {
     let map_data: MapData = serde_xml_rs::from_str(data)?;
 
@@ -142,7 +142,7 @@ pub fn load_map<'a>(data: &str, atlas: &'a Atlas) -> Result<map::Map<'a>, Box<dy
         TileManager::create_mesh(borrow_dodge!(&raw mut tile_manager), grid_pos, tdata)?;
     }
 
-    let lights: Vec<_> = map_data.lights().iter().map(|l| l.to_light()).collect();
+    let lights: Vec<_> = map_data.lights().iter().map(LightData::to_light).collect();
 
     let game_map = map::Map {
         tile_manager,

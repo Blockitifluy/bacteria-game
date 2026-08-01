@@ -101,6 +101,7 @@ impl Controller for BacteriaController {
         }
 
         self.move_to_pathfind(context.delta as f32);
+        self.sprite.update_brightness(&state.map);
     }
 
     fn set_position(&mut self, new: Vec2) {

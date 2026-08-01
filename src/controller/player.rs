@@ -141,6 +141,8 @@ impl PlayerController {
 
 impl Controller for PlayerController {
     fn update(&mut self, context: &GameContext, state: &mut GameState) {
+        self.sprite.update_brightness(&state.map);
+
         let mouse_dir = context.mouse_pos_to_screen(&state.camera).normalized();
 
         for key in &context.window_events {

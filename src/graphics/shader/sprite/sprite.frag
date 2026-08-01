@@ -4,6 +4,7 @@ out vec4 FragColor;
 in vec2 tex_coord;
 
 uniform sampler2D texture0;
+uniform vec3 light_color;
 
 void main()
 {
@@ -13,5 +14,5 @@ void main()
     discard;
   }
 
-  FragColor = color;
+  FragColor = color * vec4(light_color, 1.0);
 }

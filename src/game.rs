@@ -77,6 +77,7 @@ pub type ControllerBox = Box<dyn Controller + 'static>;
 ///
 /// Can be changed by a [`Controller`].
 pub struct GameState<'a> {
+    /// Game map
     pub map: map::Map<'a>,
     /// The main game camera.
     pub camera: Camera,

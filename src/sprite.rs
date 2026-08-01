@@ -1,11 +1,15 @@
 use std::{ptr, rc::Rc};
 
+use prisma::{Rgb, Rgba};
 use ultraviolet::{Mat4, Vec2, Vec3};
 
-use crate::graphics::{
-    Shader,
-    drawable::{Drawable, create_quad_vao},
-    texture::Texture,
+use crate::{
+    graphics::{
+        Shader,
+        drawable::{Drawable, create_quad_vao},
+        texture::Texture,
+    },
+    map,
 };
 
 /// Trait used for getting the directional values of a rotation.
@@ -31,6 +35,8 @@ pub struct Sprite {
     vao: u32,
     vbo: u32,
     ebo: u32,
+
+    light_color: Rgb<f32>,
 
     /// The texture that the image is using.
     pub texture: Rc<Texture>,
@@ -69,6 +75,7 @@ impl Sprite {
             z_index,
             scale,
             texture,
+            light_color: Rgb::new(1.0, 1.0, 1.0),
             vao: 0,
             vbo: 0,
             ebo: 0,
@@ -95,6 +102,23 @@ impl Sprite {
         self.vao = quad.vao;
         self.vbo = quad.vbo;
         self.ebo = quad.ebo;
+    }
+
+    /// Updates brightness for the sprite.
+    /// # Parameters
+    /// - `map`: game map
+    pub fn update_brightness(&mut self, map: &map::Map) {
+        let light_color: Rgba<f32> = map
+            .tile_manager
+            .get_color_from_light(self.position, &map.lights);
+
+        let final_color = Rgb::new(
+            light_color.red() * light_color.alpha(),
+            light_color.green() * light_color.alpha(),
+            light_color.blue() * light_color.alpha(),
+        );
+
+        self.light_color = final_color;
     }
 
     /// Vertices of a square mesh
@@ -144,6 +168,7 @@ impl Drawable for Sprite {
                 * Mat4::from_rotation_z(self.rotation)
                 * Mat4::from_nonuniform_scale(scale);
             shader.set_uniform(c"model", &transformation);
+            shader.set_uniform(c"light_color", &self.light_color);
 
             gl::ActiveTexture(gl::TEXTURE0);
             gl::BindTexture(gl::TEXTURE_2D, self.texture.0);
