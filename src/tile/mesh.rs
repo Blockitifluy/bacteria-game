@@ -396,7 +396,7 @@ impl<'a> TileMesh<'a> {
 
     pub(super) fn black_lighting() -> Vec<Rgba<f32>> {
         vec![
-            Rgba::new(Rgb::new(0.2, 0.2, 0.2), 1.0f32);
+            Rgba::new(Rgb::new(0.0, 0.0, 0.0), 1.0f32);
             (TILEMESH_LENGTH * TILE_LIGHT_QUALITY).pow(2) as usize
         ]
     }
@@ -429,6 +429,7 @@ impl Drop for TileMesh<'_> {
         unsafe {
             gl::DeleteBuffers(1, &raw const self.tile_buffer);
             gl::DeleteTextures(1, &raw const self.tile_texture);
+            gl::DeleteTextures(1, &raw const self.light_texture);
         }
     }
 }

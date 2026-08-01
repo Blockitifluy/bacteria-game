@@ -8,7 +8,7 @@ use ultraviolet::{UVec2, Vec2};
 
 use crate::{
     controller::{Controller, ControllerID, player::Camera},
-    tile::manager::TileManager,
+    map,
 };
 
 /// The current context of the game.
@@ -77,8 +77,7 @@ pub type ControllerBox = Box<dyn Controller + 'static>;
 ///
 /// Can be changed by a [`Controller`].
 pub struct GameState<'a> {
-    /// Tile Mesh Manager
-    pub tile_manager: TileManager<'a>,
+    pub map: map::Map<'a>,
     /// The main game camera.
     pub camera: Camera,
     /// A hash map to [`Sprite`]s.
@@ -115,12 +114,12 @@ impl<'a> GameState<'a> {
     /// `self`
     #[must_use]
     pub fn new(
-        tile_manager: TileManager<'a>,
+        map: map::Map<'a>,
         controllers: HashMap<ControllerID, ControllerBox>,
         camera: Camera,
     ) -> Self {
         Self {
-            tile_manager,
+            map,
             controllers,
             camera,
             for_deletion: Vec::new(),

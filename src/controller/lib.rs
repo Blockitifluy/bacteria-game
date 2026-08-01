@@ -219,7 +219,7 @@ where
             return true;
         }
 
-        let Some(points) = find_path(self.position(), to, &state.tile_manager) else {
+        let Some(points) = find_path(self.position(), to, &state.map.tile_manager) else {
             return false;
         };
 

@@ -188,7 +188,7 @@ pub fn raycast_vec_unsorted<'a>(ray: Ray, state: &'a GameState<'a>) -> Vec<RayRe
 
     // Tile hits
     if ray.hit_tiles
-        && let Some(target) = raycast_tile(ray, &state.tile_manager)
+        && let Some(target) = raycast_tile(ray, &state.map.tile_manager)
     {
         results.push(target);
     }

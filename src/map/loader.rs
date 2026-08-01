@@ -1,10 +1,15 @@
 use std::{error::Error, fmt};
 
-use ultraviolet::IVec2;
+use prisma::Rgb;
+use ultraviolet::{IVec2, Vec2};
 
-use crate::tile::{
-    atlas::{TILEMESH_AREA, TileID},
-    manager::TileManager,
+use crate::{
+    light::Light,
+    map,
+    tile::{
+        atlas::{Atlas, TILEMESH_AREA, TileID},
+        manager::TileManager,
+    },
 };
 use serde::{Deserialize, Serialize};
 
@@ -14,7 +19,52 @@ struct MapData {
     #[serde(rename = "name")]
     pub name: String,
     /// The [`TileMesh`]es
-    pub tiles: TilesData,
+    tiles: TilesData,
+    lights: LightsData,
+}
+
+impl MapData {
+    fn tiles(&self) -> &[TileData] {
+        &self.tiles.tiles
+    }
+
+    fn lights(&self) -> &[LightData] {
+        &self.lights.lights
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+struct LightsData {
+    #[serde(rename = "light")]
+    pub lights: Vec<LightData>,
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+struct LightData {
+    #[serde(rename = "@x")]
+    pub x: f32,
+    #[serde(rename = "@y")]
+    pub y: f32,
+
+    pub r: f32,
+    pub g: f32,
+    pub b: f32,
+
+    pub radius: f32,
+}
+
+impl LightData {
+    pub fn position(&self) -> Vec2 {
+        Vec2::new(self.x, self.y)
+    }
+
+    pub fn color(&self) -> Rgb<f32> {
+        Rgb::new(self.r, self.g, self.b)
+    }
+
+    pub fn to_light(&self) -> Light {
+        Light::new(self.position(), self.color(), self.radius)
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
@@ -72,10 +122,13 @@ impl Error for MapLoadError {}
 /// - Tile data length mismatch [`MapLoadError::TileDataIncorrectLength`]
 /// # Returns
 /// `()`
-pub fn load_map(data: &str, manager: &mut TileManager) -> Result<(), Box<dyn Error>> {
+#[must_use]
+pub fn load_map<'a>(data: &str, atlas: &'a Atlas) -> Result<map::Map<'a>, Box<dyn Error>> {
     let map_data: MapData = serde_xml_rs::from_str(data)?;
 
-    for tile in &map_data.tiles.tiles {
+    let mut tile_manager = TileManager::new(atlas);
+
+    for tile in map_data.tiles() {
         let grid_pos = tile.position();
 
         let tdata: Vec<TileID> = hex::decode(&tile.tile_hex)?
@@ -86,12 +139,15 @@ pub fn load_map(data: &str, manager: &mut TileManager) -> Result<(), Box<dyn Err
             return Err(Box::new(MapLoadError::TileDataIncorrectLength(tdata.len())));
         }
 
-        TileManager::create_mesh(
-            borrow_dodge!(std::ptr::from_mut::<TileManager>(manager)),
-            grid_pos,
-            tdata,
-        )?;
+        TileManager::create_mesh(borrow_dodge!(&raw mut tile_manager), grid_pos, tdata)?;
     }
 
-    Ok(())
+    let lights: Vec<_> = map_data.lights().iter().map(|l| l.to_light()).collect();
+
+    let game_map = map::Map {
+        tile_manager,
+        lights,
+    };
+
+    Ok(game_map)
 }

@@ -23,7 +23,7 @@ extern crate prisma;
 
 use std::{collections::HashMap, error::Error, rc::Rc};
 
-use glfw::{Action, Context, Key, WindowEvent};
+use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 use prisma::Rgb;
 use ultraviolet::{UVec2, Vec2};
 
@@ -41,7 +41,6 @@ use crate::{
         texture::Texture,
     },
     init::{init_freetype, init_glfw},
-    light::Light,
     map::loader::load_map,
     tile::{atlas::Atlas, def::load_atlas, manager::TileManager},
 };
@@ -97,6 +96,8 @@ pub mod controller {
 }
 /// Map handling
 pub mod map {
+    pub use lib::*;
+    mod lib;
     /// Loads maps
     pub mod loader;
 }
@@ -133,14 +134,13 @@ fn context_and_state(
     let mut camera = Camera::default();
     camera.update_projection(game_context.window_size.into());
 
-    let mut tile_manager = TileManager::new(atlas);
-    load_map(include_str!("resources/map.xml"), &mut tile_manager)?;
+    let game_map = load_map(include_str!("resources/map.xml"), atlas)?;
 
     let player = create_player(player_texture);
     let bacteria = create_bacteria(bacteria_texture);
 
     let game_state = GameState::new(
-        tile_manager,
+        game_map,
         HashMap::from([
             (PLAYER_ID, Box::new(player) as Box<dyn Controller>),
             (BACTERIA_ID, Box::new(bacteria) as Box<dyn Controller>),
@@ -149,6 +149,35 @@ fn context_and_state(
     );
 
     Ok((game_context, game_state))
+}
+
+fn update_events(
+    glfw: &mut Glfw,
+    window: &mut PWindow,
+    events: &GlfwReceiver<(f64, WindowEvent)>,
+    context: &mut GameContext,
+    state: &mut GameState,
+) {
+    glfw.poll_events();
+    for (_, event) in glfw::flush_messages(&events) {
+        use WindowEvent::Key as WKey;
+        match event {
+            WKey(Key::Escape, _, Action::Press, _) => {
+                window.set_should_close(true);
+            }
+            WindowEvent::Size(width, height) => unsafe {
+                gl::Viewport(0, 0, width, height);
+                context.window_size = UVec2::new(width.cast_unsigned(), height.cast_unsigned());
+                state.camera.update_projection(context.window_size.into());
+            },
+            WindowEvent::CursorPos(x, y) => {
+                context.mouse_pos = Vec2::new(x as f32, y as f32);
+            }
+            key => {
+                context.window_events.push(key);
+            }
+        }
+    }
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -190,11 +219,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     fps_text.pos = Vec2::new(0.0, 0.0);
     fps_text.color = Rgb::new(0.5, 0.8, 0.2);
 
-    let lights = vec![
-        Light::new(Vec2::unit_x(), Rgb::new(1.0, 1.0, 1.0), 2.5),
-        // Light::new(Vec2::zero(), Rgb::new(1.0, 0.0, 0.0), 1.0),
-    ];
-    game_state.tile_manager.update_lighting(&lights, false);
+    game_state.map.update_lighting(false);
 
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
@@ -209,36 +234,20 @@ fn main() -> Result<(), Box<dyn Error>> {
             gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
         }
 
-        glfw.poll_events();
-        for (_, event) in glfw::flush_messages(&events) {
-            use WindowEvent::Key as WKey;
-            match event {
-                WKey(Key::Escape, _, Action::Press, _) => {
-                    window.set_should_close(true);
-                }
-                WindowEvent::Size(width, height) => unsafe {
-                    gl::Viewport(0, 0, width, height);
-                    game_context.window_size =
-                        UVec2::new(width.cast_unsigned(), height.cast_unsigned());
-                    game_state
-                        .camera
-                        .update_projection(game_context.window_size.into());
-                },
-                WindowEvent::CursorPos(x, y) => {
-                    game_context.mouse_pos = Vec2::new(x as f32, y as f32);
-                }
-                key => {
-                    game_context.window_events.push(key);
-                }
-            }
-        }
+        update_events(
+            &mut glfw,
+            &mut window,
+            &events,
+            &mut game_context,
+            &mut game_state,
+        );
 
         let projection = game_state.camera.projection();
 
         tilemap_shader.use_prog();
         tilemap_shader.set_uniform(c"view", &game_state.camera.view);
         tilemap_shader.set_uniform(c"proj", &projection);
-        game_state.tile_manager.draw(&tilemap_shader);
+        game_state.map.tile_manager.draw(&tilemap_shader);
 
         sprite_shader.use_prog();
         sprite_shader.set_uniform(c"view", &game_state.camera.view);
@@ -257,7 +266,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         text_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
 
         format!("FPS: {}", (1.0 / game_context.delta).round()).clone_into(&mut fps_text.text);
-        game_state.tile_manager.update_lighting(&lights, false);
+        game_state.map.update_lighting(false);
         fps_text.draw(&text_shader);
 
         last_time = game_context.current_time;

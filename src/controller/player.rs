@@ -125,11 +125,11 @@ impl PlayerController {
         ray.hit_controllers = false;
         ray.ignore = Some(self.id());
 
-        match raycast_tile(ray, &state.tile_manager) {
+        match raycast_tile(ray, &state.map.tile_manager) {
             Some(ray) if let RayTarget::Tile(tile) = ray.target => {
                 let (minor, major) = global_coord_minor_major(tile);
 
-                if let Some(mesh) = state.tile_manager.get_mesh_at_mut(&major) {
+                if let Some(mesh) = state.map.tile_manager.get_mesh_at_mut(&major) {
                     mesh.modify_tiles(minor, &[2u16], true).unwrap();
                 }
             }
@@ -165,7 +165,7 @@ impl Controller for PlayerController {
             }
         }
 
-        self.move_player(context.delta as f32, &state.tile_manager);
+        self.move_player(context.delta as f32, &state.map.tile_manager);
 
         self.rotate_player(mouse_dir);
 

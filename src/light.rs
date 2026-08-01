@@ -2,7 +2,7 @@ use prisma::Rgb;
 use ultraviolet::Vec2;
 
 /// A light in the scene.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Light {
     /// The global position of the light
     pub position: Vec2,
