@@ -45,7 +45,7 @@ use crate::{
     map::loader::load_map,
     tile::{atlas::Atlas, def::load_atlas},
 };
-use bacteria_derive::load_textures_macro;
+use bacteria_derive::{load_sounds_macro, load_textures_macro};
 
 /// Use when borrow checker is being stupid about mutable borrows
 /// # Unsafe
@@ -119,6 +119,7 @@ pub mod tile {
 }
 
 load_textures_macro!("resources/textures");
+load_sounds_macro!("resources/sounds");
 
 const WINDOW_SIZE: UVec2 = UVec2::new(900, 900);
 
@@ -127,11 +128,12 @@ fn context_and_state(
     player_texture: Arc<Texture>,
     bacteria_texture: Arc<Texture>,
 ) -> Result<(GameContext, GameState), Box<dyn Error>> {
+    let sounds = load_sounds();
     let test_sound =
         StaticSoundData::from_cursor(Cursor::new(include_bytes!("resources/sounds/laugh.mp3")))?;
     let game_context = GameContext {
         window_size: WINDOW_SIZE,
-        sound_data: HashMap::from([("laugh", test_sound)]),
+        sound_data: sounds,
         ..Default::default()
     };
 

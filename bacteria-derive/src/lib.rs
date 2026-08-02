@@ -1,7 +1,10 @@
 use proc_macro::TokenStream;
 
-use crate::{load_textures::load_textures_impl, speed_cont::speed_cont_impl};
+use crate::{
+    load_sounds::load_sounds_impl, load_textures::load_textures_impl, speed_cont::speed_cont_impl,
+};
 
+mod load_sounds;
 mod load_textures;
 mod speed_cont;
 
@@ -26,4 +29,9 @@ pub fn load_textures_macro(stream: TokenStream) -> TokenStream {
 #[proc_macro_derive(SpeedCont, attributes())]
 pub fn speed_cont(stream: TokenStream) -> TokenStream {
     speed_cont_impl(stream)
+}
+
+#[proc_macro]
+pub fn load_sounds_macro(stream: TokenStream) -> TokenStream {
+    load_sounds_impl(stream)
 }

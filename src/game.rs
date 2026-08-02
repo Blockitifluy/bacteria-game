@@ -1,6 +1,7 @@
 use std::{
     collections::{HashMap, hash_map},
     io::{Write, stdout},
+    sync::Arc,
 };
 
 use glfw::WindowEvent;
