@@ -1,11 +1,13 @@
 use std::{
     collections::{HashMap, hash_map},
     io::{Write, stdout},
-    sync::Arc,
 };
 
 use glfw::WindowEvent;
-use kira::{AudioManager, sound::static_sound::StaticSoundData};
+use kira::{
+    AudioManager,
+    sound::static_sound::{StaticSoundData, StaticSoundHandle},
+};
 use ultraviolet::{UVec2, Vec2};
 
 use crate::{
@@ -30,6 +32,7 @@ pub struct GameContext {
     pub window_events: Vec<WindowEvent>,
     /// The current size of the window
     pub window_size: UVec2,
+    /// All the audio that can be played.
     pub sound_data: HashMap<&'static str, StaticSoundData>,
 }
 
@@ -84,6 +87,7 @@ pub struct GameState {
     pub map: map::Map,
     /// The main game camera.
     pub camera: Camera,
+    /// The audio manager
     pub audio_manager: AudioManager,
     /// A hash map to [`Sprite`]s.
     /// # Examples
@@ -203,5 +207,27 @@ impl GameState {
             writeln!(lock, "deleted controller: {id}").unwrap();
             self.controllers.remove(&id);
         }
+    }
+}
+
+impl GameState {
+    /// Plays audio `name`.
+    /// # Parameters
+    /// - `context`: game context,
+    /// - `name`: the audio name
+    /// # Returns
+    /// A [`StaticSoundHandle`], can be [`None`].
+    pub fn play_audio(&mut self, context: &GameContext, name: &str) -> Option<StaticSoundHandle> {
+        let sound = context.sound_data.get(name);
+
+        let Some(sound_inner) = sound else {
+            eprintln!("sound '{name}' couldn't found");
+            return None;
+        };
+
+        self.audio_manager
+            .play(sound_inner.clone())
+            .inspect_err(|e| eprintln!("sound play error {e}"))
+            .ok()
     }
 }

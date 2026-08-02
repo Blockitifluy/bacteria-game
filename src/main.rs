@@ -129,8 +129,6 @@ fn context_and_state(
     bacteria_texture: Arc<Texture>,
 ) -> Result<(GameContext, GameState), Box<dyn Error>> {
     let sounds = load_sounds();
-    let test_sound =
-        StaticSoundData::from_cursor(Cursor::new(include_bytes!("resources/sounds/laugh.mp3")))?;
     let game_context = GameContext {
         window_size: WINDOW_SIZE,
         sound_data: sounds,

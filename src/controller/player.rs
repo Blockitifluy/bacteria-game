@@ -129,10 +129,7 @@ impl PlayerController {
             Some(ray) if let RayTarget::Tile(tile) = ray.target => {
                 let (minor, major) = global_coord_minor_major(tile);
 
-                state
-                    .audio_manager
-                    .play(context.sound_data["laugh"].clone())
-                    .expect("audio error");
+                state.play_audio(context, "laugh");
                 if let Some(mesh) = state.map.tile_manager.get_mesh_at_mut(&major) {
                     mesh.modify_tiles(minor, &[2u16], true).unwrap();
                 }
