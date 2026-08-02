@@ -57,5 +57,5 @@ void main()
   vec4 light = texture(lighting, coord);
   vec4 atlas_sample = texture(atlas, uv);
 
-  FragColor = atlas_sample * vec4(light.rgb * light.a, 1.0);
+  FragColor = atlas_sample * light;
 }

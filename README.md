@@ -32,24 +32,19 @@ TODO, no testing modules yet
 
 ## Textures
 
-Texture files are added into [resources/](src/resources) and only accepts png files. For now, there is no automatic way to add them to you would have to explicitly insert this in [main.rs](src/main.rs)'s `main` function:
-
-```rust
-  /// The last parameter is used to flip the texture vertically
-  let texture = Texture::from_bytes(include_bytes!("resources/texture_name.png"), false);
-```
+Texture files are added into [resources/](src/resources) and only accepts png files.
 
 ### Ship Atlas
 
 The [atlas](src/resources/atlas)'s tiles are in 32 pixels by 32 pixels in dimensions.
 
-The index of `0` (alias `none`) is not rendered.
+The index of `0` (alias `NONE`) is not rendered.
 
 To add more tiles go to [tile/def.rs](src/tile/def.rs) and add this to `add_defs!` (note the ID and name need to be unique):
 
 ```rust
 add_defs!(
-  // ..
+  // ...
   // Name, unique ID, description, parameters;
   NEW_TILE, 10, "this is a new tile", /* for parameters, look at `TileDef` */;
 )
@@ -57,12 +52,14 @@ add_defs!(
 
 ## TODOs
 
-- [ ] Testing
+- [x] Collisions
 - [x] Pathfinding
-- [ ] Create Map
-  - [ ] --Generated maps-- (CANCELLED)
-- [ ] Items
-- [ ] Optimise Collision
+- [x] Map loading
+- [x] Fonts
+- [x] Lights
+- [ ] Audio
+- [ ] Map Editor
+  - [ ] Create Map
 
 ## Credits
 
@@ -76,25 +73,47 @@ This project is licensed in [GNU General Public License](LICENSE).
 
 ## Format
 
-This map file is in the `xml` file format.
-
-Example of the format:
+This map file is in the `xml` file format. An example of the format:
 
 ```xml
 <map>
   <name>demo</name>
+
+  <!--all the tiles in the map.
+  x and y is the 2D position of the tile-->
   <tiles>
     <li x="0" y="0">
       <tdata>
-        <!--binary data for tiles-->
+        <!--binary data for tiles in unsigned 16 bit big endian hexdecimal like this-->
+        0001000100010001000100010001000100010002000100010001000100010001000100010001000200010001000100010001000100010001000100020001000100010001000100010001000100010002000100010001000100010001000100010001000200010001000100010001000100010001000100020001000100010001000100010001000100010002000100010001000100010001000100010001000200010001000100010001000100010001000100020002000200020002000200020002000200020002
       </tdata>
     </li>
   </tiles>
+
+  <!--all of the lights in the map.
+
+  x and y being the global position,
+  rgb is the color ranging [0,1],
+  radius is the range of the light,
+  intensity how powerful the light is
+  -->
+  <lights>
+    <light x="1.0" y="0.0">
+      <r>0.0</r>
+      <g>1.0</g>
+      <b>0.0</b>
+
+      <radius>2.0</radius>
+      <intensity>2.0</intensity>
+    </light>
+    <light x="3.0" y="2.0">
+      <r>1.0</r>
+      <g>0.0</g>
+      <b>0.0</b>
+
+      <radius>2.0</radius>
+      <intensity>0.5</intensity>
+    </light>
+  </lights>
 </map>
 ```
-
-- `map` document root
-  - `name`: the name of the map
-  - `tiles`: stores of the tiles
-    - `li`: a tile
-      - `tdata`: stores the tile data in hexdecimal in a u16 integer.

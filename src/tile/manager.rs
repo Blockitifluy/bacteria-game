@@ -237,8 +237,9 @@ impl TileManager {
             lighting.par_iter_mut().enumerate().for_each(|(i, color)| {
                 let light_coord = i_to_vec(i, TILEMESH_LENGTH * TILE_LIGHT_QUALITY);
 
-                let global = Vec2::from(light_coord) / TILE_LIGHT_QUALITY as f32;
-                let global = global * SCALE_LENGTH_RATIO + tile_offset;
+                let global = Vec2::from(light_coord) / TILE_LIGHT_QUALITY as f32
+                    * SCALE_LENGTH_RATIO
+                    + tile_offset;
                 *color = ptr.get_color_from_light(global, lights);
             });
 
