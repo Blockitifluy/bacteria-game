@@ -4,6 +4,7 @@ use std::{
 };
 
 use glfw::WindowEvent;
+use kira::{AudioManager, sound::static_sound::StaticSoundData};
 use ultraviolet::{UVec2, Vec2};
 
 use crate::{
@@ -28,6 +29,7 @@ pub struct GameContext {
     pub window_events: Vec<WindowEvent>,
     /// The current size of the window
     pub window_size: UVec2,
+    pub sound_data: HashMap<&'static str, StaticSoundData>,
 }
 
 impl GameContext {
@@ -81,6 +83,7 @@ pub struct GameState {
     pub map: map::Map,
     /// The main game camera.
     pub camera: Camera,
+    pub audio_manager: AudioManager,
     /// A hash map to [`Sprite`]s.
     /// # Examples
     /// To get a reference or mutable reference, use the following:
@@ -118,11 +121,13 @@ impl GameState {
         map: map::Map,
         controllers: HashMap<ControllerID, ControllerBox>,
         camera: Camera,
+        audio_manager: AudioManager,
     ) -> Self {
         Self {
             map,
             controllers,
             camera,
+            audio_manager,
             for_deletion: Vec::new(),
         }
     }

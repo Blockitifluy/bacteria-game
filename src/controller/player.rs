@@ -120,7 +120,7 @@ impl PlayerController {
         self.sprite.rotation = angle;
     }
 
-    fn click_cast(&self, dir: Vec2, state: &mut GameState) {
+    fn click_cast(&self, dir: Vec2, context: &GameContext, state: &mut GameState) {
         let mut ray = Ray::new(self.position(), dir * 2.5);
         ray.hit_controllers = false;
         ray.ignore = Some(self.id());
@@ -129,6 +129,10 @@ impl PlayerController {
             Some(ray) if let RayTarget::Tile(tile) = ray.target => {
                 let (minor, major) = global_coord_minor_major(tile);
 
+                state
+                    .audio_manager
+                    .play(context.sound_data["laugh"].clone())
+                    .expect("audio error");
                 if let Some(mesh) = state.map.tile_manager.get_mesh_at_mut(&major) {
                     mesh.modify_tiles(minor, &[2u16], true).unwrap();
                 }
@@ -161,7 +165,7 @@ impl Controller for PlayerController {
                     self.move_dir.right = *action == Action::Press;
                 }
                 WindowEvent::MouseButton(MouseButton::Left, Action::Press, _) => {
-                    self.click_cast(-mouse_dir, state);
+                    self.click_cast(-mouse_dir, context, state);
                 }
                 _ => {}
             }

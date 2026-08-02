@@ -21,9 +21,10 @@ extern crate gl;
 extern crate glfw;
 extern crate prisma;
 
-use std::{collections::HashMap, error::Error, sync::Arc};
+use std::{collections::HashMap, error::Error, io::Cursor, sync::Arc};
 
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
+use kira::{AudioManager, AudioManagerSettings, sound::static_sound::StaticSoundData};
 use prisma::Rgb;
 use ultraviolet::{UVec2, Vec2};
 
@@ -126,8 +127,11 @@ fn context_and_state(
     player_texture: Arc<Texture>,
     bacteria_texture: Arc<Texture>,
 ) -> Result<(GameContext, GameState), Box<dyn Error>> {
+    let test_sound =
+        StaticSoundData::from_cursor(Cursor::new(include_bytes!("resources/sounds/laugh.mp3")))?;
     let game_context = GameContext {
         window_size: WINDOW_SIZE,
+        sound_data: HashMap::from([("laugh", test_sound)]),
         ..Default::default()
     };
 
@@ -139,6 +143,8 @@ fn context_and_state(
     let player = create_player(player_texture);
     let bacteria = create_bacteria(bacteria_texture);
 
+    let audio_manager = AudioManager::new(AudioManagerSettings::default())?;
+
     let game_state = GameState::new(
         game_map,
         HashMap::from([
@@ -146,6 +152,7 @@ fn context_and_state(
             (BACTERIA_ID, Box::new(bacteria) as Box<dyn Controller>),
         ]),
         camera,
+        audio_manager,
     );
 
     Ok((game_context, game_state))
