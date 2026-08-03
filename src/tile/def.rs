@@ -1,3 +1,4 @@
+//! Handles the definitions of tiles ([`TileDef`]).
 use std::collections::HashMap;
 use std::sync::Arc;
 

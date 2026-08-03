@@ -1,3 +1,4 @@
+//! A OpenGL shader program that draws data to the window.
 use std::{
     ffi::{CStr, CString},
     ptr,

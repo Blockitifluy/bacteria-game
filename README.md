@@ -57,7 +57,8 @@ add_defs!(
 - [x] Map loading
 - [x] Fonts
 - [x] Lights
-- [ ] Audio
+- [x] Audio
+- [ ] More Assets
 - [ ] Map Editor
   - [ ] Create Map
 

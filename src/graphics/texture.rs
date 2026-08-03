@@ -1,3 +1,4 @@
+//! A safe `TEXTURE_2D` for OpenGL.
 use imagine::{Bitmap, ImagineError};
 
 /// A 2D texture.

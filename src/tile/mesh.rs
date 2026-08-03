@@ -1,3 +1,4 @@
+//! The tilemesh. Used to render tiles.
 use std::sync::Arc;
 
 use prisma::{Rgb, Rgba};
@@ -8,7 +9,7 @@ use crate::{
     tile::{
         atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH, TILEMESH_LENGTH_F, TileID},
         def::TileDef,
-        manager::TILE_LIGHT_QUALITY,
+        manager::TileManager,
         util::{TileCoordinate, TileError, vec_to_i, xy_to_i},
     },
 };
@@ -275,8 +276,8 @@ impl TileMesh {
                 TEXTURE_2D,
                 0,
                 gl::RGBA.cast_signed(),
-                TILEMESH_LENGTH * TILE_LIGHT_QUALITY,
-                TILEMESH_LENGTH * TILE_LIGHT_QUALITY,
+                TILEMESH_LENGTH * TileManager::LIGHT_QUALITY,
+                TILEMESH_LENGTH * TileManager::LIGHT_QUALITY,
                 0,
                 gl::RGBA,
                 gl::FLOAT,
@@ -399,7 +400,7 @@ impl TileMesh {
     pub(super) fn black_lighting() -> Vec<Rgba<f32>> {
         vec![
             Rgba::new(Rgb::new(0.0, 0.0, 0.0), 1.0f32);
-            (TILEMESH_LENGTH * TILE_LIGHT_QUALITY).pow(2) as usize
+            (TILEMESH_LENGTH * TileManager::LIGHT_QUALITY).pow(2) as usize
         ]
     }
 
@@ -415,8 +416,8 @@ impl TileMesh {
                 0,
                 0,
                 0,
-                TILEMESH_LENGTH * TILE_LIGHT_QUALITY,
-                TILEMESH_LENGTH * TILE_LIGHT_QUALITY,
+                TILEMESH_LENGTH * TileManager::LIGHT_QUALITY,
+                TILEMESH_LENGTH * TileManager::LIGHT_QUALITY,
                 gl::RGBA,
                 gl::FLOAT,
                 lighting.as_ptr().cast(),

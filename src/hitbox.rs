@@ -1,3 +1,4 @@
+//! Defines hitboxes / Axis Aligned Bounding Boxes (AABB) used for collisions.
 use ultraviolet::Vec2;
 
 use crate::raycast::Ray;

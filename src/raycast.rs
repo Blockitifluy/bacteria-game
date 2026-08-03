@@ -1,3 +1,4 @@
+//! Raycast between tiles and sprite's hitboxes.
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{

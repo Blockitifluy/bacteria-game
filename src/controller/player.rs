@@ -1,3 +1,4 @@
+//! The player's controller
 use std::{f32, sync::Arc};
 
 use crate::{

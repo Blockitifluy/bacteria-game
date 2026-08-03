@@ -1,3 +1,4 @@
+//! Renders text using [`Text`] from a [`String`]
 use std::{collections::HashMap, ptr};
 
 use prisma::Rgb;

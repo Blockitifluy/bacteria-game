@@ -1,36 +1,11 @@
-use std::{
-    ffi::OsStr,
-    fs,
-    io::Read,
-    path::{Path, PathBuf},
-};
+use std::{ffi::OsStr, fs, io::Read, path::PathBuf};
 
-use proc_macro::{Span, TokenStream};
+use proc_macro::TokenStream;
 use proc_macro2::Span as Span2;
 use quote::quote;
 use syn::{LitBool, LitByteStr, LitStr, parse_macro_input};
 
-fn get_texture_path(base_path: &str) -> Option<PathBuf> {
-    let call_file = Span::call_site().local_file()?;
-    let call_path = Path::new(&call_file).parent()?;
-
-    let mut texture_path = PathBuf::new();
-    texture_path.push(call_path);
-    texture_path.push(base_path);
-    Some(texture_path)
-}
-
-fn get_texture_files(texture_path: &Path) -> Vec<PathBuf> {
-    let dir = texture_path.read_dir().unwrap();
-
-    dir.into_iter()
-        .filter_map(|texture| {
-            let ent = texture.ok()?;
-
-            Some(ent.path())
-        })
-        .collect()
-}
+use crate::common::file::{get_dir_path, get_files_from_dir};
 
 fn gen_docs(path_str: &str) -> String {
     format!(
@@ -40,7 +15,7 @@ Returns a [`HashMap`], with the keys `&str` and values [`Texture`]."
     )
 }
 
-pub fn gen_texture_pair(path: PathBuf) -> proc_macro2::TokenStream {
+fn gen_texture_pair(path: &PathBuf) -> proc_macro2::TokenStream {
     let name = path
         .file_stem()
         .expect("no file stem")
@@ -48,7 +23,7 @@ pub fn gen_texture_pair(path: PathBuf) -> proc_macro2::TokenStream {
         .to_string();
 
     let mut b = Vec::with_capacity(32);
-    let mut f = fs::File::open(&path).expect("couldn't open file");
+    let mut f = fs::File::open(path).expect("couldn't open file");
     f.read_to_end(&mut b).expect("couldn't read file");
 
     let flip = if path.file_name() == Some(OsStr::new("ship_atlas.png")) {
@@ -71,7 +46,7 @@ pub fn load_textures_impl(input: TokenStream) -> TokenStream {
 
     let texture_docs = gen_docs(&texture_dir);
 
-    let Some(texture_path) = get_texture_path(&texture_dir) else {
+    let Some(texture_path) = get_dir_path(&texture_dir) else {
         return quote! {
             #[doc = #texture_docs]
             fn load_textures() -> HashMap<&'static str, std::sync::Arc<Texture>> {
@@ -82,9 +57,10 @@ pub fn load_textures_impl(input: TokenStream) -> TokenStream {
         .into();
     };
 
-    let texture_pairs = get_texture_files(&texture_path)
+    let texture_pairs = get_files_from_dir(&texture_path)
+        .unwrap()
         .into_iter()
-        .map(gen_texture_pair);
+        .map(|b| gen_texture_pair(&b));
 
     quote! {
         #[doc = #texture_docs]

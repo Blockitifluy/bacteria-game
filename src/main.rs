@@ -58,17 +58,11 @@ macro_rules! borrow_dodge {
     }};
 }
 
-/// Has the game `context` and `state`s.
 pub mod game;
-/// Defines hitboxes / AABB (axis aligned bounding box) used for collisions.
 pub mod hitbox;
-/// Initalising `GLFW`.
 mod init;
-/// Scene lights
 pub mod light;
-/// Raycasting
 pub mod raycast;
-/// A sprite used for rendering interactable objects that can move with the use of [`Controller`]s.
 pub mod sprite;
 /// Module related to rendering graphics.
 pub mod graphics {
@@ -76,45 +70,33 @@ pub mod graphics {
     pub use shader::Shader;
     pub use texture::Texture;
 
-    /// A trait used for drawing objects to the window.
     pub mod drawable;
-    /// A shader; a program used for drawing objects to a screen.
     pub mod shader;
-    /// Text rendering
     pub mod text;
-    /// A 2D texture
     pub mod texture;
 }
 /// Module relating controlling [`Sprite`]s
 pub mod controller {
     pub use lib::*;
 
-    /// Controlling the bacteria sprite
     pub mod bacteria;
     mod lib;
-    /// Controlling the player sprite
     pub mod player;
 }
 /// Map handling
 pub mod map {
     pub use lib::*;
+
     mod lib;
-    /// Loads maps
     pub mod loader;
 }
-/// Tile related objects.
+/// Tile mesh related module
 pub mod tile {
-    /// An tile atlas texture.
     pub mod atlas;
-    /// Definitions for an object
     pub mod def;
-    /// Handles tile placement
     pub mod manager;
-    /// The tilemesh. Used to render tiles.
     pub mod mesh;
-    /// The finding paths in tile meshes.
     pub mod pathfind;
-    /// Utility functions for tiles.
     pub mod util;
 }
 

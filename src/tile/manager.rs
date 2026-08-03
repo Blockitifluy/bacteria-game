@@ -1,3 +1,4 @@
+//! Manages lighting, tile placement and retrival of tiles.
 use std::{
     collections::{HashMap, hash_map::Entry},
     ptr,
@@ -22,9 +23,6 @@ use crate::{
     },
 };
 
-/// How many mini tile samples are used in lights.
-/// The true amount of samples is the square of this value.
-pub const TILE_LIGHT_QUALITY: i32 = 4;
 /// Handles the placement and rendering of [`TileMesh`].
 pub struct TileManager {
     tiles: HashMap<IVec2, TileMesh>,
@@ -34,6 +32,7 @@ pub struct TileManager {
     ebo: u32,
 }
 
+// Constructor
 impl TileManager {
     /// Creates a new [`TileManager`].
     /// # Parameters
@@ -60,7 +59,10 @@ impl TileManager {
         self.vbo = quad.vbo;
         self.ebo = quad.ebo;
     }
+}
 
+// Meshes
+impl TileManager {
     /// Gets the hashmap containing the handled [`TileMesh`].
     /// # Returns
     /// A [`HashMap`] with keys [`IVec2`] and values [`TileMesh`]
@@ -141,7 +143,10 @@ impl TileManager {
         self.create_mesh_mut(at, tile_data)?;
         Ok(())
     }
+}
 
+// Collision
+impl TileManager {
     /// Gets all [`TileMesh`] intersecting with `hitbox`.
     /// # Parameters
     /// - `hitbox`: hitbox
@@ -175,6 +180,13 @@ impl TileManager {
         }
         false
     }
+}
+
+// Lighting
+impl TileManager {
+    /// How many mini tile samples are used in lights.
+    /// The true amount of samples is the square of this value.
+    pub const LIGHT_QUALITY: i32 = 4;
 
     /// Gets the final light color at `global` from a collection of `lights`.
     /// # Parameters
@@ -235,9 +247,9 @@ impl TileManager {
             let tile_offset = TileMesh::size_of_mesh() * Vec2::from(tile.position)
                 - TileMesh::size_of_mesh() / 2.0;
             lighting.par_iter_mut().enumerate().for_each(|(i, color)| {
-                let light_coord = i_to_vec(i, TILEMESH_LENGTH * TILE_LIGHT_QUALITY);
+                let light_coord = i_to_vec(i, TILEMESH_LENGTH * Self::LIGHT_QUALITY);
 
-                let global = Vec2::from(light_coord) / TILE_LIGHT_QUALITY as f32
+                let global = Vec2::from(light_coord) / Self::LIGHT_QUALITY as f32
                     * SCALE_LENGTH_RATIO
                     + tile_offset;
                 *color = ptr.get_color_from_light(global, lights);

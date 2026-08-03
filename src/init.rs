@@ -1,3 +1,6 @@
+//! Private modules that initalises:
+//! - `glfw`,
+//! - `freetype`
 use std::{ffi::CStr, os::raw::c_void, ptr, rc::Rc};
 
 use freetype::{Face, FtResult, Library, face::LoadFlag};

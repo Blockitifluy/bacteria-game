@@ -1,3 +1,7 @@
+//! Utility functions such as:
+//! - index to coord,
+//! - coordinate unit convertions
+
 use std::{error, fmt};
 
 use ultraviolet::{IVec2, Vec2};

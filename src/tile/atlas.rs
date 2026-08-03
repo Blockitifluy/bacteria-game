@@ -1,3 +1,7 @@
+//! A special type of texture where every 32 pixels is a unqiue texture for a tile.
+//!
+//! This improves performance by not loading a texture for every tile, so only one texture is
+//! binded to the tile mesh shader.
 use std::sync::Arc;
 
 use ultraviolet::IVec2;

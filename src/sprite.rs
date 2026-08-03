@@ -1,3 +1,4 @@
+//! A sprite used for rendering objects that can act with the use of [`crate::controller::Controller`]s.
 use std::{ptr, sync::Arc};
 
 use prisma::{Rgb, Rgba};

@@ -1,3 +1,4 @@
+//! Uses the a-star algorithm to pathfind between tiles.
 use std::collections::{BinaryHeap, HashMap};
 
 // credits: https://tuttlem.github.io/2024/11/06/a-star-pathfinding-algorithm.html

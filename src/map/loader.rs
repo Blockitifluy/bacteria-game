@@ -1,3 +1,6 @@
+//! Loads maps using a `xml` file.
+//!
+//! See README.md for more information.
 use std::{error::Error, fmt, sync::Arc};
 
 use prisma::Rgb;

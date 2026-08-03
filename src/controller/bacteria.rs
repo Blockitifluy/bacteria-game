@@ -1,3 +1,4 @@
+//! The controller of Bacteria
 use bacteria_derive::SpeedCont;
 use std::{f32, sync::Arc};
 use ultraviolet::Vec2;

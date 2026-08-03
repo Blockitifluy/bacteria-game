@@ -1,3 +1,5 @@
+//! Lights that update in realtime.
+//! Used for lighting Sprites and Tiles.
 use prisma::Rgb;
 use ultraviolet::Vec2;
 

@@ -1,3 +1,8 @@
+//! [`GameContext`] and [`GameState`] holds the current state of the game.
+//! # Game Context
+//! Is immutable and it's changes are non-reflective, such as: frame rate and window size.
+//! # Game State
+//! The mutable state of the game such as: [`Controller`]s and playing audio.
 use std::{
     collections::{HashMap, hash_map},
     io::{Write, stdout},

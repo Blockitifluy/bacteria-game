@@ -1,3 +1,6 @@
+//! Trait used for rendering to a screen.
+//!
+//! In addition, has utility functions to create a VAO for a quad [`create_quad_vao`].
 use std::mem::offset_of;
 
 use crate::graphics::Shader;
