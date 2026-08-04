@@ -23,6 +23,7 @@ extern crate prisma;
 
 use std::{collections::HashMap, error::Error, io::Cursor, sync::Arc};
 
+use clap::Parser;
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 use kira::{AudioManager, AudioManagerSettings, sound::static_sound::StaticSoundData};
 use prisma::Rgb;
@@ -30,17 +31,12 @@ use ultraviolet::{UVec2, Vec2};
 
 use crate::{
     controller::{
-        BACTERIA_ID, Controller, PLAYER_ID,
+        BACTERIA_ID, Controller, ControllerID, PLAYER_ID,
         bacteria::create_bacteria,
         player::{Camera, create_player},
     },
-    game::{GameContext, GameState},
-    graphics::{
-        Drawable,
-        shader::{compile_sprite_shader, compile_text_shader, compile_tilemap_shader},
-        text::Text,
-        texture::Texture,
-    },
+    game::{GameContext, GameShader, GameState},
+    graphics::{Drawable, text::Text, texture::Texture},
     init::{init_freetype, init_glfw},
     map::loader::load_map,
     tile::{atlas::Atlas, def::load_atlas},
@@ -107,9 +103,12 @@ const WINDOW_SIZE: UVec2 = UVec2::new(900, 900);
 
 fn context_and_state(
     atlas: Arc<Atlas>,
-    player_texture: Arc<Texture>,
-    bacteria_texture: Arc<Texture>,
+    textures: &HashMap<&str, Arc<Texture>>,
+    gamemode: GameMode,
 ) -> Result<(GameContext, GameState), Box<dyn Error>> {
+    let test_texture = textures["test"].clone();
+    let bacteria_texture = textures["bacteria_enemy"].clone();
+
     let sounds = load_sounds();
     let game_context = GameContext {
         window_size: WINDOW_SIZE,
@@ -120,22 +119,21 @@ fn context_and_state(
     let mut camera = Camera::default();
     camera.update_projection(game_context.window_size.into());
 
-    let game_map = load_map(include_str!("resources/map.xml"), atlas)?;
-
-    let player = create_player(player_texture);
-    let bacteria = create_bacteria(bacteria_texture);
-
     let audio_manager = AudioManager::new(AudioManagerSettings::default())?;
 
-    let game_state = GameState::new(
-        game_map,
-        HashMap::from([
-            (PLAYER_ID, Box::new(player) as Box<dyn Controller>),
-            (BACTERIA_ID, Box::new(bacteria) as Box<dyn Controller>),
-        ]),
-        camera,
-        audio_manager,
-    );
+    let mut controllers: HashMap<ControllerID, Box<dyn Controller>> = HashMap::new();
+
+    let game_map: map::Map;
+
+    if gamemode == GameMode::Main {
+        game_map = load_map(include_str!("resources/map.xml"), atlas)?;
+        controllers.insert(PLAYER_ID, Box::new(create_player(test_texture)));
+        controllers.insert(BACTERIA_ID, Box::new(create_bacteria(bacteria_texture)));
+    } else {
+        game_map = map::Map::new_empty(atlas);
+    }
+
+    let game_state = GameState::new(game_map, controllers, camera, audio_manager);
 
     Ok((game_context, game_state))
 }
@@ -169,6 +167,19 @@ fn update_events(
     }
 }
 
+#[derive(Parser, Debug)]
+struct Args {
+    #[arg(long)]
+    editor: bool,
+}
+
+#[derive(Debug, Default, PartialEq, Clone, Copy)]
+enum GameMode {
+    #[default]
+    Main,
+    Editor,
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     println!("glfw init");
     let (mut glfw, mut window, events) = init_glfw(WINDOW_SIZE);
@@ -180,27 +191,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     let texture_map = load_textures();
 
     // Loading textures
-    let test_texture = texture_map["test"].clone();
-    let bacteria_texture = texture_map["bacteria_enemy"].clone();
     let atlas_texture = texture_map["ship_atlas"].clone();
     let atlas = Arc::new(load_atlas(atlas_texture));
 
-    // Sprite
-    println!("compiling shaders");
-    println!("\n sprite shader:");
-    let sprite_shader = compile_sprite_shader()?;
+    let args = Args::parse();
+    let gamemode = if args.editor {
+        GameMode::Editor
+    } else {
+        GameMode::Main
+    };
 
-    // Tilemap
-    println!("\n tilemap shader:");
-    let tilemap_shader = compile_tilemap_shader()?;
-
-    println!("\n text shader:");
-    let text_shader = compile_text_shader()?;
+    let game_shader = GameShader::new()?;
 
     // Loading Sprites
     let mut last_time = glfw.get_time();
-    let (mut game_context, mut game_state) =
-        context_and_state(atlas, test_texture, bacteria_texture)?;
+    let (mut game_context, mut game_state) = context_and_state(atlas, &texture_map, gamemode)?;
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
@@ -213,6 +218,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     fps_text.color = Rgb::new(0.5, 0.8, 0.2);
 
     game_state.map.update_lighting(false);
+    let GameShader {
+        tilemap: tilemap_shader,
+        sprite: sprite_shader,
+        text: text_shader,
+    } = game_shader;
 
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
