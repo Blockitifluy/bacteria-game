@@ -36,7 +36,11 @@ use crate::{
         player::{Camera, create_player},
     },
     game::{GameContext, GameShader, GameState},
-    graphics::{Drawable, text::Text, texture::Texture},
+    graphics::{
+        Drawable,
+        text::{FontMap, TextHandle, TextHandler},
+        texture::Texture,
+    },
     init::{init_freetype, init_glfw},
     map::{
         editor::director::{DIRECTOR_ID, create_director},
@@ -108,11 +112,12 @@ load_sounds_macro!("resources/sounds");
 
 const WINDOW_SIZE: UVec2 = UVec2::new(900, 900);
 
-fn context_and_state(
+fn context_and_state<'a>(
     atlas: Arc<Atlas>,
     textures: &HashMap<&str, Arc<Texture>>,
+    font_map: &'a FontMap,
     gamemode: GameMode,
-) -> Result<(GameContext, GameState), Box<dyn Error>> {
+) -> Result<(GameContext, GameState<'a>), Box<dyn Error>> {
     let test_texture = textures["test"].clone();
     let bacteria_texture = textures["bacteria_enemy"].clone();
 
@@ -141,7 +146,9 @@ fn context_and_state(
         controllers.insert(DIRECTOR_ID, Box::new(create_director()));
     }
 
-    let game_state = GameState::new(game_map, controllers, camera, audio_manager);
+    let text_handler = TextHandler::new(font_map);
+
+    let game_state = GameState::new(game_map, controllers, camera, audio_manager, text_handler);
 
     Ok((game_context, game_state))
 }
@@ -177,8 +184,9 @@ fn update_events(
 
 #[derive(Parser, Debug)]
 struct Args {
+    /// Sets the game mode to editor
     #[arg(long)]
-    editor: bool,
+    pub editor: bool,
 }
 
 #[derive(Debug, Default, PartialEq, Clone, Copy)]
@@ -189,6 +197,8 @@ enum GameMode {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
+    let args = Args::parse();
+
     println!("glfw init");
     let (mut glfw, mut window, events) = init_glfw(WINDOW_SIZE);
 
@@ -202,7 +212,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     let atlas_texture = texture_map["ship_atlas"].clone();
     let atlas = Arc::new(load_atlas(atlas_texture));
 
-    let args = Args::parse();
     let gamemode = if args.editor {
         GameMode::Editor
     } else {
@@ -213,17 +222,34 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // Loading Sprites
     let mut last_time = glfw.get_time();
-    let (mut game_context, mut game_state) = context_and_state(atlas, &texture_map, gamemode)?;
+    let (mut game_context, mut game_state) =
+        context_and_state(atlas, &texture_map, &font_map, gamemode)?;
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
     let mut fps_min = f32::INFINITY;
-    let mut fps_min_text = Text::from_text(String::default(), &font_map);
-    fps_min_text.pos = Vec2::new(0.0, 50.0);
-    fps_min_text.color = Rgb::new(0.0, 0.8, 1.0);
-    let mut fps_text = Text::from_text(String::default(), &font_map);
-    fps_text.pos = Vec2::new(0.0, 0.0);
-    fps_text.color = Rgb::new(0.5, 0.8, 0.2);
+    borrow_dodge!(&raw mut game_state.text_handler).new_text(
+        TextHandle::FPSMin,
+        String::new(),
+        Vec2::new(0.0, 50.0),
+        Rgb::new(0.0, 0.8, 1.0),
+    );
+
+    borrow_dodge!(&raw mut game_state.text_handler).new_text(
+        TextHandle::FPS,
+        String::new(),
+        Vec2::new(0.0, 0.0),
+        Rgb::new(0.5, 0.8, 0.2),
+    );
+
+    if gamemode == GameMode::Editor {
+        borrow_dodge!(&raw mut game_state.text_handler).new_text(
+            TextHandle::TileBrush,
+            "Tile Brush: ".to_owned(),
+            Vec2::new(500.0, 0.0),
+            Rgb::new(0.7, 0.0, 0.0),
+        );
+    }
 
     game_state.map.update_lighting(false);
 
@@ -271,19 +297,21 @@ fn main() -> Result<(), Box<dyn Error>> {
             controller.draw(&sprite_shader);
         }
 
-        unsafe {
-            gl::Clear(gl::DEPTH_BUFFER_BIT);
-        }
         text_shader.use_prog();
         text_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
 
         fps_min = fps_min.min(1.0 / game_context.delta as f32);
-        format!("FPS: {}", (1.0 / game_context.delta).round()).clone_into(&mut fps_text.text);
-        format!("MIN FPS: {}", fps_min.round()).clone_into(&mut fps_min_text.text);
+        game_state.text_handler.set_text(
+            &TextHandle::FPS,
+            &format!("FPS: {}", (1.0 / game_context.delta).round()),
+        );
+        game_state.text_handler.set_text(
+            &TextHandle::FPSMin,
+            &format!("MIN FPS: {}", fps_min.round()),
+        );
 
         game_state.map.update_lighting(false);
-        fps_text.draw(&text_shader);
-        fps_min_text.draw(&text_shader);
+        game_state.text_handler.draw(&text_shader);
 
         last_time = game_context.current_time;
         game_state.clear_deletions();

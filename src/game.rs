@@ -20,6 +20,7 @@ use crate::{
     graphics::{
         Shader,
         shader::{compile_sprite_shader, compile_text_shader, compile_tilemap_shader},
+        text::TextHandler,
     },
     map,
 };
@@ -91,13 +92,15 @@ pub type ControllerBox = Box<dyn Controller + 'static>;
 /// The current state of the game.
 ///
 /// Can be changed by a [`Controller`].
-pub struct GameState {
+pub struct GameState<'a> {
     /// Game map
     pub map: map::Map,
     /// The main game camera.
     pub camera: Camera,
     /// The audio manager
     pub audio_manager: AudioManager,
+    /// Handles text
+    pub text_handler: TextHandler<'a>,
     /// A hash map to [`Sprite`]s.
     /// # Examples
     /// To get a reference or mutable reference, use the following:
@@ -122,7 +125,7 @@ pub struct GameState {
     for_deletion: Vec<ControllerID>,
 }
 
-impl GameState {
+impl<'a> GameState<'a> {
     /// Creates a new [`GameState`].
     /// # Parameters
     /// - `manager`: tile manager,
@@ -136,6 +139,7 @@ impl GameState {
         controllers: HashMap<ControllerID, ControllerBox>,
         camera: Camera,
         audio_manager: AudioManager,
+        text_handler: TextHandler<'a>,
     ) -> Self {
         Self {
             map,
@@ -143,6 +147,7 @@ impl GameState {
             camera,
             audio_manager,
             for_deletion: Vec::new(),
+            text_handler,
         }
     }
 
@@ -219,7 +224,7 @@ impl GameState {
     }
 }
 
-impl GameState {
+impl GameState<'_> {
     /// Plays audio `name`.
     /// # Parameters
     /// - `context`: game context,
