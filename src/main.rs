@@ -38,7 +38,10 @@ use crate::{
     game::{GameContext, GameShader, GameState},
     graphics::{Drawable, text::Text, texture::Texture},
     init::{init_freetype, init_glfw},
-    map::loader::load_map,
+    map::{
+        editor::director::{DIRECTOR_ID, create_director},
+        loader::load_map,
+    },
     tile::{atlas::Atlas, def::load_atlas},
 };
 use bacteria_derive::{load_sounds_macro, load_textures_macro};
@@ -84,6 +87,10 @@ pub mod map {
     pub use lib::*;
 
     mod lib;
+    /// For editing maps
+    pub mod editor {
+        pub mod director;
+    }
     pub mod loader;
 }
 /// Tile mesh related module
@@ -130,7 +137,8 @@ fn context_and_state(
         controllers.insert(PLAYER_ID, Box::new(create_player(test_texture)));
         controllers.insert(BACTERIA_ID, Box::new(create_bacteria(bacteria_texture)));
     } else {
-        game_map = map::Map::new_empty(atlas);
+        game_map = map::Map::one_tile(atlas)?;
+        controllers.insert(DIRECTOR_ID, Box::new(create_director()));
     }
 
     let game_state = GameState::new(game_map, controllers, camera, audio_manager);
@@ -218,6 +226,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     fps_text.color = Rgb::new(0.5, 0.8, 0.2);
 
     game_state.map.update_lighting(false);
+
     let GameShader {
         tilemap: tilemap_shader,
         sprite: sprite_shader,
