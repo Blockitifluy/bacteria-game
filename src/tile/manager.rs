@@ -205,7 +205,9 @@ impl TileManager {
             }
 
             let ray = Ray::new(light.position, vec);
-            if raycast_does_hit_tile(ray, self, |def| !def.is_transparent) {
+            if raycast_does_hit_tile(ray, self, |def, pos| {
+                !def.is_transparent && (pos - global).mag_sq() >= 0.1f32.powi(2)
+            }) {
                 continue;
             }
 
