@@ -103,7 +103,7 @@ impl TileMesh {
 
         let end = start + tile_data.len();
 
-        if !(0..TILEMESH_AREA as usize).contains(&end) {
+        if !(0..=TILEMESH_AREA as usize).contains(&end) {
             return Err(TileError::ModifyOutOfRange {
                 start,
                 len: tile_data.len(),

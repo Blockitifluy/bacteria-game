@@ -143,6 +143,12 @@ impl TileManager {
         self.create_mesh_mut(at, tile_data)?;
         Ok(())
     }
+
+    /// Gets the [`TileMesh`] hashmap.
+    #[must_use]
+    pub const fn get_inner_meshs(&self) -> &HashMap<IVec2, TileMesh> {
+        &self.tiles
+    }
 }
 
 // Collision

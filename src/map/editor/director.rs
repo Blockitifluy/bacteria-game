@@ -1,7 +1,7 @@
 //! An editing player.
 use bacteria_derive::SpeedCont;
 use glfw::{Action, Key, Modifiers, MouseButton, WindowEvent};
-use ultraviolet::{Mat4, Vec2, Vec3, Vec4};
+use ultraviolet::{Mat4, Vec2, Vec3};
 
 use crate::{
     controller::{Controller, ControllerID, HealthController, MoveDir, SpeedCont, player::Camera},
@@ -73,8 +73,6 @@ impl Director {
                 .modify_tiles(minor.to_index(mesh).unwrap(), &[self.brush_id], true)
                 .inspect_err(|e| eprintln!("tile set error: {e}"));
         }
-
-        println!("pos: {pos:?}, minor: {minor:?}, major: {major:?}");
     }
 }
 

@@ -21,12 +21,19 @@ extern crate gl;
 extern crate glfw;
 extern crate prisma;
 
-use std::{collections::HashMap, error::Error, io::Cursor, sync::Arc};
+use std::{
+    collections::HashMap,
+    error::Error,
+    fs,
+    io::{Cursor, Write},
+    sync::Arc,
+};
 
 use clap::Parser;
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 use kira::{AudioManager, AudioManagerSettings, sound::static_sound::StaticSoundData};
 use prisma::Rgb;
+use rfd::FileDialog;
 use ultraviolet::{UVec2, Vec2};
 
 use crate::{
@@ -44,7 +51,7 @@ use crate::{
     init::{init_freetype, init_glfw},
     map::{
         editor::director::{DIRECTOR_ID, create_director},
-        loader::load_map,
+        loader::{export_map, load_map, load_map_from_file},
     },
     tile::{atlas::Atlas, def::load_atlas},
 };
@@ -117,6 +124,7 @@ fn context_and_state<'a>(
     textures: &HashMap<&str, Arc<Texture>>,
     font_map: &'a FontMap,
     gamemode: GameMode,
+    map_path: Option<&str>,
 ) -> Result<(GameContext, GameState<'a>), Box<dyn Error>> {
     let test_texture = textures["test"].clone();
     let bacteria_texture = textures["bacteria_enemy"].clone();
@@ -135,16 +143,24 @@ fn context_and_state<'a>(
 
     let mut controllers: HashMap<ControllerID, Box<dyn Controller>> = HashMap::new();
 
-    let game_map: map::Map;
-
-    if gamemode == GameMode::Main {
-        game_map = load_map(include_str!("resources/map.xml"), atlas)?;
+    let game_map = if gamemode == GameMode::Main {
         controllers.insert(PLAYER_ID, Box::new(create_player(test_texture)));
         controllers.insert(BACTERIA_ID, Box::new(create_bacteria(bacteria_texture)));
+
+        if let Some(path) = map_path {
+            load_map_from_file(path, atlas)?
+        } else {
+            load_map(include_str!("resources/map.xml"), atlas)?
+        }
     } else {
-        game_map = map::Map::one_tile(atlas)?;
         controllers.insert(DIRECTOR_ID, Box::new(create_director()));
-    }
+
+        if let Some(path) = map_path {
+            load_map_from_file(path, atlas)?
+        } else {
+            map::Map::one_tile(atlas)?
+        }
+    };
 
     let text_handler = TextHandler::new(font_map);
 
@@ -187,6 +203,8 @@ struct Args {
     /// Sets the game mode to editor
     #[arg(long)]
     pub editor: bool,
+    #[arg(long, short)]
+    pub map: Option<String>,
 }
 
 #[derive(Debug, Default, PartialEq, Clone, Copy)]
@@ -194,6 +212,38 @@ enum GameMode {
     #[default]
     Main,
     Editor,
+}
+
+fn load_text(game_state: &mut GameState) {
+    borrow_dodge!(&raw mut game_state.text_handler).new_text(
+        TextHandle::FPSMin,
+        String::new(),
+        Vec2::new(0.0, 50.0),
+        Rgb::new(0.0, 0.8, 1.0),
+    );
+
+    borrow_dodge!(&raw mut game_state.text_handler).new_text(
+        TextHandle::FPS,
+        String::new(),
+        Vec2::new(0.0, 0.0),
+        Rgb::new(0.5, 0.8, 0.2),
+    );
+}
+
+fn save_map_to_file(map: &map::Map) -> Result<(), Box<dyn Error>> {
+    let b = export_map(&map)?;
+
+    let file = FileDialog::new()
+        .set_file_name("map.xml")
+        .add_filter("Map XML", &["xml"])
+        .save_file();
+
+    if let Some(f) = file {
+        let mut f = fs::File::create(f)?;
+        f.write_all(b.as_bytes())?;
+    }
+
+    Ok(())
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -220,28 +270,19 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let game_shader = GameShader::new()?;
 
-    // Loading Sprites
     let mut last_time = glfw.get_time();
-    let (mut game_context, mut game_state) =
-        context_and_state(atlas, &texture_map, &font_map, gamemode)?;
+    let (mut game_context, mut game_state) = context_and_state(
+        atlas,
+        &texture_map,
+        &font_map,
+        gamemode,
+        args.map.as_deref(),
+    )?;
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
     let mut fps_min = f32::INFINITY;
-    borrow_dodge!(&raw mut game_state.text_handler).new_text(
-        TextHandle::FPSMin,
-        String::new(),
-        Vec2::new(0.0, 50.0),
-        Rgb::new(0.0, 0.8, 1.0),
-    );
-
-    borrow_dodge!(&raw mut game_state.text_handler).new_text(
-        TextHandle::FPS,
-        String::new(),
-        Vec2::new(0.0, 0.0),
-        Rgb::new(0.5, 0.8, 0.2),
-    );
-
+    load_text(&mut game_state);
     game_state.map.update_lighting(false);
 
     let GameShader {
@@ -319,6 +360,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         last_time = game_context.current_time;
         game_state.clear_deletions();
         game_context.reset();
+    }
+
+    if gamemode == GameMode::Editor {
+        save_map_to_file(&game_state.map)?;
     }
 
     Ok(())

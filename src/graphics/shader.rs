@@ -236,7 +236,7 @@ impl ShaderUniform for f32 {
 impl ShaderUniform for bool {
     fn set_to_uniform(&self, location: gl::types::GLint) {
         unsafe {
-            gl::Uniform1i(location, *self as i32);
+            gl::Uniform1i(location, i32::from(*self));
         }
     }
 }

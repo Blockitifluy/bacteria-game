@@ -1,7 +1,13 @@
 //! Loads maps using a `xml` file.
 //!
 //! See README.md for more information.
-use std::{error::Error, fmt, sync::Arc};
+use std::{
+    error::Error,
+    fmt, fs,
+    io::{Read, Write},
+    path::Path,
+    sync::Arc,
+};
 
 use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2};
@@ -17,6 +23,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
+#[serde(rename = "map")]
 struct MapData {
     /// The name of the map
     #[serde(rename = "name")]
@@ -64,6 +71,20 @@ impl LightData {
 
     pub fn color(&self) -> Rgb<f32> {
         Rgb::new(self.r, self.g, self.b)
+    }
+
+    pub fn from_light(light: &Light) -> Self {
+        Self {
+            x: light.position.x,
+            y: light.position.y,
+
+            r: light.color.red(),
+            g: light.color.green(),
+            b: light.color.blue(),
+
+            radius: light.radius,
+            intensity: light.intensity,
+        }
     }
 
     pub fn to_light(&self) -> Light {
@@ -119,13 +140,13 @@ impl Error for MapLoadError {}
 /// Loads a map from `data`, and loads the tiles into [`TileManager`].
 /// # Parameters
 /// - `data`: the xml map data,
-/// - `manager`: the [`TileManager`]
+/// - `atlas`: tile texture atlas
 /// # Errors
 /// - XML decoding,
 /// - Hex decoding,
 /// - Tile data length mismatch [`MapLoadError::TileDataIncorrectLength`]
 /// # Returns
-/// `()`
+/// A map loaded from `data`.
 pub fn load_map(data: &str, atlas: Arc<Atlas>) -> Result<map::Map, Box<dyn Error>> {
     let map_data: MapData = serde_xml_rs::from_str(data)?;
 
@@ -153,4 +174,96 @@ pub fn load_map(data: &str, atlas: Arc<Atlas>) -> Result<map::Map, Box<dyn Error
     };
 
     Ok(game_map)
+}
+
+/// Loads a map from a path, and loads the tiles into [`TileManager`].
+/// # Parameters
+/// - `path`: the path to file,
+/// - `atlas`: tile texture atlas
+/// # Errors
+/// - XML decoding,
+/// - Hex decoding,
+/// - Opening and writing to files.
+/// - Tile data length mismatch [`MapLoadError::TileDataIncorrectLength`]
+/// # Returns
+/// A map loaded from `path`.
+pub fn load_map_from_file<P>(path: P, atlas: Arc<Atlas>) -> Result<map::Map, Box<dyn Error>>
+where
+    P: AsRef<Path>,
+{
+    let mut b = String::new();
+
+    let mut f = fs::File::open(path)?;
+    f.read_to_string(&mut b)?;
+
+    load_map(&b, atlas)
+}
+
+fn tile_data_to_u8(b: &[u16]) -> Vec<u8> {
+    b.iter().flat_map(|x| x.to_be_bytes()).collect()
+}
+
+/// Exports `map` to the `xml` map format.
+/// # Parameters
+/// - `map`: the map to be exported
+/// # Errors
+/// - data couldn't be parsed
+/// # Returns
+/// XML data
+pub fn export_map(map: &map::Map) -> Result<String, Box<dyn Error>> {
+    let tiles = map
+        .tile_manager
+        .get_inner_meshs()
+        .iter()
+        .filter_map(|(&pos, mesh)| {
+            let tdata: Vec<u8> = tile_data_to_u8(mesh.get_tile_data());
+
+            if tdata.len() != TILEMESH_AREA as usize * 2 {
+                eprintln!("tile corruption");
+                return None;
+            }
+
+            let hex = hex::encode(tdata);
+
+            Some(TileData {
+                position_x: pos.x,
+                position_y: pos.y,
+                tile_hex: hex,
+            })
+        })
+        .collect();
+
+    let tiles_data = TilesData { tiles };
+
+    let lights: Vec<_> = map.lights.iter().map(LightData::from_light).collect();
+
+    let map = MapData {
+        name: "export".to_owned(),
+        tiles: tiles_data,
+        lights: LightsData { lights },
+    };
+
+    let xml_data = serde_xml_rs::to_string(&map)?;
+    Ok(xml_data)
+}
+
+/// Exports `map` to `path`.
+/// # Parameters
+/// - `map`: game map
+/// - `path`: the path to file,
+/// # Errors
+/// - data couldn't be exported,
+/// - Tile data length mismatch [`MapLoadError::TileDataIncorrectLength`]
+/// # Returns
+/// `()`
+pub fn export_map_to_file<P>(map: &map::Map, path: P) -> Result<(), Box<dyn Error>>
+where
+    P: AsRef<Path>,
+{
+    let data = export_map(map)?;
+
+    let mut f = fs::File::create(path)?;
+    f.write_all(data.as_bytes())?;
+
+    Ok(())
 }
