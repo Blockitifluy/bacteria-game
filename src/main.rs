@@ -242,15 +242,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         Rgb::new(0.5, 0.8, 0.2),
     );
 
-    if gamemode == GameMode::Editor {
-        borrow_dodge!(&raw mut game_state.text_handler).new_text(
-            TextHandle::TileBrush,
-            "Tile Brush: ".to_owned(),
-            Vec2::new(500.0, 0.0),
-            Rgb::new(0.7, 0.0, 0.0),
-        );
-    }
-
     game_state.map.update_lighting(false);
 
     let GameShader {
@@ -258,6 +249,18 @@ fn main() -> Result<(), Box<dyn Error>> {
         sprite: sprite_shader,
         text: text_shader,
     } = game_shader;
+
+    if gamemode == GameMode::Editor {
+        borrow_dodge!(&raw mut game_state.text_handler).new_text(
+            TextHandle::TileBrush,
+            "Brush ID: 0".to_owned(),
+            Vec2::new(500.0, 0.0),
+            Rgb::new(0.7, 0.0, 0.0),
+        );
+
+        tilemap_shader.use_prog();
+        tilemap_shader.set_uniform(c"flat_light", &true);
+    }
 
     while !window.should_close() {
         game_context.current_time = glfw.get_time();

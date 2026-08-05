@@ -145,7 +145,9 @@ impl Controller for PlayerController {
     fn update(&mut self, context: &GameContext, state: &mut GameState) {
         self.sprite.update_brightness(&state.map);
 
-        let mouse_dir = context.mouse_pos_to_screen(&state.camera).normalized();
+        let mouse_dir = context
+            .mouse_pos_to_screen(state.camera.projection())
+            .normalized();
 
         for key in &context.window_events {
             use WindowEvent::Key as WKey;

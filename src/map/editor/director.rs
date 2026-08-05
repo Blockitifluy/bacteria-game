@@ -1,11 +1,18 @@
 //! An editing player.
 use bacteria_derive::SpeedCont;
-use glfw::{Action, Key, WindowEvent};
-use ultraviolet::{Mat4, Vec2, Vec3};
+use glfw::{Action, Key, Modifiers, MouseButton, WindowEvent};
+use ultraviolet::{Mat4, Vec2, Vec3, Vec4};
 
 use crate::{
-    controller::{Controller, ControllerID, HealthController, MoveDir, SpeedCont},
-    graphics::Drawable,
+    controller::{Controller, ControllerID, HealthController, MoveDir, SpeedCont, player::Camera},
+    game::{GameContext, GameState},
+    graphics::{Drawable, text::TextHandle},
+    tile::{
+        self,
+        atlas::TileID,
+        manager::TileManager,
+        util::{TileCoordinate, global_coord_minor_major, global_to_global_coord},
+    },
 };
 
 /// Creates the [`Director`].
@@ -20,6 +27,7 @@ pub fn create_director() -> Director {
         acceleration: 1.0,
         move_dir: MoveDir::default(),
         position: start_pos,
+        brush_id: tile::def::NONE,
         current_speed: 0.0,
     }
 }
@@ -37,6 +45,7 @@ pub struct Director {
     /// position
     pub position: Vec2,
 
+    brush_id: TileID,
     move_dir: MoveDir,
     current_speed: f32,
 }
@@ -48,15 +57,29 @@ impl Director {
         self.accelerate(dir, delta);
         if dir != Vec2::zero() {
             let move_dir = dir * self.current_speed * delta;
-            println!("moving");
 
             self.position += move_dir;
         }
     }
+
+    fn modify_tile(&self, context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
+        let pos = -context.mouse_pos_to_world(camera.projection(), camera.view);
+
+        let global_coord = global_to_global_coord(pos);
+        let (minor, major) = global_coord_minor_major(global_coord);
+
+        if let Some(mesh) = tile_manager.get_mesh_at_mut(&major) {
+            let _ = mesh
+                .modify_tiles(minor.to_index(mesh).unwrap(), &[self.brush_id], true)
+                .inspect_err(|e| eprintln!("tile set error: {e}"));
+        }
+
+        println!("pos: {pos:?}, minor: {minor:?}, major: {major:?}");
+    }
 }
 
 impl Controller for Director {
-    fn update(&mut self, context: &crate::game::GameContext, state: &mut crate::game::GameState) {
+    fn update(&mut self, context: &GameContext, state: &mut GameState) {
         for key in &context.window_events {
             use WindowEvent::Key as WKey;
             match key {
@@ -71,6 +94,25 @@ impl Controller for Director {
                 }
                 WKey(Key::D, _, action, _) => {
                     self.move_dir.right = *action == Action::Press;
+                }
+                WKey(Key::Minus, _, action, _) if *action == Action::Press => {
+                    self.brush_id = self.brush_id.saturating_sub(1);
+                    state.text_handler.set_text(
+                        &TextHandle::TileBrush,
+                        &format!("Brush ID: {}", self.brush_id),
+                    );
+                }
+                WKey(Key::Equal, _, action, Modifiers::Shift) if *action == Action::Press => {
+                    self.brush_id = self.brush_id.saturating_add(1);
+                    state.text_handler.set_text(
+                        &TextHandle::TileBrush,
+                        &format!("Brush ID: {}", self.brush_id),
+                    );
+                }
+                WindowEvent::MouseButton(MouseButton::Button1, action, _)
+                    if *action == Action::Press =>
+                {
+                    self.modify_tile(context, &mut state.map.tile_manager, &state.camera);
                 }
                 _ => {}
             }

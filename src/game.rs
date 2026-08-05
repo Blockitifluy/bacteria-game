@@ -13,7 +13,7 @@ use kira::{
     AudioManager,
     sound::static_sound::{StaticSoundData, StaticSoundHandle},
 };
-use ultraviolet::{UVec2, Vec2};
+use ultraviolet::{Mat4, UVec2, Vec2, Vec3, Vec4};
 
 use crate::{
     controller::{Controller, ControllerID, player::Camera},
@@ -73,11 +73,19 @@ impl GameContext {
     /// # Returns
     /// The mouse position in view space
     #[must_use]
-    pub fn mouse_pos_to_screen(&self, camera: &Camera) -> Vec2 {
+    pub fn mouse_pos_to_screen(&self, mat: Mat4) -> Vec2 {
         let norm = self.mouse_dir();
 
-        let dir = camera.projection().inversed() * norm.xyzw();
+        let v4 = Vec4::new(norm.x, norm.y, 0.0, 1.0);
+        let dir = mat * v4;
         dir.xy()
+    }
+
+    pub fn mouse_pos_to_world(&self, projection: Mat4, view: Mat4) -> Vec2 {
+        let dir = self.mouse_dir();
+        let v4 = Vec4::new(dir.x, dir.y, 0.0, 1.0);
+
+        (projection.inversed() * view.inversed() * v4).xy()
     }
 
     /// Resets the game context for a new frame.
