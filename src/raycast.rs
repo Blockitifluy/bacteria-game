@@ -1,4 +1,4 @@
-//! Raycast between tiles and sprite's hitboxes.
+//! Raycast between tiles and spite's hitboxes.
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
@@ -123,7 +123,7 @@ impl RayTarget {
 #[must_use]
 pub fn raycast_does_hit_tile<HitCheck>(ray: Ray, manager: &TileManager, hit_check: HitCheck) -> bool
 where
-    HitCheck: Fn(&TileDef) -> bool,
+    HitCheck: Fn(&TileDef, Vec2) -> bool,
 {
     let Ray { origin, dir, .. } = ray;
 
@@ -143,7 +143,7 @@ where
         let t_coord = global_to_global_coord(current);
         let tile_def = manager.get_tile_def_at_global(t_coord);
 
-        if tile_def.is_some_and(&hit_check) {
+        if tile_def.is_some_and(|h| hit_check(h, current)) {
             return true;
         }
 
@@ -183,7 +183,7 @@ pub fn raycast_tile<HitCheck>(
     hit_check: HitCheck,
 ) -> Option<RayResult>
 where
-    HitCheck: Fn(&TileDef) -> bool,
+    HitCheck: Fn(&TileDef, Vec2) -> bool,
 {
     let Ray { origin, dir, .. } = ray;
 
@@ -203,7 +203,7 @@ where
         let t_coord = global_to_global_coord(current);
         let tile_def = manager.get_tile_def_at_global(t_coord);
 
-        if tile_def.is_some_and(&hit_check) {
+        if tile_def.is_some_and(|h| hit_check(h, current)) {
             let hitbox =
                 Hitbox::from_size(global_coord_to_global(t_coord), TileMesh::size_of_tile());
             let intersection = hitbox.intersects_ray(ray)?;
@@ -232,7 +232,7 @@ pub fn raycast_vec_unsorted(ray: Ray, state: &GameState) -> Vec<RayResult> {
 
     // Tile hits
     if ray.hit_tiles
-        && let Some(target) = raycast_tile(ray, &state.map.tile_manager, |def| def.is_collidable)
+        && let Some(target) = raycast_tile(ray, &state.map.tile_manager, |def, _| def.is_collidable)
     {
         results.push(target);
     }

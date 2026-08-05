@@ -126,7 +126,7 @@ impl PlayerController {
         ray.hit_controllers = false;
         ray.ignore = Some(self.id());
 
-        match raycast_tile(ray, &state.map.tile_manager, |def| def.is_collidable) {
+        match raycast_tile(ray, &state.map.tile_manager, |def, _| def.is_collidable) {
             Some(ray) if let RayTarget::Tile(tile) = ray.target => {
                 let (minor, major) = global_coord_minor_major(tile);
 
