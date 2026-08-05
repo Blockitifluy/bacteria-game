@@ -97,9 +97,7 @@ impl Director {
         let (minor, major) = global_coord_minor_major(global_coord);
 
         if let Some(mesh) = tile_manager.get_mesh_at_mut(&major) {
-            let Some(i) = minor.to_index(mesh) else {
-                return;
-            };
+            let i = minor.to_index();
 
             let _ = mesh
                 .modify_tile(i, self.brush_id, true)

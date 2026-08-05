@@ -198,11 +198,13 @@ fn update_events(
     }
 }
 
+/// Bacteria Game
 #[derive(Parser, Debug)]
 struct Args {
     /// Sets the game mode to editor
     #[arg(long)]
     pub editor: bool,
+    /// The map to load, leave empty to load default map
     #[arg(long, short)]
     pub map: Option<String>,
 }

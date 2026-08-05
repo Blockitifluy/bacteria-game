@@ -110,48 +110,24 @@ where
     Self: Clone + Copy + PartialEq,
 {
     /// Converts `self` into an index.
-    /// # Parameters
-    /// - `mesh`: the tile mesh
+    /// # Returns
+    /// The index
+    fn to_index(&self) -> usize;
+    /// Converts `self` into a coordinate.
+    /// # Returns
+    /// The coordinate
+    fn to_coord(&self) -> IVec2;
+    /// Converts `self` into a global position.
+    /// # Returns
+    /// The global position
+    fn to_global(&self) -> Vec2;
+
+    /// Converts `self` into an index.
     /// # Returns
     /// The index, [`None`] if out of range
-    fn to_index(&self, mesh: &TileMesh) -> Option<usize>;
-    /// Converts `self` into a coordinate.
-    /// # Parameters
-    /// - `mesh`: the tile mesh
-    /// # Returns
-    /// The coordinate, [`None`] if out of range
-    fn to_coord(&self, mesh: &TileMesh) -> Option<IVec2>;
-    /// Converts `self` into a global position.
-    /// # Parameters
-    /// - `mesh`: the tile mesh
-    /// # Returns
-    /// The global position, [`None`] if out of range
-    fn to_global(&self, mesh: &TileMesh) -> Option<Vec2>;
-}
+    fn to_index_checked(&self) -> Option<usize> {
+        let i = self.to_index();
 
-impl TileCoordinate for usize {
-    fn to_index(&self, _mesh: &TileMesh) -> Option<usize> {
-        Some(*self)
-    }
-
-    fn to_coord(&self, _mesh: &TileMesh) -> Option<IVec2> {
-        let coord = i_to_vec(*self, TILEMESH_LENGTH);
-        if coord.y >= TILEMESH_LENGTH {
-            None
-        } else {
-            Some(coord)
-        }
-    }
-
-    fn to_global(&self, mesh: &TileMesh) -> Option<Vec2> {
-        let coord = self.to_coord(mesh)?;
-        coord.to_global(mesh)
-    }
-}
-
-impl TileCoordinate for IVec2 {
-    fn to_index(&self, _mesh: &TileMesh) -> Option<usize> {
-        let i = vec_to_i(*self, TILEMESH_LENGTH);
         if i < TILEMESH_AREA as usize {
             Some(i)
         } else {
@@ -159,43 +135,80 @@ impl TileCoordinate for IVec2 {
         }
     }
 
-    fn to_coord(&self, _mesh: &TileMesh) -> Option<IVec2> {
-        Some(*self)
+    /// Converts `self` into a coordinate.
+    /// # Returns
+    /// The coordinate, [`None`] if out of range
+    fn to_coord_checked(&self) -> Option<IVec2> {
+        let coord = self.to_coord();
+
+        if coord.y >= TILEMESH_LENGTH {
+            None
+        } else {
+            Some(coord)
+        }
     }
 
-    fn to_global(&self, mesh: &TileMesh) -> Option<Vec2> {
-        let hitbox = mesh.hitbox();
+    /// Converts `self` into a global position.
+    /// # Parameters
+    /// - `mesh`: the tile mesh
+    /// # Returns
+    /// The global position, [`None`] if out of range
+    fn to_global_checked(&self, mesh: &TileMesh) -> Option<Vec2> {
+        let global = self.to_global();
 
-        let global_pos = TileMesh::grid_to_global(mesh.position);
-        let pos = global_coord_to_global(*self) + global_pos;
-
-        if hitbox.point_intersects(pos) {
-            Some(pos)
+        if mesh.hitbox().point_intersects(global) {
+            Some(global)
         } else {
             None
         }
     }
 }
 
+impl TileCoordinate for usize {
+    fn to_index(&self) -> usize {
+        *self
+    }
+
+    fn to_coord(&self) -> IVec2 {
+        i_to_vec(*self, TILEMESH_LENGTH)
+    }
+
+    fn to_global(&self) -> Vec2 {
+        let coord = self.to_coord();
+        coord.to_global()
+    }
+}
+
+impl TileCoordinate for IVec2 {
+    fn to_index(&self) -> usize {
+        vec_to_i(*self, TILEMESH_LENGTH)
+    }
+
+    fn to_coord(&self) -> IVec2 {
+        *self
+    }
+
+    fn to_global(&self) -> Vec2 {
+        let (_, major) = global_coord_minor_major(*self);
+        let global_pos = TileMesh::grid_to_global(major);
+        global_coord_to_global(*self) + global_pos
+    }
+}
+
 impl TileCoordinate for Vec2 {
-    fn to_index(&self, mesh: &TileMesh) -> Option<usize> {
-        let coord = self.to_coord(mesh)?;
-        coord.to_index(mesh)
+    fn to_index(&self) -> usize {
+        let coord = self.to_coord();
+        coord.to_index()
     }
 
-    fn to_coord(&self, mesh: &TileMesh) -> Option<IVec2> {
-        let hitbox = mesh.hitbox();
-
-        if !hitbox.point_intersects(*self) {
-            return None;
-        }
-
-        let global_pos = TileMesh::grid_to_global(mesh.position);
-        Some(global_to_global_coord(*self - global_pos))
+    fn to_coord(&self) -> IVec2 {
+        let (_, major) = global_coord_minor_major(global_to_global_coord(*self));
+        let global_pos = TileMesh::grid_to_global(major);
+        global_to_global_coord(*self - global_pos)
     }
 
-    fn to_global(&self, _mesh: &TileMesh) -> Option<Vec2> {
-        Some(*self)
+    fn to_global(&self) -> Vec2 {
+        *self
     }
 }
 

@@ -116,9 +116,7 @@ impl TileMesh {
         tile_data: &[TileID],
         regen: bool,
     ) -> Result<(), TileError> {
-        let Some(start) = start.to_index(self) else {
-            return Err(TileError::CoordOutOfRange);
-        };
+        let start = start.to_index();
 
         let end = start + tile_data.len();
 
@@ -190,9 +188,8 @@ impl TileMesh {
         row_size: i32,
         regen: bool,
     ) -> Result<(), TileError> {
-        let Some(top_left) = top_left.to_coord(self) else {
-            return Err(TileError::CoordOutOfRange);
-        };
+        let top_left = top_left.to_coord();
+
         let (width, height) = (row_size, tile_data.len() as i32 / row_size);
 
         // Invalid rect check
@@ -326,9 +323,7 @@ impl TileMesh {
             .enumerate()
             .filter_map(|(i, c)| c.then_some(i))
         {
-            let Some(tile_pos) = i.to_global(self) else {
-                continue;
-            };
+            let tile_pos = i.to_global();
 
             let tile_box = Hitbox::from_size(tile_pos, tile_size);
 
@@ -370,7 +365,7 @@ impl TileMesh {
     /// # Returns
     /// The [`TileDef`] at `coord`, returns [`None`] when the tile or coordinate is invalid.
     pub fn get_def<C: TileCoordinate>(&self, coord: C) -> Option<&TileDef> {
-        let id = self.get_tile_data()[coord.to_index(self)?];
+        let id = self.get_tile_data()[coord.to_index_checked()?];
         self.atlas.get_def_from_id(id)
     }
 
