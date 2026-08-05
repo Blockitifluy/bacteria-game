@@ -144,6 +144,13 @@ impl TileManager {
         Ok(())
     }
 
+    /// Removes a [`TileMesh`] at `at`.
+    /// # Parameters
+    /// - `at`: the location of the [`TileMesh`]
+    pub fn remove_mesh(&mut self, at: IVec2) {
+        self.tiles.remove(&at);
+    }
+
     /// Gets the [`TileMesh`] hashmap.
     #[must_use]
     pub const fn get_inner_meshs(&self) -> &HashMap<IVec2, TileMesh> {

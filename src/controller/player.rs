@@ -132,7 +132,7 @@ impl PlayerController {
 
                 state.play_audio(context, "laugh");
                 if let Some(mesh) = state.map.tile_manager.get_mesh_at_mut(&major) {
-                    mesh.modify_tiles(minor, &[2u16], true).unwrap();
+                    mesh.modify_tile(minor, 2, true).unwrap();
                 }
             }
             None => println!("ray hit nothing"),

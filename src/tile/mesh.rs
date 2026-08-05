@@ -79,6 +79,25 @@ impl TileMesh {
         Ok(mesh)
     }
 
+    /// Replace the tile at `at` with `id`.
+    /// # Parameters
+    /// - `at`: the location of the tile,
+    /// - `id`: the tile id being set,
+    /// - `regen`: regenerate hitboxes
+    /// # Returns
+    /// `()`
+    /// # Errors
+    /// - [`TileMeshError::ModifyOutOfRange`]: returned when start + `tile_data` are is
+    ///   greater than [`TILEMESH_AREA`].
+    pub fn modify_tile(
+        &mut self,
+        at: impl TileCoordinate,
+        id: TileID,
+        regen: bool,
+    ) -> Result<(), TileError> {
+        self.modify_tiles(at, &[id], regen)
+    }
+
     /// Overwrites tiles starting from `start` with `tile_data`.
     /// # Parameters
     /// - `start`: the start of overwritting,

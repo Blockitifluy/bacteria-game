@@ -231,7 +231,7 @@ fn load_text(game_state: &mut GameState) {
 }
 
 fn save_map_to_file(map: &map::Map) -> Result<(), Box<dyn Error>> {
-    let b = export_map(&map)?;
+    let b = export_map(map)?;
 
     let file = FileDialog::new()
         .set_file_name("map.xml")
@@ -296,6 +296,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             TextHandle::TileBrush,
             "Brush ID: 0".to_owned(),
             Vec2::new(500.0, 0.0),
+            Rgb::new(0.7, 0.0, 0.0),
+        );
+
+        borrow_dodge!(&raw mut game_state.text_handler).new_text(
+            TextHandle::DirectorMode,
+            "Brush".to_owned(),
+            Vec2::new(500.0, 50.0),
             Rgb::new(0.7, 0.0, 0.0),
         );
 

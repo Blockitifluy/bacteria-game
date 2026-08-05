@@ -90,8 +90,7 @@ pub fn global_coord_to_global(global_coord: IVec2) -> Vec2 {
 /// - major coordinate; mesh grid coordinate
 #[must_use]
 pub fn global_coord_minor_major(global_coord: IVec2) -> (IVec2, IVec2) {
-    let major = Vec2::from(global_coord) / TILEMESH_LENGTH_F;
-    let major = IVec2::new(major.x as i32, major.y as i32);
+    let major = global_coord / TILEMESH_LENGTH;
     let minor = IVec2::new(
         global_coord.x % TILEMESH_LENGTH,
         global_coord.y % TILEMESH_LENGTH,

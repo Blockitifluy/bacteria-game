@@ -179,6 +179,8 @@ pub enum TextHandle {
     FPSMin,
     /// Tile brush
     TileBrush,
+    /// Director's Mode
+    DirectorMode,
 
     /// Other type of key
     Other(Box<str>),

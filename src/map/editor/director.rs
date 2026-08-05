@@ -1,4 +1,6 @@
 //! An editing player.
+use std::fmt;
+
 use bacteria_derive::SpeedCont;
 use glfw::{Action, Key, Modifiers, MouseButton, WindowEvent};
 use ultraviolet::{Mat4, Vec2, Vec3};
@@ -9,7 +11,8 @@ use crate::{
     graphics::{Drawable, text::TextHandle},
     tile::{
         self,
-        atlas::TileID,
+        atlas::{TILEMESH_AREA, TileID},
+        def::FLOOR,
         manager::TileManager,
         util::{TileCoordinate, global_coord_minor_major, global_to_global_coord},
     },
@@ -26,6 +29,7 @@ pub fn create_director() -> Director {
         max_speed: 2.0,
         acceleration: 1.0,
         move_dir: MoveDir::default(),
+        mode: DirectorMode::Brush,
         position: start_pos,
         brush_id: tile::def::NONE,
         current_speed: 0.0,
@@ -34,6 +38,28 @@ pub fn create_director() -> Director {
 
 /// Director ID
 pub const DIRECTOR_ID: ControllerID = 3;
+
+/// The mode that the director is in.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub enum DirectorMode {
+    /// Tile Brush
+    #[default]
+    Brush,
+    /// Add Tile Mesh
+    MeshAdd,
+    /// Remove Tile Mesh
+    MeshRemove,
+}
+
+impl fmt::Display for DirectorMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Brush => write!(f, "Brush"),
+            Self::MeshAdd => write!(f, "Mesh Add"),
+            Self::MeshRemove => write!(f, "Mesh Remove"),
+        }
+    }
+}
 
 /// An editing player
 #[derive(SpeedCont, Debug)]
@@ -44,6 +70,8 @@ pub struct Director {
     pub acceleration: f32,
     /// position
     pub position: Vec2,
+    /// The mode that the director is in
+    pub mode: DirectorMode,
 
     brush_id: TileID,
     move_dir: MoveDir,
@@ -69,9 +97,49 @@ impl Director {
         let (minor, major) = global_coord_minor_major(global_coord);
 
         if let Some(mesh) = tile_manager.get_mesh_at_mut(&major) {
+            let Some(i) = minor.to_index(mesh) else {
+                return;
+            };
+
             let _ = mesh
-                .modify_tiles(minor.to_index(mesh).unwrap(), &[self.brush_id], true)
+                .modify_tile(i, self.brush_id, true)
                 .inspect_err(|e| eprintln!("tile set error: {e}"));
+        }
+
+        println!("pos: {pos:?}, major: {major:?}");
+    }
+
+    fn add_tile(&self, context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
+        let pos = -context.mouse_pos_to_world(camera.projection(), camera.view);
+
+        let global_coord = global_to_global_coord(pos);
+        let (_, major) = global_coord_minor_major(global_coord);
+
+        if let Err(e) = tile_manager.create_mesh(major, vec![FLOOR; TILEMESH_AREA as usize]) {
+            eprintln!("error when placing tile: {e}");
+        }
+    }
+
+    fn rm_tile(&self, context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
+        let pos = -context.mouse_pos_to_world(camera.projection(), camera.view);
+
+        let global_coord = global_to_global_coord(pos);
+        let (_, major) = global_coord_minor_major(global_coord);
+
+        tile_manager.remove_mesh(major);
+    }
+
+    fn handle_click(&mut self, context: &GameContext, state: &mut GameState) {
+        match self.mode {
+            DirectorMode::Brush => {
+                self.modify_tile(context, &mut state.map.tile_manager, &state.camera)
+            }
+            DirectorMode::MeshRemove => {
+                self.rm_tile(context, &mut state.map.tile_manager, &state.camera)
+            }
+            DirectorMode::MeshAdd => {
+                self.add_tile(context, &mut state.map.tile_manager, &state.camera)
+            }
         }
     }
 }
@@ -107,10 +175,26 @@ impl Controller for Director {
                         &format!("Brush ID: {}", self.brush_id),
                     );
                 }
+                WKey(Key::T, _, Action::Press, modifiers) => {
+                    if *modifiers == Modifiers::Shift {
+                        self.mode = DirectorMode::MeshRemove
+                    } else if modifiers.is_empty() {
+                        self.mode = DirectorMode::MeshAdd
+                    }
+                    state
+                        .text_handler
+                        .set_text(&TextHandle::DirectorMode, &format!("Mode: {}", self.mode));
+                }
+                WKey(Key::B, _, Action::Press, _) => {
+                    self.mode = DirectorMode::Brush;
+                    state
+                        .text_handler
+                        .set_text(&TextHandle::DirectorMode, &format!("Mode: {}", self.mode));
+                }
                 WindowEvent::MouseButton(MouseButton::Button1, action, _)
                     if *action == Action::Press =>
                 {
-                    self.modify_tile(context, &mut state.map.tile_manager, &state.camera);
+                    self.handle_click(context, state);
                 }
                 _ => {}
             }
