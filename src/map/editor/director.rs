@@ -103,11 +103,9 @@ impl Director {
                 .modify_tile(i, self.brush_id, true)
                 .inspect_err(|e| eprintln!("tile set error: {e}"));
         }
-
-        println!("pos: {pos:?}, major: {major:?}");
     }
 
-    fn add_tile(&self, context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
+    fn add_tile(context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
         let pos = -context.mouse_pos_to_world(camera.projection(), camera.view);
 
         let global_coord = global_to_global_coord(pos);
@@ -118,7 +116,7 @@ impl Director {
         }
     }
 
-    fn rm_tile(&self, context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
+    fn rm_tile(context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
         let pos = -context.mouse_pos_to_world(camera.projection(), camera.view);
 
         let global_coord = global_to_global_coord(pos);
@@ -127,16 +125,16 @@ impl Director {
         tile_manager.remove_mesh(major);
     }
 
-    fn handle_click(&mut self, context: &GameContext, state: &mut GameState) {
+    fn handle_click(&self, context: &GameContext, state: &mut GameState) {
         match self.mode {
             DirectorMode::Brush => {
-                self.modify_tile(context, &mut state.map.tile_manager, &state.camera)
+                self.modify_tile(context, &mut state.map.tile_manager, &state.camera);
             }
             DirectorMode::MeshRemove => {
-                self.rm_tile(context, &mut state.map.tile_manager, &state.camera)
+                Self::rm_tile(context, &mut state.map.tile_manager, &state.camera);
             }
             DirectorMode::MeshAdd => {
-                self.add_tile(context, &mut state.map.tile_manager, &state.camera)
+                Self::add_tile(context, &mut state.map.tile_manager, &state.camera);
             }
         }
     }
@@ -175,9 +173,9 @@ impl Controller for Director {
                 }
                 WKey(Key::T, _, Action::Press, modifiers) => {
                     if *modifiers == Modifiers::Shift {
-                        self.mode = DirectorMode::MeshRemove
+                        self.mode = DirectorMode::MeshRemove;
                     } else if modifiers.is_empty() {
-                        self.mode = DirectorMode::MeshAdd
+                        self.mode = DirectorMode::MeshAdd;
                     }
                     state
                         .text_handler

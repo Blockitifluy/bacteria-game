@@ -23,7 +23,7 @@ pub const SCALE_LENGTH_RATIO: f32 = TILEMESH_SCALE / TILEMESH_LENGTH_F;
 #[inline]
 #[must_use]
 pub const fn i_to_xy(i: usize, size: i32) -> (i32, i32) {
-    (i as i32 % size, i as i32 / size)
+    ((i as i32).rem_euclid(size), (i as i32).div_euclid(size))
 }
 
 /// Index to [`IVec2`] coordinate.
@@ -85,15 +85,34 @@ pub fn global_coord_to_global(global_coord: IVec2) -> Vec2 {
 }
 
 /// Gets the `minor` and `major` coordinate from a global coordinate.
+/// # Examples
+///
+/// ```
+/// use ultraviolet::IVec2;
+///
+/// assert_eq!(
+///     global_coord_minor_major(IVec2::new(-1, -1)),
+///     (IVec2::new(TILEMESH_LENGTH - 1, TILEMESH_LENGTH - 1), IVec2::new(-1, -1))
+/// );
+///
+/// assert_eq!(
+///    global_coord_minor_major(IVec2::new(-TILEMESH_LENGTH, -TILEMESH_LENGTH)),
+///    (IVec2::new(0, 0), IVec2::new(-1, -1))
+/// );
+/// ```
+///
 /// # Returns
 /// - minor coordinate,
 /// - major coordinate; mesh grid coordinate
 #[must_use]
-pub fn global_coord_minor_major(global_coord: IVec2) -> (IVec2, IVec2) {
-    let major = global_coord / TILEMESH_LENGTH;
+pub const fn global_coord_minor_major(global_coord: IVec2) -> (IVec2, IVec2) {
     let minor = IVec2::new(
-        global_coord.x % TILEMESH_LENGTH,
-        global_coord.y % TILEMESH_LENGTH,
+        global_coord.x.rem_euclid(TILEMESH_LENGTH),
+        global_coord.y.rem_euclid(TILEMESH_LENGTH),
+    );
+    let major = IVec2::new(
+        global_coord.x.div_euclid(TILEMESH_LENGTH),
+        global_coord.y.div_euclid(TILEMESH_LENGTH),
     );
 
     (minor, major)
@@ -112,20 +131,28 @@ where
     /// Converts `self` into an index.
     /// # Returns
     /// The index
-    fn to_index(&self) -> usize;
+    fn to_index(self) -> usize;
     /// Converts `self` into a coordinate.
     /// # Returns
     /// The coordinate
-    fn to_coord(&self) -> IVec2;
+    fn to_coord(self) -> IVec2;
+    /// Converts `self` into a local position.
+    /// # Returns
+    /// The local position
+    fn to_local(self) -> Vec2;
+
     /// Converts `self` into a global position.
     /// # Returns
     /// The global position
-    fn to_global(&self) -> Vec2;
+    fn to_global(self, mesh: &TileMesh) -> Vec2 {
+        let local = self.to_local();
+        local + mesh.world_position()
+    }
 
     /// Converts `self` into an index.
     /// # Returns
     /// The index, [`None`] if out of range
-    fn to_index_checked(&self) -> Option<usize> {
+    fn to_index_checked(self) -> Option<usize> {
         let i = self.to_index();
 
         if i < TILEMESH_AREA as usize {
@@ -138,7 +165,7 @@ where
     /// Converts `self` into a coordinate.
     /// # Returns
     /// The coordinate, [`None`] if out of range
-    fn to_coord_checked(&self) -> Option<IVec2> {
+    fn to_coord_checked(self) -> Option<IVec2> {
         let coord = self.to_coord();
 
         if coord.y >= TILEMESH_LENGTH {
@@ -148,13 +175,22 @@ where
         }
     }
 
+    /// Converts `self` into a local position.
+    /// # Parameters
+    /// - `mesh`: the tile mesh
+    /// # Returns
+    /// The local position, [`None`] if out of range
+    fn to_local_checked(self, mesh: &TileMesh) -> Option<Vec2> {
+        self.to_global_checked(mesh)
+    }
+
     /// Converts `self` into a global position.
     /// # Parameters
     /// - `mesh`: the tile mesh
     /// # Returns
     /// The global position, [`None`] if out of range
-    fn to_global_checked(&self, mesh: &TileMesh) -> Option<Vec2> {
-        let global = self.to_global();
+    fn to_global_checked(self, mesh: &TileMesh) -> Option<Vec2> {
+        let global = self.to_local() + mesh.world_position();
 
         if mesh.hitbox().point_intersects(global) {
             Some(global)
@@ -165,50 +201,46 @@ where
 }
 
 impl TileCoordinate for usize {
-    fn to_index(&self) -> usize {
-        *self
+    fn to_index(self) -> usize {
+        self
     }
 
-    fn to_coord(&self) -> IVec2 {
-        i_to_vec(*self, TILEMESH_LENGTH)
+    fn to_coord(self) -> IVec2 {
+        i_to_vec(self, TILEMESH_LENGTH)
     }
 
-    fn to_global(&self) -> Vec2 {
+    fn to_local(self) -> Vec2 {
         let coord = self.to_coord();
-        coord.to_global()
+        coord.to_local()
     }
 }
 
 impl TileCoordinate for IVec2 {
-    fn to_index(&self) -> usize {
-        vec_to_i(*self, TILEMESH_LENGTH)
+    fn to_index(self) -> usize {
+        vec_to_i(self, TILEMESH_LENGTH)
     }
 
-    fn to_coord(&self) -> IVec2 {
-        *self
+    fn to_coord(self) -> IVec2 {
+        self
     }
 
-    fn to_global(&self) -> Vec2 {
-        let (_, major) = global_coord_minor_major(*self);
-        let global_pos = TileMesh::grid_to_global(major);
-        global_coord_to_global(*self) + global_pos
+    fn to_local(self) -> Vec2 {
+        global_coord_to_global(self)
     }
 }
 
 impl TileCoordinate for Vec2 {
-    fn to_index(&self) -> usize {
+    fn to_index(self) -> usize {
         let coord = self.to_coord();
         coord.to_index()
     }
 
-    fn to_coord(&self) -> IVec2 {
-        let (_, major) = global_coord_minor_major(global_to_global_coord(*self));
-        let global_pos = TileMesh::grid_to_global(major);
-        global_to_global_coord(*self - global_pos)
+    fn to_coord(self) -> IVec2 {
+        global_to_global_coord(self)
     }
 
-    fn to_global(&self) -> Vec2 {
-        *self
+    fn to_local(self) -> Vec2 {
+        self
     }
 }
 
@@ -243,10 +275,10 @@ impl fmt::Display for TileError {
                 f,
                 "tried to modify tile data out of range (start: {start}, length: {len})"
             ),
-            Self::CoordOutOfRange => writeln!(f, "coordinate out of range"),
-            Self::InvalidRect => writeln!(f, "invalid rectangle"),
+            Self::CoordOutOfRange => write!(f, "coordinate out of range"),
+            Self::InvalidRect => write!(f, "invalid rectangle"),
             Self::TileMeshOverwrite { at } => {
-                writeln!(f, "tile mesh overwrite at {}, {}", at.x, at.y)
+                write!(f, "tile mesh overwrite at {}, {}", at.x, at.y)
             }
         }
     }

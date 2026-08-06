@@ -19,7 +19,7 @@ use crate::{
         atlas::{Atlas, TILEMESH_LENGTH, TileID},
         def::TileDef,
         mesh::{TILEMESH_SCALE, TileMesh},
-        util::{SCALE_LENGTH_RATIO, TileError, i_to_vec},
+        util::{SCALE_LENGTH_RATIO, TileError, global_coord_minor_major, i_to_vec},
     },
 };
 
@@ -97,15 +97,11 @@ impl TileManager {
     /// A tile definition (can be [`None`])
     #[must_use]
     pub fn get_tile_def_at_global(&self, global_coord: IVec2) -> Option<&TileDef> {
-        let minor_coord = IVec2::new(
-            global_coord.x % TILEMESH_LENGTH,
-            global_coord.y % TILEMESH_LENGTH,
-        );
-        let grid_coord = global_coord / TILEMESH_LENGTH;
+        let (minor, major) = global_coord_minor_major(global_coord);
 
-        let mesh = self.get_mesh_at(&grid_coord)?;
+        let mesh = self.get_mesh_at(&major)?;
 
-        mesh.get_def(minor_coord)
+        mesh.get_def(minor)
     }
 
     /// Creates a new [`TileMesh`] at `at` with the data of `tile_data`.

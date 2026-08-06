@@ -323,7 +323,7 @@ impl TileMesh {
             .enumerate()
             .filter_map(|(i, c)| c.then_some(i))
         {
-            let tile_pos = i.to_global();
+            let tile_pos = i.to_global(self);
 
             let tile_box = Hitbox::from_size(tile_pos, tile_size);
 
@@ -367,6 +367,12 @@ impl TileMesh {
     pub fn get_def<C: TileCoordinate>(&self, coord: C) -> Option<&TileDef> {
         let id = self.get_tile_data()[coord.to_index_checked()?];
         self.atlas.get_def_from_id(id)
+    }
+
+    /// Gets the world position of the mesh.
+    #[must_use]
+    pub fn world_position(&self) -> Vec2 {
+        Self::grid_to_global(self.position)
     }
 
     /// Converts a grid space vector to global space.
