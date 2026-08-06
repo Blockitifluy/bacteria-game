@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![warn(
     clippy::complexity,
+    clippy::cargo,
     clippy::correctness,
     clippy::suspicious,
     clippy::nursery,
