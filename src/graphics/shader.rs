@@ -50,6 +50,7 @@ pub fn compile_tilemap_shader() -> Result<Shader, String> {
     shader.set_uniform(c"lighting", &2);
     shader.set_uniform(c"tile_length", &TILEMESH_LENGTH);
     shader.set_uniform(c"scale", &TILEMESH_SCALE);
+    shader.set_uniform(c"flat_light", &false);
 
     Ok(shader)
 }
@@ -228,6 +229,14 @@ impl ShaderUniform for f32 {
     fn set_to_uniform(&self, location: gl::types::GLint) {
         unsafe {
             gl::Uniform1f(location, *self);
+        }
+    }
+}
+
+impl ShaderUniform for bool {
+    fn set_to_uniform(&self, location: gl::types::GLint) {
+        unsafe {
+            gl::Uniform1i(location, i32::from(*self));
         }
     }
 }

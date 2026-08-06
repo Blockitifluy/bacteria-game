@@ -132,7 +132,7 @@ impl PlayerController {
 
                 state.play_audio(context, "laugh");
                 if let Some(mesh) = state.map.tile_manager.get_mesh_at_mut(&major) {
-                    mesh.modify_tiles(minor, &[2u16], true).unwrap();
+                    mesh.modify_tile(minor, 2, true).unwrap();
                 }
             }
             None => println!("ray hit nothing"),
@@ -145,7 +145,9 @@ impl Controller for PlayerController {
     fn update(&mut self, context: &GameContext, state: &mut GameState) {
         self.sprite.update_brightness(&state.map);
 
-        let mouse_dir = context.mouse_pos_to_screen(&state.camera).normalized();
+        let mouse_dir = context
+            .mouse_pos_to_screen(state.camera.projection())
+            .normalized();
 
         for key in &context.window_events {
             use WindowEvent::Key as WKey;

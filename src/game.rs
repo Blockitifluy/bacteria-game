@@ -13,10 +13,15 @@ use kira::{
     AudioManager,
     sound::static_sound::{StaticSoundData, StaticSoundHandle},
 };
-use ultraviolet::{UVec2, Vec2};
+use ultraviolet::{Mat4, UVec2, Vec2, Vec4};
 
 use crate::{
     controller::{Controller, ControllerID, player::Camera},
+    graphics::{
+        Shader,
+        shader::{compile_sprite_shader, compile_text_shader, compile_tilemap_shader},
+        text::TextHandler,
+    },
     map,
 };
 
@@ -68,11 +73,25 @@ impl GameContext {
     /// # Returns
     /// The mouse position in view space
     #[must_use]
-    pub fn mouse_pos_to_screen(&self, camera: &Camera) -> Vec2 {
+    pub fn mouse_pos_to_screen(&self, mat: Mat4) -> Vec2 {
         let norm = self.mouse_dir();
 
-        let dir = camera.projection().inversed() * norm.xyzw();
+        let v4 = Vec4::new(norm.x, norm.y, 0.0, 1.0);
+        let dir = mat * v4;
         dir.xy()
+    }
+
+    /// Projects the mouse position to the camera's projection matrix and view.
+    /// # Note
+    /// This doesn't translate to world space (instead it's view space).
+    /// # Returns
+    /// The mouse position in world space.
+    #[must_use]
+    pub fn mouse_pos_to_world(&self, projection: Mat4, view: Mat4) -> Vec2 {
+        let dir = self.mouse_dir();
+        let v4 = Vec4::new(dir.x, dir.y, 0.0, 1.0);
+
+        (view * projection.inversed() * v4).xy()
     }
 
     /// Resets the game context for a new frame.
@@ -87,13 +106,15 @@ pub type ControllerBox = Box<dyn Controller + 'static>;
 /// The current state of the game.
 ///
 /// Can be changed by a [`Controller`].
-pub struct GameState {
+pub struct GameState<'a> {
     /// Game map
     pub map: map::Map,
     /// The main game camera.
     pub camera: Camera,
     /// The audio manager
     pub audio_manager: AudioManager,
+    /// Handles text
+    pub text_handler: TextHandler<'a>,
     /// A hash map to [`Sprite`]s.
     /// # Examples
     /// To get a reference or mutable reference, use the following:
@@ -118,7 +139,7 @@ pub struct GameState {
     for_deletion: Vec<ControllerID>,
 }
 
-impl GameState {
+impl<'a> GameState<'a> {
     /// Creates a new [`GameState`].
     /// # Parameters
     /// - `manager`: tile manager,
@@ -132,6 +153,7 @@ impl GameState {
         controllers: HashMap<ControllerID, ControllerBox>,
         camera: Camera,
         audio_manager: AudioManager,
+        text_handler: TextHandler<'a>,
     ) -> Self {
         Self {
             map,
@@ -139,6 +161,7 @@ impl GameState {
             camera,
             audio_manager,
             for_deletion: Vec::new(),
+            text_handler,
         }
     }
 
@@ -215,7 +238,7 @@ impl GameState {
     }
 }
 
-impl GameState {
+impl GameState<'_> {
     /// Plays audio `name`.
     /// # Parameters
     /// - `context`: game context,
@@ -234,5 +257,41 @@ impl GameState {
             .play(sound_inner.clone())
             .inspect_err(|e| eprintln!("sound play error {e}"))
             .ok()
+    }
+}
+
+/// Shader programs used for the game.
+pub struct GameShader {
+    /// Shader used to draw sprites.
+    pub sprite: Shader,
+    /// Shader used to draw tilemaps.
+    pub tilemap: Shader,
+    /// Shader used to draw text.
+    pub text: Shader,
+}
+
+impl GameShader {
+    /// Creates a new shader.
+    /// # Errors
+    /// GLSL compile error
+    /// # Returns
+    /// `self`
+    pub fn new() -> Result<Self, String> {
+        println!("compiling shaders");
+        println!("\n sprite shader:");
+        let sprite = compile_sprite_shader()?;
+
+        // Tilemap
+        println!("\n tilemap shader:");
+        let tilemap = compile_tilemap_shader()?;
+
+        println!("\n text shader:");
+        let text = compile_text_shader()?;
+
+        Ok(Self {
+            sprite,
+            tilemap,
+            text,
+        })
     }
 }

@@ -1,5 +1,8 @@
 //! Renders text using [`Text`] from a [`String`]
-use std::{collections::HashMap, ptr};
+use std::{
+    collections::{HashMap, hash_map::Entry},
+    ptr,
+};
 
 use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2, Vec4};
@@ -163,6 +166,129 @@ impl Drop for Text<'_> {
         unsafe {
             gl::DeleteVertexArrays(1, &raw const self.vao);
             gl::DeleteBuffers(1, &raw const self.vbo);
+        }
+    }
+}
+
+/// The handle keys to [`TextHandler`]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TextHandle {
+    /// FPS Counter
+    FPS,
+    /// FPS min counter
+    FPSMin,
+    /// Tile brush
+    TileBrush,
+    /// Director's Mode
+    DirectorMode,
+
+    /// Other type of key
+    Other(Box<str>),
+}
+
+/// Handles all [`Text`] and draws it to the screen.
+pub struct TextHandler<'a> {
+    font_map: &'a FontMap,
+    texts: HashMap<TextHandle, Text<'a>>,
+}
+
+impl<'a> TextHandler<'a> {
+    /// Creates a new [`TextHandler`].
+    /// # Parameters
+    /// - `font_map`: font map,
+    /// # Returns
+    /// `self`
+    #[must_use]
+    pub fn new(font_map: &'a FontMap) -> Self {
+        Self {
+            font_map,
+            texts: HashMap::with_capacity(4),
+        }
+    }
+
+    /// Gets the inner text handlers.
+    #[must_use]
+    pub const fn get_inner(&self) -> &HashMap<TextHandle, Text<'a>> {
+        &self.texts
+    }
+
+    /// Gets the inner text handlers as a mutable reference.
+    pub const fn get_inner_mut(&mut self) -> &mut HashMap<TextHandle, Text<'a>> {
+        &mut self.texts
+    }
+
+    /// Gets the text object from `handle`.
+    /// # Parameters
+    /// - `handle`: text object key
+    /// # Return
+    /// A reference to the text object, can be [`None`].
+    #[must_use]
+    pub fn get_text(&self, handle: &TextHandle) -> Option<&Text<'a>> {
+        self.texts.get(handle)
+    }
+
+    /// Gets the text object from `handle` as a mutable reference.
+    /// # Parameters
+    /// - `handle`: text object key
+    /// # Return
+    /// A mutable reference to the text object, can be [`None`].
+    pub fn get_text_mut(&mut self, handle: &TextHandle) -> Option<&mut Text<'a>> {
+        self.texts.get_mut(handle)
+    }
+
+    /// Sets the text from the `handle` to `new`.
+    /// # Parameters
+    /// - `handle`: text object key
+    pub fn set_text(&mut self, handle: &TextHandle, new: &str) {
+        let Some(text_obj) = self.get_text_mut(handle) else {
+            return;
+        };
+        new.clone_into(&mut text_obj.text);
+    }
+
+    /// Creates a new text object.
+    /// # Parameters
+    /// - `handle`: key,
+    /// - `text`: the inital text,
+    /// - `pos`: pixel position,
+    /// - `color`: text color
+    /// # Returns
+    /// [`Text`] as a mutable reference, can be [`None`].
+    pub fn new_text_mut(
+        &'a mut self,
+        handle: TextHandle,
+        text: String,
+        pos: Vec2,
+        color: Rgb<f32>,
+    ) -> Option<&'a mut Text<'a>> {
+        if let Entry::Vacant(e) = self.texts.entry(handle) {
+            let text = Text::new(text, pos, 1.0, color, self.font_map);
+            Some(e.insert(text))
+        } else {
+            None
+        }
+    }
+
+    /// Creates a new text object.
+    /// # Parameters
+    /// - `handle`: key,
+    /// - `text`: the inital text,
+    /// - `pos`: pixel position,
+    /// - `color`: text color
+    pub fn new_text(&'a mut self, handle: TextHandle, text: String, pos: Vec2, color: Rgb<f32>) {
+        self.new_text_mut(handle, text, pos, color);
+    }
+}
+
+impl Drawable for TextHandler<'_> {
+    fn draw(&self, shader: &Shader) {
+        unsafe {
+            gl::Clear(gl::DEPTH_BUFFER_BIT);
+        }
+
+        shader.use_prog();
+        for text in self.texts.values() {
+            text.draw(shader);
         }
     }
 }

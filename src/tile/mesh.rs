@@ -79,6 +79,25 @@ impl TileMesh {
         Ok(mesh)
     }
 
+    /// Replace the tile at `at` with `id`.
+    /// # Parameters
+    /// - `at`: the location of the tile,
+    /// - `id`: the tile id being set,
+    /// - `regen`: regenerate hitboxes
+    /// # Returns
+    /// `()`
+    /// # Errors
+    /// - [`TileMeshError::ModifyOutOfRange`]: returned when start + `tile_data` are is
+    ///   greater than [`TILEMESH_AREA`].
+    pub fn modify_tile(
+        &mut self,
+        at: impl TileCoordinate,
+        id: TileID,
+        regen: bool,
+    ) -> Result<(), TileError> {
+        self.modify_tiles(at, &[id], regen)
+    }
+
     /// Overwrites tiles starting from `start` with `tile_data`.
     /// # Parameters
     /// - `start`: the start of overwritting,
@@ -97,13 +116,11 @@ impl TileMesh {
         tile_data: &[TileID],
         regen: bool,
     ) -> Result<(), TileError> {
-        let Some(start) = start.to_index(self) else {
-            return Err(TileError::CoordOutOfRange);
-        };
+        let start = start.to_index();
 
         let end = start + tile_data.len();
 
-        if !(0..TILEMESH_AREA as usize).contains(&end) {
+        if !(0..=TILEMESH_AREA as usize).contains(&end) {
             return Err(TileError::ModifyOutOfRange {
                 start,
                 len: tile_data.len(),
@@ -171,9 +188,8 @@ impl TileMesh {
         row_size: i32,
         regen: bool,
     ) -> Result<(), TileError> {
-        let Some(top_left) = top_left.to_coord(self) else {
-            return Err(TileError::CoordOutOfRange);
-        };
+        let top_left = top_left.to_coord();
+
         let (width, height) = (row_size, tile_data.len() as i32 / row_size);
 
         // Invalid rect check
@@ -307,9 +323,7 @@ impl TileMesh {
             .enumerate()
             .filter_map(|(i, c)| c.then_some(i))
         {
-            let Some(tile_pos) = i.to_global(self) else {
-                continue;
-            };
+            let tile_pos = i.to_global(self);
 
             let tile_box = Hitbox::from_size(tile_pos, tile_size);
 
@@ -351,8 +365,14 @@ impl TileMesh {
     /// # Returns
     /// The [`TileDef`] at `coord`, returns [`None`] when the tile or coordinate is invalid.
     pub fn get_def<C: TileCoordinate>(&self, coord: C) -> Option<&TileDef> {
-        let id = self.get_tile_data()[coord.to_index(self)?];
+        let id = self.get_tile_data()[coord.to_index_checked()?];
         self.atlas.get_def_from_id(id)
+    }
+
+    /// Gets the world position of the mesh.
+    #[must_use]
+    pub fn world_position(&self) -> Vec2 {
+        Self::grid_to_global(self.position)
     }
 
     /// Converts a grid space vector to global space.

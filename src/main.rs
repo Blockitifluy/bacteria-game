@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![warn(
     clippy::complexity,
+    clippy::cargo,
     clippy::correctness,
     clippy::suspicious,
     clippy::nursery,
@@ -21,28 +22,38 @@ extern crate gl;
 extern crate glfw;
 extern crate prisma;
 
-use std::{collections::HashMap, error::Error, io::Cursor, sync::Arc};
+use std::{
+    collections::HashMap,
+    error::Error,
+    fs,
+    io::{Cursor, Write},
+    sync::Arc,
+};
 
+use clap::Parser;
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 use kira::{AudioManager, AudioManagerSettings, sound::static_sound::StaticSoundData};
 use prisma::Rgb;
+use rfd::FileDialog;
 use ultraviolet::{UVec2, Vec2};
 
 use crate::{
     controller::{
-        BACTERIA_ID, Controller, PLAYER_ID,
+        BACTERIA_ID, Controller, ControllerID, PLAYER_ID,
         bacteria::create_bacteria,
         player::{Camera, create_player},
     },
-    game::{GameContext, GameState},
+    game::{GameContext, GameShader, GameState},
     graphics::{
         Drawable,
-        shader::{compile_sprite_shader, compile_text_shader, compile_tilemap_shader},
-        text::Text,
+        text::{FontMap, TextHandle, TextHandler},
         texture::Texture,
     },
     init::{init_freetype, init_glfw},
-    map::loader::load_map,
+    map::{
+        editor::director::{DIRECTOR_ID, create_director},
+        loader::{export_map, load_map, load_map_from_file},
+    },
     tile::{atlas::Atlas, def::load_atlas},
 };
 use bacteria_derive::{load_sounds_macro, load_textures_macro};
@@ -88,6 +99,10 @@ pub mod map {
     pub use lib::*;
 
     mod lib;
+    /// For editing maps
+    pub mod editor {
+        pub mod director;
+    }
     pub mod loader;
 }
 /// Tile mesh related module
@@ -105,11 +120,16 @@ load_sounds_macro!("resources/sounds");
 
 const WINDOW_SIZE: UVec2 = UVec2::new(900, 900);
 
-fn context_and_state(
+fn context_and_state<'a>(
     atlas: Arc<Atlas>,
-    player_texture: Arc<Texture>,
-    bacteria_texture: Arc<Texture>,
-) -> Result<(GameContext, GameState), Box<dyn Error>> {
+    textures: &HashMap<&str, Arc<Texture>>,
+    font_map: &'a FontMap,
+    gamemode: GameMode,
+    map_path: Option<&str>,
+) -> Result<(GameContext, GameState<'a>), Box<dyn Error>> {
+    let test_texture = textures["test"].clone();
+    let bacteria_texture = textures["bacteria_enemy"].clone();
+
     let sounds = load_sounds();
     let game_context = GameContext {
         window_size: WINDOW_SIZE,
@@ -120,22 +140,32 @@ fn context_and_state(
     let mut camera = Camera::default();
     camera.update_projection(game_context.window_size.into());
 
-    let game_map = load_map(include_str!("resources/map.xml"), atlas)?;
-
-    let player = create_player(player_texture);
-    let bacteria = create_bacteria(bacteria_texture);
-
     let audio_manager = AudioManager::new(AudioManagerSettings::default())?;
 
-    let game_state = GameState::new(
-        game_map,
-        HashMap::from([
-            (PLAYER_ID, Box::new(player) as Box<dyn Controller>),
-            (BACTERIA_ID, Box::new(bacteria) as Box<dyn Controller>),
-        ]),
-        camera,
-        audio_manager,
-    );
+    let mut controllers: HashMap<ControllerID, Box<dyn Controller>> = HashMap::new();
+
+    let game_map = if gamemode == GameMode::Main {
+        controllers.insert(PLAYER_ID, Box::new(create_player(test_texture)));
+        controllers.insert(BACTERIA_ID, Box::new(create_bacteria(bacteria_texture)));
+
+        if let Some(path) = map_path {
+            load_map_from_file(path, atlas)?
+        } else {
+            load_map(include_str!("resources/map.xml"), atlas)?
+        }
+    } else {
+        controllers.insert(DIRECTOR_ID, Box::new(create_director()));
+
+        if let Some(path) = map_path {
+            load_map_from_file(path, atlas)?
+        } else {
+            map::Map::one_tile(atlas)?
+        }
+    };
+
+    let text_handler = TextHandler::new(font_map);
+
+    let game_state = GameState::new(game_map, controllers, camera, audio_manager, text_handler);
 
     Ok((game_context, game_state))
 }
@@ -169,7 +199,59 @@ fn update_events(
     }
 }
 
+/// Bacteria Game
+#[derive(Parser, Debug)]
+struct Args {
+    /// Sets the game mode to editor
+    #[arg(long)]
+    pub editor: bool,
+    /// The map to load, leave empty to load default map
+    #[arg(long, short)]
+    pub map: Option<String>,
+}
+
+#[derive(Debug, Default, PartialEq, Clone, Copy)]
+enum GameMode {
+    #[default]
+    Main,
+    Editor,
+}
+
+fn load_text(game_state: &mut GameState) {
+    borrow_dodge!(&raw mut game_state.text_handler).new_text(
+        TextHandle::FPSMin,
+        String::new(),
+        Vec2::new(0.0, 50.0),
+        Rgb::new(0.0, 0.8, 1.0),
+    );
+
+    borrow_dodge!(&raw mut game_state.text_handler).new_text(
+        TextHandle::FPS,
+        String::new(),
+        Vec2::new(0.0, 0.0),
+        Rgb::new(0.5, 0.8, 0.2),
+    );
+}
+
+fn save_map_to_file(map: &map::Map) -> Result<(), Box<dyn Error>> {
+    let b = export_map(map)?;
+
+    let file = FileDialog::new()
+        .set_file_name("map.xml")
+        .add_filter("Map XML", &["xml"])
+        .save_file();
+
+    if let Some(f) = file {
+        let mut f = fs::File::create(f)?;
+        f.write_all(b.as_bytes())?;
+    }
+
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
+    let args = Args::parse();
+
     println!("glfw init");
     let (mut glfw, mut window, events) = init_glfw(WINDOW_SIZE);
 
@@ -180,39 +262,56 @@ fn main() -> Result<(), Box<dyn Error>> {
     let texture_map = load_textures();
 
     // Loading textures
-    let test_texture = texture_map["test"].clone();
-    let bacteria_texture = texture_map["bacteria_enemy"].clone();
     let atlas_texture = texture_map["ship_atlas"].clone();
     let atlas = Arc::new(load_atlas(atlas_texture));
 
-    // Sprite
-    println!("compiling shaders");
-    println!("\n sprite shader:");
-    let sprite_shader = compile_sprite_shader()?;
+    let gamemode = if args.editor {
+        GameMode::Editor
+    } else {
+        GameMode::Main
+    };
 
-    // Tilemap
-    println!("\n tilemap shader:");
-    let tilemap_shader = compile_tilemap_shader()?;
+    let game_shader = GameShader::new()?;
 
-    println!("\n text shader:");
-    let text_shader = compile_text_shader()?;
-
-    // Loading Sprites
     let mut last_time = glfw.get_time();
-    let (mut game_context, mut game_state) =
-        context_and_state(atlas, test_texture, bacteria_texture)?;
+    let (mut game_context, mut game_state) = context_and_state(
+        atlas,
+        &texture_map,
+        &font_map,
+        gamemode,
+        args.map.as_deref(),
+    )?;
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
     let mut fps_min = f32::INFINITY;
-    let mut fps_min_text = Text::from_text(String::default(), &font_map);
-    fps_min_text.pos = Vec2::new(0.0, 50.0);
-    fps_min_text.color = Rgb::new(0.0, 0.8, 1.0);
-    let mut fps_text = Text::from_text(String::default(), &font_map);
-    fps_text.pos = Vec2::new(0.0, 0.0);
-    fps_text.color = Rgb::new(0.5, 0.8, 0.2);
-
+    load_text(&mut game_state);
     game_state.map.update_lighting(false);
+
+    let GameShader {
+        tilemap: tilemap_shader,
+        sprite: sprite_shader,
+        text: text_shader,
+    } = game_shader;
+
+    if gamemode == GameMode::Editor {
+        borrow_dodge!(&raw mut game_state.text_handler).new_text(
+            TextHandle::TileBrush,
+            "Brush ID: 0".to_owned(),
+            Vec2::new(500.0, 0.0),
+            Rgb::new(0.7, 0.0, 0.0),
+        );
+
+        borrow_dodge!(&raw mut game_state.text_handler).new_text(
+            TextHandle::DirectorMode,
+            "Brush".to_owned(),
+            Vec2::new(500.0, 50.0),
+            Rgb::new(0.7, 0.0, 0.0),
+        );
+
+        tilemap_shader.use_prog();
+        tilemap_shader.set_uniform(c"flat_light", &true);
+    }
 
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
@@ -252,23 +351,29 @@ fn main() -> Result<(), Box<dyn Error>> {
             controller.draw(&sprite_shader);
         }
 
-        unsafe {
-            gl::Clear(gl::DEPTH_BUFFER_BIT);
-        }
         text_shader.use_prog();
         text_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
 
         fps_min = fps_min.min(1.0 / game_context.delta as f32);
-        format!("FPS: {}", (1.0 / game_context.delta).round()).clone_into(&mut fps_text.text);
-        format!("MIN FPS: {}", fps_min.round()).clone_into(&mut fps_min_text.text);
+        game_state.text_handler.set_text(
+            &TextHandle::FPS,
+            &format!("FPS: {}", (1.0 / game_context.delta).round()),
+        );
+        game_state.text_handler.set_text(
+            &TextHandle::FPSMin,
+            &format!("MIN FPS: {}", fps_min.round()),
+        );
 
         game_state.map.update_lighting(false);
-        fps_text.draw(&text_shader);
-        fps_min_text.draw(&text_shader);
+        game_state.text_handler.draw(&text_shader);
 
         last_time = game_context.current_time;
         game_state.clear_deletions();
         game_context.reset();
+    }
+
+    if gamemode == GameMode::Editor {
+        save_map_to_file(&game_state.map)?;
     }
 
     Ok(())

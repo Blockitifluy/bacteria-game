@@ -36,6 +36,7 @@ pub fn init_glfw(window_size: UVec2) -> (Glfw, PWindow, GlfwReceiver<(f64, Windo
     window.set_cursor_pos_polling(true);
     window.set_mouse_button_polling(true);
     window.set_size_polling(true);
+    window.set_scroll_polling(true);
     gl::load_with(|s| glfw.get_proc_address_raw(s).unwrap() as *const std::os::raw::c_void);
 
     unsafe {
