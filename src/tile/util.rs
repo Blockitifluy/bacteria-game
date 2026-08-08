@@ -71,7 +71,7 @@ pub const fn vec_to_i(coord: IVec2, size: i32) -> usize {
 #[must_use]
 pub fn global_to_global_coord(global: Vec2) -> IVec2 {
     let coord = (global + TileMesh::size_of_mesh() / 2.0) / SCALE_LENGTH_RATIO;
-    IVec2::new(coord.x as i32, coord.y as i32)
+    IVec2::new(coord.x.floor() as i32, coord.y.floor() as i32)
 }
 
 /// Converts a global tile coordinate into a global position.
@@ -145,8 +145,7 @@ where
     /// # Returns
     /// The global position
     fn to_global(self, mesh: &TileMesh) -> Vec2 {
-        let local = self.to_local();
-        local + mesh.world_position()
+        self.to_local() + mesh.world_position()
     }
 
     /// Converts `self` into an index.
@@ -155,11 +154,7 @@ where
     fn to_index_checked(self) -> Option<usize> {
         let i = self.to_index();
 
-        if i < TILEMESH_AREA as usize {
-            Some(i)
-        } else {
-            None
-        }
+        (i < TILEMESH_AREA as usize).then_some(i)
     }
 
     /// Converts `self` into a coordinate.
@@ -168,11 +163,7 @@ where
     fn to_coord_checked(self) -> Option<IVec2> {
         let coord = self.to_coord();
 
-        if coord.y >= TILEMESH_LENGTH {
-            None
-        } else {
-            Some(coord)
-        }
+        (coord.y >= TILEMESH_LENGTH).then_some(coord)
     }
 
     /// Converts `self` into a local position.
@@ -210,8 +201,7 @@ impl TileCoordinate for usize {
     }
 
     fn to_local(self) -> Vec2 {
-        let coord = self.to_coord();
-        coord.to_local()
+        self.to_coord().to_local()
     }
 }
 

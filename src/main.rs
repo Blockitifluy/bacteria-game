@@ -1,7 +1,6 @@
 #![doc = include_str!("../README.md")]
 #![warn(
     clippy::complexity,
-    clippy::cargo,
     clippy::correctness,
     clippy::suspicious,
     clippy::nursery,
@@ -34,7 +33,6 @@ use clap::Parser;
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 use kira::{AudioManager, AudioManagerSettings, sound::static_sound::StaticSoundData};
 use prisma::Rgb;
-use rfd::FileDialog;
 use ultraviolet::{UVec2, Vec2};
 
 use crate::{
@@ -234,7 +232,7 @@ fn load_text(game_state: &mut GameState) {
 }
 
 fn save_map_to_file(map: &map::Map) -> Result<(), Box<dyn Error>> {
-    let b = export_map(map)?;
+    use rfd::FileDialog;
 
     let file = FileDialog::new()
         .set_file_name("map.xml")
@@ -243,7 +241,18 @@ fn save_map_to_file(map: &map::Map) -> Result<(), Box<dyn Error>> {
 
     if let Some(f) = file {
         let mut f = fs::File::create(f)?;
+
+        let b = export_map(map)?;
+
         f.write_all(b.as_bytes())?;
+    }
+
+    Ok(())
+}
+
+fn game_close(gamemode: GameMode, game_state: &mut GameState) -> Result<(), Box<dyn Error>> {
+    if gamemode == GameMode::Editor {
+        save_map_to_file(&game_state.map)?;
     }
 
     Ok(())
@@ -271,8 +280,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         GameMode::Main
     };
 
-    let game_shader = GameShader::new()?;
-
     let mut last_time = glfw.get_time();
     let (mut game_context, mut game_state) = context_and_state(
         atlas,
@@ -292,7 +299,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         tilemap: tilemap_shader,
         sprite: sprite_shader,
         text: text_shader,
-    } = game_shader;
+    } = GameShader::new()?;
 
     if gamemode == GameMode::Editor {
         borrow_dodge!(&raw mut game_state.text_handler).new_text(
@@ -372,9 +379,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         game_context.reset();
     }
 
-    if gamemode == GameMode::Editor {
-        save_map_to_file(&game_state.map)?;
-    }
+    game_close(gamemode, &mut game_state)?;
 
     Ok(())
 }
