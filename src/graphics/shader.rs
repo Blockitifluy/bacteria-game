@@ -75,6 +75,26 @@ pub fn compile_text_shader() -> Result<Shader, String> {
     Ok(shader)
 }
 
+/// Compiles the text rendering [`Shader`].
+/// # Panics
+/// When shaders can't be converted into [`CString`].
+/// # Errors
+/// Returns errors about compiling GLSL shaders.
+/// # Returns
+/// The compiled shader program
+pub fn compile_ui_shader() -> Result<Shader, String> {
+    let frag_source =
+        CString::new(include_str!("shader/ui/ui.frag")).expect("ui frag shader failed to compile");
+    let vert_source =
+        CString::new(include_str!("shader/ui/ui.vert")).expect("ui vert shader failed to compile");
+
+    let shader = Shader::new(&frag_source, &vert_source)?;
+    shader.use_prog();
+    shader.set_uniform(c"texture0", &0);
+
+    Ok(shader)
+}
+
 /// A shader; A program used to draw pixels from a mesh.
 pub struct Shader(pub u32);
 

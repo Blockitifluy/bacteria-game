@@ -43,7 +43,7 @@ use crate::{
     },
     game::{GameContext, GameShader, GameState},
     graphics::{
-        Drawable,
+        Drawable, UIDrawable,
         text::{FontMap, TextHandle, TextHandler},
         texture::Texture,
     },
@@ -53,6 +53,7 @@ use crate::{
         loader::{export_map, load_map, load_map_from_file},
     },
     tile::{atlas::Atlas, def::load_atlas},
+    ui::{UDim2, image::Image},
 };
 use bacteria_derive::{load_sounds_macro, load_textures_macro};
 
@@ -73,9 +74,16 @@ mod init;
 pub mod light;
 pub mod raycast;
 pub mod sprite;
+/// User interface
+pub mod ui {
+    pub use udim::*;
+
+    pub mod image;
+    mod udim;
+}
 /// Module related to rendering graphics.
 pub mod graphics {
-    pub use drawable::Drawable;
+    pub use drawable::{Drawable, UIDrawable};
     pub use shader::Shader;
     pub use texture::Texture;
 
@@ -299,6 +307,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         tilemap: tilemap_shader,
         sprite: sprite_shader,
         text: text_shader,
+        ui: ui_shader,
     } = GameShader::new()?;
 
     if gamemode == GameMode::Editor {
@@ -319,6 +328,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         tilemap_shader.use_prog();
         tilemap_shader.set_uniform(c"flat_light", &true);
     }
+
+    let frame = Image::new(
+        UDim2::from_scale(0.1, 0.1),
+        UDim2::from_offset(200, 200),
+        0.0,
+        texture_map["ui_frame"].clone(),
+    );
 
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
@@ -358,6 +374,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             controller.draw(&sprite_shader);
         }
 
+        unsafe {
+            gl::Clear(gl::DEPTH_BUFFER_BIT);
+        }
+
         text_shader.use_prog();
         text_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
 
@@ -370,6 +390,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             &TextHandle::FPSMin,
             &format!("MIN FPS: {}", fps_min.round()),
         );
+
+        ui_shader.use_prog();
+        ui_shader.set_uniform(c"projection", &game_state.camera.projection());
+        frame.draw(&ui_shader, game_context.window_size);
 
         game_state.map.update_lighting(false);
         game_state.text_handler.draw(&text_shader);

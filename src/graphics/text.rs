@@ -282,10 +282,6 @@ impl<'a> TextHandler<'a> {
 
 impl Drawable for TextHandler<'_> {
     fn draw(&self, shader: &Shader) {
-        unsafe {
-            gl::Clear(gl::DEPTH_BUFFER_BIT);
-        }
-
         shader.use_prog();
         for text in self.texts.values() {
             text.draw(shader);

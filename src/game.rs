@@ -19,7 +19,9 @@ use crate::{
     controller::{Controller, ControllerID, player::Camera},
     graphics::{
         Shader,
-        shader::{compile_sprite_shader, compile_text_shader, compile_tilemap_shader},
+        shader::{
+            compile_sprite_shader, compile_text_shader, compile_tilemap_shader, compile_ui_shader,
+        },
         text::TextHandler,
     },
     map,
@@ -268,6 +270,8 @@ pub struct GameShader {
     pub tilemap: Shader,
     /// Shader used to draw text.
     pub text: Shader,
+    /// Shader used to draw user interfaces.
+    pub ui: Shader,
 }
 
 impl GameShader {
@@ -288,10 +292,14 @@ impl GameShader {
         println!("\n text shader:");
         let text = compile_text_shader()?;
 
+        println!("\n ui shader:");
+        let ui = compile_ui_shader()?;
+
         Ok(Self {
             sprite,
             tilemap,
             text,
+            ui,
         })
     }
 }
