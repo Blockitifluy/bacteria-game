@@ -2,6 +2,7 @@
 use std::{
     collections::{HashMap, hash_map::Entry},
     ptr,
+    sync::Arc,
 };
 
 use prisma::Rgb;
@@ -91,19 +92,13 @@ impl TextBuilder {
     /// Creates [`Text`] from `self`.
     #[must_use]
     #[inline]
-    pub fn to_text<'a>(&self, font_map: &'a FontMap) -> Text<'a> {
-        Text::new(
-            self.text.clone(),
-            self.pos,
-            self.scale,
-            self.color,
-            font_map,
-        )
+    pub fn to_text(&self) -> Text {
+        Text::new(self.text.clone(), self.pos, self.scale, self.color)
     }
 
     /// Adds `self` to `hander` with a `handle`.
     #[inline]
-    pub fn add<'a>(&self, handler: &'a mut TextHandler<'a>, handle: TextHandle) {
+    pub fn add(&self, handler: &mut TextHandler, handle: TextHandle) {
         handler.new_text(handle, self.text.clone(), self.scale, self.pos, self.color);
     }
 }
@@ -139,7 +134,7 @@ impl Default for TextProp {
 
 /// Text shown on a window
 #[derive(Clone)]
-pub struct Text<'a> {
+pub struct Text {
     /// The text shown
     pub text: String,
     /// Position of the text
@@ -147,12 +142,11 @@ pub struct Text<'a> {
     /// The propetry of the text. See [`TextProp`] for more.
     pub text_prop: TextProp,
 
-    font_map: &'a FontMap,
     vao: u32,
     vbo: u32,
 }
 
-impl<'a> Text<'a> {
+impl Text {
     /// Creates a new `self`.
     /// # Parameters
     /// - `text`: the text shown,
@@ -163,18 +157,11 @@ impl<'a> Text<'a> {
     /// # Returns
     /// `self`
     #[must_use]
-    pub fn new(
-        text: String,
-        pos: Vec2,
-        scale: f32,
-        color: Rgb<f32>,
-        font_map: &'a FontMap,
-    ) -> Self {
+    pub fn new(text: String, pos: Vec2, scale: f32, color: Rgb<f32>) -> Self {
         let mut text = Self {
             text,
             pos,
             text_prop: TextProp { scale, color },
-            font_map,
             vao: 0,
             vbo: 0,
         };
@@ -188,8 +175,8 @@ impl<'a> Text<'a> {
     /// # Returns
     /// `self`
     #[must_use]
-    pub fn from_text(text: String, font_map: &'a FontMap) -> Self {
-        Self::new(text, Vec2::zero(), 1.0, Rgb::new(1.0, 1.0, 1.0), font_map)
+    pub fn from_text(text: String) -> Self {
+        Self::new(text, Vec2::zero(), 1.0, Rgb::new(1.0, 1.0, 1.0))
     }
 
     fn gen_buffers(&mut self) {
@@ -221,21 +208,7 @@ impl<'a> Text<'a> {
     }
 }
 
-impl Drawable for Text<'_> {
-    fn draw(&self, shader: &Shader, (): ()) {
-        render_text(
-            shader,
-            &self.text,
-            self.pos,
-            &self.text_prop,
-            self.font_map,
-            self.vao,
-            self.vbo,
-        );
-    }
-}
-
-impl Drop for Text<'_> {
+impl Drop for Text {
     fn drop(&mut self) {
         unsafe {
             gl::DeleteVertexArrays(1, &raw const self.vao);
@@ -326,19 +299,19 @@ pub enum TextHandle {
 }
 
 /// Handles all [`Text`] and draws it to the screen.
-pub struct TextHandler<'a> {
-    font_map: &'a FontMap,
-    texts: HashMap<TextHandle, Text<'a>>,
+pub struct TextHandler {
+    font_map: Arc<FontMap>,
+    texts: HashMap<TextHandle, Text>,
 }
 
-impl<'a> TextHandler<'a> {
+impl TextHandler {
     /// Creates a new [`TextHandler`].
     /// # Parameters
     /// - `font_map`: font map,
     /// # Returns
     /// `self`
     #[must_use]
-    pub fn new(font_map: &'a FontMap) -> Self {
+    pub fn new(font_map: Arc<FontMap>) -> Self {
         Self {
             font_map,
             texts: HashMap::with_capacity(4),
@@ -347,12 +320,12 @@ impl<'a> TextHandler<'a> {
 
     /// Gets the inner text handlers.
     #[must_use]
-    pub const fn get_inner(&self) -> &HashMap<TextHandle, Text<'a>> {
+    pub const fn get_inner(&self) -> &HashMap<TextHandle, Text> {
         &self.texts
     }
 
     /// Gets the inner text handlers as a mutable reference.
-    pub const fn get_inner_mut(&mut self) -> &mut HashMap<TextHandle, Text<'a>> {
+    pub const fn get_inner_mut(&mut self) -> &mut HashMap<TextHandle, Text> {
         &mut self.texts
     }
 
@@ -362,7 +335,7 @@ impl<'a> TextHandler<'a> {
     /// # Return
     /// A reference to the text object, can be [`None`].
     #[must_use]
-    pub fn get_text(&self, handle: &TextHandle) -> Option<&Text<'a>> {
+    pub fn get_text(&self, handle: &TextHandle) -> Option<&Text> {
         self.texts.get(handle)
     }
 
@@ -371,7 +344,7 @@ impl<'a> TextHandler<'a> {
     /// - `handle`: text object key
     /// # Return
     /// A mutable reference to the text object, can be [`None`].
-    pub fn get_text_mut(&mut self, handle: &TextHandle) -> Option<&mut Text<'a>> {
+    pub fn get_text_mut(&mut self, handle: &TextHandle) -> Option<&mut Text> {
         self.texts.get_mut(handle)
     }
 
@@ -394,15 +367,15 @@ impl<'a> TextHandler<'a> {
     /// # Returns
     /// [`Text`] as a mutable reference, can be [`None`].
     pub fn new_text_mut(
-        &'a mut self,
+        &mut self,
         handle: TextHandle,
         text: String,
         scale: f32,
         pos: Vec2,
         color: Rgb<f32>,
-    ) -> Option<&'a mut Text<'a>> {
+    ) -> Option<&mut Text> {
         if let Entry::Vacant(e) = self.texts.entry(handle) {
-            let text = Text::new(text, pos, scale, color, self.font_map);
+            let text = Text::new(text, pos, scale, color);
             Some(e.insert(text))
         } else {
             None
@@ -416,7 +389,7 @@ impl<'a> TextHandler<'a> {
     /// - `pos`: pixel position,
     /// - `color`: text color
     pub fn new_text(
-        &'a mut self,
+        &mut self,
         handle: TextHandle,
         text: String,
         scale: f32,
@@ -427,11 +400,19 @@ impl<'a> TextHandler<'a> {
     }
 }
 
-impl Drawable for TextHandler<'_> {
+impl Drawable for TextHandler {
     fn draw(&self, shader: &Shader, (): ()) {
         shader.use_prog();
         for text in self.texts.values() {
-            text.draw(shader, ());
+            render_text(
+                shader,
+                &text.text,
+                text.pos,
+                &text.text_prop,
+                &self.font_map,
+                text.vao,
+                text.vbo,
+            );
         }
     }
 }

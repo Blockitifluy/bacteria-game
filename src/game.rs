@@ -6,11 +6,12 @@
 use std::{
     collections::{HashMap, hash_map},
     io::{Write, stdout},
+    sync::Arc,
 };
 
 use glfw::WindowEvent;
 use kira::{
-    AudioManager,
+    AudioManager, AudioManagerSettings,
     sound::static_sound::{StaticSoundData, StaticSoundHandle},
 };
 use ultraviolet::{Mat4, UVec2, Vec2, Vec4};
@@ -22,9 +23,10 @@ use crate::{
         shader::{
             compile_sprite_shader, compile_text_shader, compile_tilemap_shader, compile_ui_shader,
         },
-        text::TextHandler,
+        text::{FontMap, TextHandler},
     },
     map,
+    ui::UIType,
 };
 
 /// The current context of the game.
@@ -46,6 +48,8 @@ pub struct GameContext {
     pub window_size: UVec2,
     /// All the audio that can be played.
     pub sound_data: HashMap<&'static str, StaticSoundData>,
+    /// Font Map
+    pub font_map: Arc<FontMap>,
 }
 
 impl GameContext {
@@ -108,7 +112,7 @@ pub type ControllerBox = Box<dyn Controller + 'static>;
 /// The current state of the game.
 ///
 /// Can be changed by a [`Controller`].
-pub struct GameState<'a> {
+pub struct GameState {
     /// Game map
     pub map: map::Map,
     /// The main game camera.
@@ -116,7 +120,9 @@ pub struct GameState<'a> {
     /// The audio manager
     pub audio_manager: AudioManager,
     /// Handles text
-    pub text_handler: TextHandler<'a>,
+    pub text_handler: TextHandler,
+    /// Has all UIs drawn
+    pub gui: HashMap<u32, UIType>,
     /// A hash map to [`Sprite`]s.
     /// # Examples
     /// To get a reference or mutable reference, use the following:
@@ -141,30 +147,11 @@ pub struct GameState<'a> {
     for_deletion: Vec<ControllerID>,
 }
 
-impl<'a> GameState<'a> {
-    /// Creates a new [`GameState`].
-    /// # Parameters
-    /// - `manager`: tile manager,
-    /// - `controllers`: a hashmap of controllers,
-    /// - `camera`: a 3D game camera
-    /// # Returns
-    /// `self`
+impl GameState {
+    /// Returns the builder for [`GameState`].
     #[must_use]
-    pub fn new(
-        map: map::Map,
-        controllers: HashMap<ControllerID, ControllerBox>,
-        camera: Camera,
-        audio_manager: AudioManager,
-        text_handler: TextHandler<'a>,
-    ) -> Self {
-        Self {
-            map,
-            controllers,
-            camera,
-            audio_manager,
-            for_deletion: Vec::new(),
-            text_handler,
-        }
+    pub fn build() -> GameStateBuilder {
+        GameStateBuilder::new()
     }
 
     /// Gets every controller as a mutable reference.
@@ -240,7 +227,7 @@ impl<'a> GameState<'a> {
     }
 }
 
-impl GameState<'_> {
+impl GameState {
     /// Plays audio `name`.
     /// # Parameters
     /// - `context`: game context,
@@ -259,6 +246,85 @@ impl GameState<'_> {
             .play(sound_inner.clone())
             .inspect_err(|e| eprintln!("sound play error {e}"))
             .ok()
+    }
+}
+
+/// Builder for [`GameState`].
+#[derive(Default)]
+pub struct GameStateBuilder {
+    map: Option<map::Map>,
+    gui: HashMap<u32, UIType>,
+    controllers: HashMap<ControllerID, ControllerBox>,
+}
+
+impl GameStateBuilder {
+    /// The builder for `self`.
+    #[must_use]
+    #[inline]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets the map to `map`.
+    #[must_use]
+    #[inline]
+    pub fn map(mut self, map: map::Map) -> Self {
+        self.map = Some(map);
+        self
+    }
+
+    /// Adds a [`UIType`] to the `gui`.
+    /// # Parameters
+    /// - `id`: the identifier,
+    /// - `ui`: the ui type enum,
+    #[must_use]
+    #[inline]
+    pub fn add_ui(mut self, id: u32, ui: UIType) -> Self {
+        self.gui.insert(id, ui);
+        self
+    }
+
+    /// Adds a controller conditionally based on `cond`.
+    /// # Parameters
+    /// - `cond`: if `true` then calls `controller`,
+    /// - `id`: the UI identifier,
+    /// - `controller`: a closure returns a boxed controller
+    #[must_use]
+    #[inline]
+    pub fn add_controller_cond<C>(mut self, cond: bool, id: ControllerID, controller: C) -> Self
+    where
+        C: FnOnce() -> ControllerBox,
+    {
+        if cond {
+            self.controllers.insert(id, controller());
+        }
+        self
+    }
+
+    /// Builds `self`.
+    /// # Parameters
+    /// - `font_map`,
+    /// - `window_size`
+    /// # Panics
+    /// When `map` isn't set.
+    /// # Returns
+    /// [`GameState`]
+    #[must_use]
+    #[inline]
+    pub fn build(self, font_map: Arc<FontMap>, window_size: Vec2) -> GameState {
+        let map = self.map.unwrap();
+        let mut camera = Camera::default();
+        camera.update_projection(window_size);
+
+        GameState {
+            map,
+            gui: self.gui,
+            controllers: self.controllers,
+            camera,
+            audio_manager: AudioManager::new(AudioManagerSettings::default()).unwrap(),
+            text_handler: TextHandler::new(font_map),
+            for_deletion: Vec::default(),
+        }
     }
 }
 

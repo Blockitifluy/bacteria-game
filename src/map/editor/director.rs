@@ -22,10 +22,10 @@ use crate::{
 /// # Returns
 /// Director editor
 #[must_use]
-pub fn create_director() -> Director {
+pub fn create_director() -> Box<Director> {
     let start_pos = Vec2::zero();
 
-    Director {
+    Box::new(Director {
         max_speed: 2.0,
         acceleration: 1.0,
         move_dir: MoveDir::default(),
@@ -33,7 +33,7 @@ pub fn create_director() -> Director {
         position: start_pos,
         brush_id: tile::def::NONE,
         current_speed: 0.0,
-    }
+    })
 }
 
 /// Director ID
