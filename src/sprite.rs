@@ -158,7 +158,7 @@ impl Directional for Sprite {
 }
 
 impl Drawable for Sprite {
-    fn draw(&self, shader: &Shader) {
+    fn draw(&self, shader: &Shader, (): ()) {
         shader.use_prog();
         shader.set_uniform(c"z_index", &self.z_index);
 

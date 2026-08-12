@@ -58,7 +58,7 @@ impl UDim {
     /// `self` scaled on the viewport.
     #[must_use]
     pub const fn absolute_axis_viewport(&self, screen_axis: f32) -> f32 {
-        screen_axis + self.offset as f32 / screen_axis
+        self.scale + self.offset as f32 / screen_axis
     }
 }
 
@@ -177,10 +177,11 @@ impl UDim2 {
 
     /// `self` scaled on the viewport.
     #[must_use]
-    pub fn absolute_size_viewport(&self, screen_size: UVec2) -> Vec2 {
-        let abs: Vec2 = self.absolute_size(screen_size).into();
-
-        abs / Vec2::from(screen_size)
+    pub const fn absolute_size_viewport(&self, screen_size: UVec2) -> Vec2 {
+        Vec2 {
+            x: self.x.absolute_axis_viewport(screen_size.x as f32),
+            y: self.y.absolute_axis_viewport(screen_size.y as f32),
+        }
     }
 }
 

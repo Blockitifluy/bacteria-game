@@ -25,16 +25,127 @@ pub struct CharFont {
 /// A hashmap with keys [`char`] and character glyphs ([`CharFont`]) as values.
 pub type FontMap = HashMap<char, CharFont>;
 
+/// Builder for [`Text`].
+#[derive(Clone)]
+pub struct TextBuilder {
+    text: String,
+    pos: Vec2,
+    scale: f32,
+    color: Rgb<f32>,
+}
+
+impl TextBuilder {
+    /// Creates a new builder with [`Default`] field values.
+    #[must_use]
+    #[inline]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets the text to `t`.
+    #[must_use]
+    #[inline]
+    pub fn text(mut self, t: String) -> Self {
+        self.text = t;
+        self
+    }
+
+    /// Sets the position to `p`.
+    #[must_use]
+    #[inline]
+    pub const fn pos(mut self, p: Vec2) -> Self {
+        self.pos = p;
+        self
+    }
+
+    /// Sets the position to `x` and `y`.
+    #[must_use]
+    #[inline]
+    pub const fn xy(self, x: f32, y: f32) -> Self {
+        self.pos(Vec2::new(x, y))
+    }
+
+    /// Sets the scale to `s`.
+    #[must_use]
+    #[inline]
+    pub const fn scale(mut self, s: f32) -> Self {
+        self.scale = s;
+        self
+    }
+
+    /// Sets the color to `c`.
+    #[must_use]
+    #[inline]
+    pub const fn color(mut self, c: Rgb<f32>) -> Self {
+        self.color = c;
+        self
+    }
+
+    /// Sets the rgb to `r`, `g` and `b`.
+    #[must_use]
+    #[inline]
+    pub fn rgb(self, r: f32, g: f32, b: f32) -> Self {
+        self.color(Rgb::new(r, g, b))
+    }
+
+    /// Creates [`Text`] from `self`.
+    #[must_use]
+    #[inline]
+    pub fn to_text<'a>(&self, font_map: &'a FontMap) -> Text<'a> {
+        Text::new(
+            self.text.clone(),
+            self.pos,
+            self.scale,
+            self.color,
+            font_map,
+        )
+    }
+
+    /// Adds `self` to `hander` with a `handle`.
+    #[inline]
+    pub fn add<'a>(&self, handler: &'a mut TextHandler<'a>, handle: TextHandle) {
+        handler.new_text(handle, self.text.clone(), self.scale, self.pos, self.color);
+    }
+}
+
+impl Default for TextBuilder {
+    fn default() -> Self {
+        Self {
+            text: String::new(),
+            scale: 1.0,
+            pos: Vec2::zero(),
+            color: Rgb::new(1.0, 1.0, 1.0),
+        }
+    }
+}
+
+/// This declares the scale and color of the text.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct TextProp {
+    /// Text scale
+    pub scale: f32,
+    /// Color
+    pub color: Rgb<f32>,
+}
+
+impl Default for TextProp {
+    fn default() -> Self {
+        Self {
+            scale: 1.0,
+            color: Rgb::new(1.0, 1.0, 1.0),
+        }
+    }
+}
+
 /// Text shown on a window
+#[derive(Clone)]
 pub struct Text<'a> {
     /// The text shown
     pub text: String,
     /// Position of the text
     pub pos: Vec2,
-    /// Scale of the text
-    pub scale: f32,
-    /// Color
-    pub color: Rgb<f32>,
+    /// The propetry of the text. See [`TextProp`] for more.
+    pub text_prop: TextProp,
 
     font_map: &'a FontMap,
     vao: u32,
@@ -62,8 +173,7 @@ impl<'a> Text<'a> {
         let mut text = Self {
             text,
             pos,
-            scale,
-            color,
+            text_prop: TextProp { scale, color },
             font_map,
             vao: 0,
             vbo: 0,
@@ -112,52 +222,16 @@ impl<'a> Text<'a> {
 }
 
 impl Drawable for Text<'_> {
-    fn draw(&self, shader: &Shader) {
-        shader.use_prog();
-        shader.set_uniform(c"text_color", &self.color);
-
-        let mut x = self.pos.x;
-        unsafe {
-            gl::ActiveTexture(gl::TEXTURE0);
-            gl::BindVertexArray(self.vao);
-
-            for c in self.text.chars() {
-                let Some(ch) = self.font_map.get(&c) else {
-                    continue;
-                };
-
-                let x_pos = (ch.bearing.x as f32).mul_add(self.scale, x);
-                let y_pos = ((ch.size.y - ch.bearing.y) as f32).mul_add(-self.scale, self.pos.y);
-
-                let w = ch.size.x as f32 * self.scale;
-                let h = ch.size.y as f32 * self.scale;
-
-                let vertices = [
-                    Vec4::new(x_pos, y_pos + h, 0.0, 0.0),
-                    Vec4::new(x_pos, y_pos, 0.0, 1.0),
-                    Vec4::new(x_pos + w, y_pos, 1.0, 1.0),
-                    Vec4::new(x_pos, y_pos + h, 0.0, 0.0),
-                    Vec4::new(x_pos + w, y_pos, 1.0, 1.0),
-                    Vec4::new(x_pos + w, y_pos + h, 1.0, 0.0),
-                ];
-                gl::BindTexture(gl::TEXTURE_2D, ch.texture.0);
-                gl::BindBuffer(gl::ARRAY_BUFFER, self.vbo);
-                gl::BufferSubData(
-                    gl::ARRAY_BUFFER,
-                    0,
-                    size_of_val(&vertices).cast_signed(),
-                    vertices.as_ptr().cast(),
-                );
-                gl::BindBuffer(gl::ARRAY_BUFFER, 0);
-
-                gl::DrawArrays(gl::TRIANGLES, 0, 6);
-
-                x = ((ch.advance >> 6) as f32).mul_add(self.scale, x);
-            }
-
-            gl::BindVertexArray(0);
-            gl::BindTexture(gl::TEXTURE_2D, 0);
-        }
+    fn draw(&self, shader: &Shader, (): ()) {
+        render_text(
+            shader,
+            &self.text,
+            self.pos,
+            &self.text_prop,
+            self.font_map,
+            self.vao,
+            self.vbo,
+        );
     }
 }
 
@@ -167,6 +241,71 @@ impl Drop for Text<'_> {
             gl::DeleteVertexArrays(1, &raw const self.vao);
             gl::DeleteBuffers(1, &raw const self.vbo);
         }
+    }
+}
+
+/// Renders text on a screen.
+/// # Parameters
+/// - `shader`: the text shader,
+/// - `text`: the rendered text,
+/// - `pos`: the pixel position,
+/// - `prop`: the propetries of text,
+/// - `font_map`,
+/// - `vao`: Vertex Array Object,
+/// - `vbo`: Vertex Buffer Object
+pub fn render_text(
+    shader: &Shader,
+    text: &str,
+    pos: Vec2,
+    prop: &TextProp,
+    font_map: &FontMap,
+    vao: u32,
+    vbo: u32,
+) {
+    shader.use_prog();
+    shader.set_uniform(c"text_color", &prop.color);
+
+    let mut x = pos.x;
+    unsafe {
+        gl::ActiveTexture(gl::TEXTURE0);
+        gl::BindVertexArray(vao);
+
+        for c in text.chars() {
+            let Some(ch) = font_map.get(&c) else {
+                continue;
+            };
+
+            let x_pos = (ch.bearing.x as f32).mul_add(prop.scale, x);
+            let y_pos = ((ch.size.y - ch.bearing.y) as f32).mul_add(-prop.scale, pos.y);
+
+            let w = ch.size.x as f32 * prop.scale;
+            let h = ch.size.y as f32 * prop.scale;
+
+            let vertices = [
+                Vec4::new(x_pos, y_pos + h, 0.0, 0.0),
+                Vec4::new(x_pos, y_pos, 0.0, 1.0),
+                Vec4::new(x_pos + w, y_pos, 1.0, 1.0),
+                Vec4::new(x_pos, y_pos + h, 0.0, 0.0),
+                Vec4::new(x_pos + w, y_pos, 1.0, 1.0),
+                Vec4::new(x_pos + w, y_pos + h, 1.0, 0.0),
+            ];
+            gl::BindTexture(gl::TEXTURE_2D, ch.texture.0);
+            gl::BindBuffer(gl::ARRAY_BUFFER, vbo);
+            gl::BufferSubData(
+                gl::ARRAY_BUFFER,
+                0,
+                size_of_val(&vertices).cast_signed(),
+                vertices.as_ptr().cast(),
+            );
+            gl::BindBuffer(gl::ARRAY_BUFFER, 0);
+
+            gl::DrawArrays(gl::TRIANGLES, 0, 6);
+
+            x = ((ch.advance >> 6) as f32).mul_add(prop.scale, x);
+        }
+
+        gl::BindVertexArray(0);
+        gl::BindTexture(gl::TEXTURE_2D, 0);
     }
 }
 
@@ -258,11 +397,12 @@ impl<'a> TextHandler<'a> {
         &'a mut self,
         handle: TextHandle,
         text: String,
+        scale: f32,
         pos: Vec2,
         color: Rgb<f32>,
     ) -> Option<&'a mut Text<'a>> {
         if let Entry::Vacant(e) = self.texts.entry(handle) {
-            let text = Text::new(text, pos, 1.0, color, self.font_map);
+            let text = Text::new(text, pos, scale, color, self.font_map);
             Some(e.insert(text))
         } else {
             None
@@ -275,16 +415,23 @@ impl<'a> TextHandler<'a> {
     /// - `text`: the inital text,
     /// - `pos`: pixel position,
     /// - `color`: text color
-    pub fn new_text(&'a mut self, handle: TextHandle, text: String, pos: Vec2, color: Rgb<f32>) {
-        self.new_text_mut(handle, text, pos, color);
+    pub fn new_text(
+        &'a mut self,
+        handle: TextHandle,
+        text: String,
+        scale: f32,
+        pos: Vec2,
+        color: Rgb<f32>,
+    ) {
+        self.new_text_mut(handle, text, scale, pos, color);
     }
 }
 
 impl Drawable for TextHandler<'_> {
-    fn draw(&self, shader: &Shader) {
+    fn draw(&self, shader: &Shader, (): ()) {
         shader.use_prog();
         for text in self.texts.values() {
-            text.draw(shader);
+            text.draw(shader, ());
         }
     }
 }

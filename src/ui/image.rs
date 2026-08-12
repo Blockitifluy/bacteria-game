@@ -1,46 +1,34 @@
-//! A UI Image.
+//! A UI image.
 use crate::{
-    graphics::{Shader, Texture, UIDrawable},
-    ui::UDim2,
+    graphics::{Drawable, Shader, Texture},
+    ui::{UDim2, UITexture, UITransform},
 };
 use std::{ptr, sync::Arc};
 use ultraviolet::{UVec2, Vec2};
 
 /// A UI image
+#[derive(Debug)]
 pub struct Image {
-    /// Position of frame
-    pub position: UDim2,
-    /// Size of frame
-    pub size: UDim2,
-    /// Z index
-    pub z_index: f32,
+    pub(super) position: UDim2,
+    pub(super) size: UDim2,
+    pub(super) z_index: f32,
+    /// UI Texture
+    pub texture: Arc<Texture>,
 
-    texture: Arc<Texture>,
-    vao: u32,
-    vbo: u32,
-    ebo: u32,
+    pub(super) vao: u32,
+    pub(super) vbo: u32,
+    pub(super) ebo: u32,
 }
 
 impl Image {
-    /// Creates
+    /// The builder for `self`.
     #[must_use]
-    pub fn new(position: UDim2, size: UDim2, z_index: f32, texture: Arc<Texture>) -> Self {
-        let mut frame = Self {
-            position,
-            size,
-            texture,
-            z_index,
-
-            vao: 0,
-            vbo: 0,
-            ebo: 0,
-        };
-
-        frame.gen_buffers();
-        frame
+    #[inline]
+    pub fn builder() -> ImageBuilder {
+        ImageBuilder::new()
     }
 
-    fn gen_buffers(&mut self) {
+    pub(super) fn gen_buffers(&mut self) {
         const INDICES: [u32; 6] = [0, 1, 3, 1, 2, 3];
 
         unsafe {
@@ -95,13 +83,13 @@ impl Image {
     }
 }
 
-impl UIDrawable for Image {
+impl Drawable<UVec2> for Image {
     fn draw(&self, shader: &Shader, screen_size: UVec2) {
         shader.use_prog();
         shader.set_uniform(c"z_index", &self.z_index);
 
-        let abs_pos = self.position.absolute_size_viewport(screen_size);
-        let abs_size = self.size.absolute_size_viewport(screen_size);
+        let abs_pos: Vec2 = self.position.absolute_size(screen_size).into();
+        let abs_size: Vec2 = self.size.absolute_size(screen_size).into();
 
         let abs_corn = abs_pos + abs_size;
 
@@ -139,6 +127,138 @@ impl Drop for Image {
             gl::DeleteBuffers(1, &raw const self.ebo);
             gl::DeleteBuffers(1, &raw const self.vbo);
             gl::DeleteVertexArrays(1, &raw const self.vbo);
+        }
+    }
+}
+
+impl UITransform for Image {
+    fn position(&self) -> UDim2 {
+        self.position
+    }
+    fn size(&self) -> UDim2 {
+        self.size
+    }
+    fn z_index(&self) -> f32 {
+        self.z_index
+    }
+
+    fn set_position(&mut self, p: UDim2) {
+        self.position = p;
+    }
+    fn set_size(&mut self, size: UDim2) {
+        self.size = size;
+    }
+    fn set_z_index(&mut self, z: f32) {
+        self.z_index = z;
+    }
+}
+
+impl UITexture for Image {
+    fn texture(&self) -> &Arc<Texture> {
+        &self.texture
+    }
+    fn set_texture(&mut self, texture: Arc<Texture>) {
+        self.texture = texture;
+    }
+}
+
+/// Builder for [`Image`].
+pub struct ImageBuilder {
+    position: UDim2,
+    size: UDim2,
+    z_index: f32,
+    texture: Option<Arc<Texture>>,
+}
+
+impl ImageBuilder {
+    /// Creates a new builder.
+    #[inline]
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets position to `p`.
+    #[must_use]
+    #[inline]
+    pub const fn pos(mut self, p: UDim2) -> Self {
+        self.position = p;
+        self
+    }
+
+    /// Sets size to `s`.
+    #[must_use]
+    #[inline]
+    pub const fn size(mut self, s: UDim2) -> Self {
+        self.size = s;
+        self
+    }
+
+    /// Sets z index to `z`.
+    #[must_use]
+    #[inline]
+    pub const fn z_index(mut self, z: f32) -> Self {
+        self.z_index = z;
+        self
+    }
+
+    /// Sets texture to `t`.
+    #[must_use]
+    #[inline]
+    pub fn texture(mut self, t: Arc<Texture>) -> Self {
+        self.texture = Some(t);
+        self
+    }
+
+    /// Removes texture.
+    #[must_use]
+    #[inline]
+    pub fn remove_texture(mut self) -> Self {
+        self.texture = None;
+        self
+    }
+
+    /// Builds `self` to an [`Image`].
+    /// # Returns
+    /// The [`Image`], returns [`None`] when `texture` isn't set.
+    #[must_use]
+    pub fn build(&self) -> Option<Image> {
+        self.texture.as_ref().map(|texture| {
+            let mut image = Image {
+                position: self.position,
+                size: self.size,
+                texture: texture.clone(),
+                z_index: self.z_index,
+
+                vao: 0,
+                vbo: 0,
+                ebo: 0,
+            };
+
+            image.gen_buffers();
+            image
+        })
+    }
+
+    /// Shorthand to `self.build().unwrap()`.
+    /// See more at [`Self::build`].
+    /// # Panics
+    /// Panics when the texture isn't set.
+    /// # Returns
+    /// [`Image`]
+    #[must_use]
+    pub fn build_u(&self) -> Image {
+        self.build().unwrap()
+    }
+}
+
+impl Default for ImageBuilder {
+    fn default() -> Self {
+        Self {
+            position: UDim2::default(),
+            size: UDim2::default(),
+            z_index: 0.0,
+            texture: None,
         }
     }
 }

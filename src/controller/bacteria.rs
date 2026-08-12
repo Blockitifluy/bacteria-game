@@ -154,7 +154,7 @@ impl HealthController for BacteriaController {
 }
 
 impl Drawable for BacteriaController {
-    fn draw(&self, shader: &crate::graphics::Shader) {
-        self.sprite.draw(shader);
+    fn draw(&self, shader: &crate::graphics::Shader, (): ()) {
+        self.sprite.draw(shader, ());
     }
 }

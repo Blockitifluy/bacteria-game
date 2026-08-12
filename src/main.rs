@@ -1,3 +1,4 @@
+#![windows_subsystem = "windows"]
 #![doc = include_str!("../README.md")]
 #![warn(
     clippy::complexity,
@@ -32,7 +33,6 @@ use std::{
 use clap::Parser;
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 use kira::{AudioManager, AudioManagerSettings, sound::static_sound::StaticSoundData};
-use prisma::Rgb;
 use ultraviolet::{UVec2, Vec2};
 
 use crate::{
@@ -43,8 +43,8 @@ use crate::{
     },
     game::{GameContext, GameShader, GameState},
     graphics::{
-        Drawable, UIDrawable,
-        text::{FontMap, TextHandle, TextHandler},
+        Drawable,
+        text::{FontMap, TextBuilder, TextHandle, TextHandler},
         texture::Texture,
     },
     init::{init_freetype, init_glfw},
@@ -53,7 +53,7 @@ use crate::{
         loader::{export_map, load_map, load_map_from_file},
     },
     tile::{atlas::Atlas, def::load_atlas},
-    ui::{UDim2, image::Image},
+    ui::{UDim2, image::Image, label::Label},
 };
 use bacteria_derive::{load_sounds_macro, load_textures_macro};
 
@@ -76,14 +76,17 @@ pub mod raycast;
 pub mod sprite;
 /// User interface
 pub mod ui {
+    pub use lib::*;
     pub use udim::*;
 
     pub mod image;
+    pub mod label;
+    mod lib;
     mod udim;
 }
 /// Module related to rendering graphics.
 pub mod graphics {
-    pub use drawable::{Drawable, UIDrawable};
+    pub use drawable::Drawable;
     pub use shader::Shader;
     pub use texture::Texture;
 
@@ -223,20 +226,38 @@ enum GameMode {
     Editor,
 }
 
-fn load_text(game_state: &mut GameState) {
-    borrow_dodge!(&raw mut game_state.text_handler).new_text(
+fn load_text(game_state: &mut GameState, gamemode: GameMode) {
+    TextBuilder::new().xy(0.0, 50.0).rgb(0.0, 0.8, 1.0).add(
+        borrow_dodge!(&raw mut game_state.text_handler),
         TextHandle::FPSMin,
-        String::new(),
-        Vec2::new(0.0, 50.0),
-        Rgb::new(0.0, 0.8, 1.0),
     );
 
-    borrow_dodge!(&raw mut game_state.text_handler).new_text(
+    TextBuilder::new().xy(0.0, 0.0).rgb(0.5, 0.8, 0.2).add(
+        borrow_dodge!(&raw mut game_state.text_handler),
         TextHandle::FPS,
-        String::new(),
-        Vec2::new(0.0, 0.0),
-        Rgb::new(0.5, 0.8, 0.2),
     );
+
+    if gamemode != GameMode::Editor {
+        return;
+    }
+
+    TextBuilder::new()
+        .text("Brush ID: 0".to_owned())
+        .xy(500.0, 0.0)
+        .rgb(0.7, 0.0, 0.0)
+        .add(
+            borrow_dodge!(&raw mut game_state.text_handler),
+            TextHandle::TileBrush,
+        );
+
+    TextBuilder::new()
+        .text("Brush".to_owned())
+        .xy(500.0, 50.0)
+        .rgb(0.7, 0.0, 0.0)
+        .add(
+            borrow_dodge!(&raw mut game_state.text_handler),
+            TextHandle::DirectorMode,
+        );
 }
 
 fn save_map_to_file(map: &map::Map) -> Result<(), Box<dyn Error>> {
@@ -278,9 +299,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("loading textures");
     let texture_map = load_textures();
 
-    // Loading textures
-    let atlas_texture = texture_map["ship_atlas"].clone();
-    let atlas = Arc::new(load_atlas(atlas_texture));
+    let atlas = Arc::new(load_atlas(texture_map["ship_atlas"].clone()));
 
     let gamemode = if args.editor {
         GameMode::Editor
@@ -300,7 +319,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
     let mut fps_min = f32::INFINITY;
-    load_text(&mut game_state);
+    load_text(&mut game_state, gamemode);
     game_state.map.update_lighting(false);
 
     let GameShader {
@@ -311,30 +330,23 @@ fn main() -> Result<(), Box<dyn Error>> {
     } = GameShader::new()?;
 
     if gamemode == GameMode::Editor {
-        borrow_dodge!(&raw mut game_state.text_handler).new_text(
-            TextHandle::TileBrush,
-            "Brush ID: 0".to_owned(),
-            Vec2::new(500.0, 0.0),
-            Rgb::new(0.7, 0.0, 0.0),
-        );
-
-        borrow_dodge!(&raw mut game_state.text_handler).new_text(
-            TextHandle::DirectorMode,
-            "Brush".to_owned(),
-            Vec2::new(500.0, 50.0),
-            Rgb::new(0.7, 0.0, 0.0),
-        );
-
         tilemap_shader.use_prog();
         tilemap_shader.set_uniform(c"flat_light", &true);
     }
 
-    let frame = Image::new(
-        UDim2::from_scale(0.1, 0.1),
-        UDim2::from_offset(200, 200),
-        0.0,
-        texture_map["ui_frame"].clone(),
-    );
+    let frame = Image::builder()
+        .size(UDim2::from_offset(100, 100))
+        .pos(UDim2::from_offset(200, 200))
+        .texture(texture_map["ui_frame"].clone())
+        .build_u();
+
+    let label = Label::builder()
+        .size(UDim2::from_scale(0.1, 0.1))
+        .pos(UDim2::from_scale(0.2, 0.05))
+        .texture(texture_map["ui_frame"].clone())
+        .text("test")
+        .text_scale(1.5)
+        .build_u();
 
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
@@ -362,7 +374,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         tilemap_shader.use_prog();
         tilemap_shader.set_uniform(c"view", &game_state.camera.view);
         tilemap_shader.set_uniform(c"proj", &projection);
-        game_state.map.tile_manager.draw(&tilemap_shader);
+
+        game_state.map.tile_manager.draw(&tilemap_shader, ());
 
         sprite_shader.use_prog();
         sprite_shader.set_uniform(c"view", &game_state.camera.view);
@@ -371,7 +384,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let state_ptr = &raw mut game_state;
         for controller in game_state.get_controllers_mut() {
             controller.update(&game_context, borrow_dodge!(state_ptr)); // Don't worry it's safe
-            controller.draw(&sprite_shader);
+            controller.draw(&sprite_shader, ());
         }
 
         unsafe {
@@ -392,11 +405,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
 
         ui_shader.use_prog();
-        ui_shader.set_uniform(c"projection", &game_state.camera.projection());
+        ui_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
         frame.draw(&ui_shader, game_context.window_size);
+        label.draw(
+            &ui_shader,
+            (game_context.window_size, &text_shader, &font_map),
+        );
 
         game_state.map.update_lighting(false);
-        game_state.text_handler.draw(&text_shader);
+        game_state.text_handler.draw(&text_shader, ());
 
         last_time = game_context.current_time;
         game_state.clear_deletions();

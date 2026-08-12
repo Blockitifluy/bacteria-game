@@ -272,7 +272,7 @@ impl TileManager {
 }
 
 impl Drawable for TileManager {
-    fn draw(&self, shader: &crate::graphics::Shader) {
+    fn draw(&self, shader: &crate::graphics::Shader, (): ()) {
         shader.use_prog();
 
         unsafe {

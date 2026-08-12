@@ -4,7 +4,7 @@
 use std::mem::offset_of;
 
 use crate::graphics::Shader;
-use ultraviolet::{UVec2, Vec2};
+use ultraviolet::Vec2;
 
 /// Vertices of a square mesh.
 #[must_use]
@@ -127,18 +127,9 @@ impl Default for Vertex {
 }
 
 /// Used for drawing an object using a shader.
-pub trait Drawable {
+pub trait Drawable<P = ()> {
     /// Draws `self` using the provided [`Shader`].
     /// # Parameters
     /// - `shader`: the shader program
-    fn draw(&self, shader: &Shader);
-}
-
-/// Used for drawing a UI element using a shader.
-pub trait UIDrawable {
-    /// Draws `self` using the provided [`Shader`].
-    /// # Parameters
-    /// - `shader`: the shader program,
-    /// - `screen_size`: the current size of the screen.
-    fn draw(&self, shader: &Shader, screen_size: UVec2);
+    fn draw(&self, shader: &Shader, p: P);
 }

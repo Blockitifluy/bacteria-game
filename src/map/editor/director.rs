@@ -241,5 +241,5 @@ impl HealthController for Director {
 }
 
 impl Drawable for Director {
-    fn draw(&self, _: &crate::graphics::Shader) {}
+    fn draw(&self, _: &crate::graphics::Shader, (): ()) {}
 }
