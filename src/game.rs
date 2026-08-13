@@ -6,28 +6,70 @@
 use std::{
     collections::{HashMap, hash_map},
     io::{Write, stdout},
+    sync::Arc,
 };
 
 use glfw::WindowEvent;
 use kira::{
-    AudioManager,
+    AudioManager, AudioManagerSettings,
     sound::static_sound::{StaticSoundData, StaticSoundHandle},
 };
 use ultraviolet::{Mat4, UVec2, Vec2, Vec4};
 
 use crate::{
+    Args,
     controller::{Controller, ControllerID, player::Camera},
     graphics::{
         Shader,
-        shader::{compile_sprite_shader, compile_text_shader, compile_tilemap_shader},
-        text::TextHandler,
+        shader::{
+            compile_sprite_shader, compile_text_shader, compile_tilemap_shader, compile_ui_shader,
+        },
+        text::{FontMap, TextHandler},
     },
     map,
+    ui::UIType,
 };
 
-/// The current context of the game.
-///
-/// Shouldn't be changed by a [`Controller`].
+/// The current mode the game is in this includes:
+/// - `Main`: the standard gameplay,
+/// - `Editor`: the map editor
+#[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
+pub enum GameMode {
+    /// Standard Gameplay
+    #[default]
+    Main,
+    /// Map Editor
+    Editor,
+}
+
+impl GameMode {
+    /// Gets the mode based on the programs arguements
+    /// # Parameters
+    /// - `args`: the incoming arguements
+    /// # Returns
+    /// `self`
+    #[must_use]
+    pub const fn mode_from_args(args: &Args) -> Self {
+        if args.editor {
+            Self::Editor
+        } else {
+            Self::Main
+        }
+    }
+
+    /// Is tile lighting turned off in this gamemode by default.
+    /// # Parameters
+    /// `false` if tile lighting is enabled
+    #[must_use]
+    pub const fn fullbright(self) -> bool {
+        match self {
+            Self::Main => false,
+            Self::Editor => true,
+        }
+    }
+}
+
+/// The current context of the game. Shouldn't be changed by a [`Controller`].
 #[derive(Debug, Default)]
 pub struct GameContext {
     /// The mouse position in screen space.
@@ -44,6 +86,8 @@ pub struct GameContext {
     pub window_size: UVec2,
     /// All the audio that can be played.
     pub sound_data: HashMap<&'static str, StaticSoundData>,
+    /// Font Map
+    pub font_map: Arc<FontMap>,
 }
 
 impl GameContext {
@@ -106,7 +150,7 @@ pub type ControllerBox = Box<dyn Controller + 'static>;
 /// The current state of the game.
 ///
 /// Can be changed by a [`Controller`].
-pub struct GameState<'a> {
+pub struct GameState {
     /// Game map
     pub map: map::Map,
     /// The main game camera.
@@ -114,7 +158,9 @@ pub struct GameState<'a> {
     /// The audio manager
     pub audio_manager: AudioManager,
     /// Handles text
-    pub text_handler: TextHandler<'a>,
+    pub text_handler: TextHandler,
+    /// Has all UIs drawn
+    pub gui: HashMap<u32, UIType>,
     /// A hash map to [`Sprite`]s.
     /// # Examples
     /// To get a reference or mutable reference, use the following:
@@ -139,30 +185,11 @@ pub struct GameState<'a> {
     for_deletion: Vec<ControllerID>,
 }
 
-impl<'a> GameState<'a> {
-    /// Creates a new [`GameState`].
-    /// # Parameters
-    /// - `manager`: tile manager,
-    /// - `controllers`: a hashmap of controllers,
-    /// - `camera`: a 3D game camera
-    /// # Returns
-    /// `self`
+impl GameState {
+    /// Returns the builder for [`GameState`].
     #[must_use]
-    pub fn new(
-        map: map::Map,
-        controllers: HashMap<ControllerID, ControllerBox>,
-        camera: Camera,
-        audio_manager: AudioManager,
-        text_handler: TextHandler<'a>,
-    ) -> Self {
-        Self {
-            map,
-            controllers,
-            camera,
-            audio_manager,
-            for_deletion: Vec::new(),
-            text_handler,
-        }
+    pub fn build() -> GameStateBuilder {
+        GameStateBuilder::new()
     }
 
     /// Gets every controller as a mutable reference.
@@ -238,7 +265,7 @@ impl<'a> GameState<'a> {
     }
 }
 
-impl GameState<'_> {
+impl GameState {
     /// Plays audio `name`.
     /// # Parameters
     /// - `context`: game context,
@@ -260,6 +287,96 @@ impl GameState<'_> {
     }
 }
 
+/// Builder for [`GameState`].
+#[derive(Default)]
+pub struct GameStateBuilder {
+    map: Option<map::Map>,
+    gui: HashMap<u32, UIType>,
+    controllers: HashMap<ControllerID, ControllerBox>,
+    gamemode: GameMode,
+}
+
+impl GameStateBuilder {
+    #[doc(hidden)]
+    #[must_use]
+    #[inline]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    #[inline]
+    pub fn map(mut self, map: map::Map) -> Self {
+        self.map = Some(map);
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    #[inline]
+    pub fn add_ui(mut self, id: u32, ui: UIType) -> Self {
+        self.gui.insert(id, ui);
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    #[inline]
+    pub const fn gamemode(mut self, mode: GameMode) -> Self {
+        self.gamemode = mode;
+        self
+    }
+
+    /// Adds a controller conditionally based on `cond`.
+    /// # Parameters
+    /// - `cond`: if `true` then calls `controller`,
+    /// - `id`: the UI identifier,
+    /// - `controller`: a closure returns a boxed controller
+    #[must_use]
+    #[inline]
+    pub fn add_controller_mode<C>(
+        mut self,
+        target: GameMode,
+        id: ControllerID,
+        controller: C,
+    ) -> Self
+    where
+        C: FnOnce() -> ControllerBox,
+    {
+        if target == self.gamemode {
+            self.controllers.insert(id, controller());
+        }
+        self
+    }
+
+    /// Builds `self`.
+    /// # Parameters
+    /// - `font_map`,
+    /// - `window_size`
+    /// # Panics
+    /// When `map` isn't set.
+    /// # Returns
+    /// [`GameState`]
+    #[must_use]
+    #[inline]
+    pub fn build(self, font_map: Arc<FontMap>, window_size: Vec2) -> GameState {
+        let map = self.map.unwrap();
+        let mut camera = Camera::default();
+        camera.update_projection(window_size);
+
+        GameState {
+            map,
+            gui: self.gui,
+            controllers: self.controllers,
+            camera,
+            audio_manager: AudioManager::new(AudioManagerSettings::default()).unwrap(),
+            text_handler: TextHandler::new(font_map),
+            for_deletion: Vec::default(),
+        }
+    }
+}
+
 /// Shader programs used for the game.
 pub struct GameShader {
     /// Shader used to draw sprites.
@@ -268,6 +385,8 @@ pub struct GameShader {
     pub tilemap: Shader,
     /// Shader used to draw text.
     pub text: Shader,
+    /// Shader used to draw user interfaces.
+    pub ui: Shader,
 }
 
 impl GameShader {
@@ -288,10 +407,14 @@ impl GameShader {
         println!("\n text shader:");
         let text = compile_text_shader()?;
 
+        println!("\n ui shader:");
+        let ui = compile_ui_shader()?;
+
         Ok(Self {
             sprite,
             tilemap,
             text,
+            ui,
         })
     }
 }

@@ -21,7 +21,7 @@ use ultraviolet::{Mat4, Vec2, Vec3, projection::orthographic_gl};
 /// # Returns
 /// The player controller
 #[must_use]
-pub fn create_player(texture: Arc<Texture>) -> PlayerController {
+pub fn create_player(texture: Arc<Texture>) -> Box<PlayerController> {
     let start_pos = Vec2::new(1.0, 0.5);
 
     let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.125);
@@ -31,7 +31,7 @@ pub fn create_player(texture: Arc<Texture>) -> PlayerController {
     sprite.z_index = 1;
     sprite.position = start_pos;
 
-    PlayerController {
+    Box::new(PlayerController {
         max_speed: 1.0,
         current_speed: 0.0,
         acceleration: 1.5,
@@ -42,7 +42,7 @@ pub fn create_player(texture: Arc<Texture>) -> PlayerController {
         sprite,
         hitbox,
         move_dir: MoveDir::default(),
-    }
+    })
 }
 
 /// The camera
@@ -231,7 +231,7 @@ impl HealthController for PlayerController {
 }
 
 impl Drawable for PlayerController {
-    fn draw(&self, shader: &crate::graphics::Shader) {
-        self.sprite.draw(shader);
+    fn draw(&self, shader: &crate::graphics::Shader, (): ()) {
+        self.sprite.draw(shader, ());
     }
 }

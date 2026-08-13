@@ -21,7 +21,7 @@ use crate::{
 /// # Returns
 /// The bacteria controller
 #[must_use]
-pub fn create_bacteria(texture: Arc<Texture>) -> BacteriaController {
+pub fn create_bacteria(texture: Arc<Texture>) -> Box<BacteriaController> {
     let start_pos = Vec2::new(-0.5, 0.0);
 
     let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.2);
@@ -31,7 +31,7 @@ pub fn create_bacteria(texture: Arc<Texture>) -> BacteriaController {
     sprite.z_index = 1;
     sprite.scale = Vec2::new(0.3, 0.3);
 
-    BacteriaController {
+    Box::new(BacteriaController {
         max_speed: 0.8,
         current_speed: 0.0,
         acceleration: 1.5,
@@ -44,7 +44,7 @@ pub fn create_bacteria(texture: Arc<Texture>) -> BacteriaController {
         hitbox,
         path: None,
         move_to: None,
-    }
+    })
 }
 
 /// Controls the player sprite.
@@ -154,7 +154,7 @@ impl HealthController for BacteriaController {
 }
 
 impl Drawable for BacteriaController {
-    fn draw(&self, shader: &crate::graphics::Shader) {
-        self.sprite.draw(shader);
+    fn draw(&self, shader: &crate::graphics::Shader, (): ()) {
+        self.sprite.draw(shader, ());
     }
 }

@@ -127,9 +127,9 @@ impl Default for Vertex {
 }
 
 /// Used for drawing an object using a shader.
-pub trait Drawable {
+pub trait Drawable<P = ()> {
     /// Draws `self` using the provided [`Shader`].
     /// # Parameters
     /// - `shader`: the shader program
-    fn draw(&self, shader: &Shader);
+    fn draw(&self, shader: &Shader, p: P);
 }

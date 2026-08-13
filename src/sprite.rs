@@ -158,19 +158,18 @@ impl Directional for Sprite {
 }
 
 impl Drawable for Sprite {
-    fn draw(&self, shader: &Shader) {
+    fn draw(&self, shader: &Shader, (): ()) {
+        shader.use_prog();
+        shader.set_uniform(c"z_index", &self.z_index);
+
+        let scale = Vec3::new(self.scale.x, self.scale.y, 1.0);
+        let transformation = Mat4::from_translation(self.position.xyz())
+            * Mat4::from_rotation_z(self.rotation)
+            * Mat4::from_nonuniform_scale(scale);
+        shader.set_uniform(c"model", &transformation);
+        shader.set_uniform(c"light_color", &self.light_color);
+
         unsafe {
-            shader.use_prog();
-
-            shader.set_uniform(c"z_index", &self.z_index);
-
-            let scale = Vec3::new(self.scale.x, self.scale.y, 1.0);
-            let transformation = Mat4::from_translation(self.position.xyz())
-                * Mat4::from_rotation_z(self.rotation)
-                * Mat4::from_nonuniform_scale(scale);
-            shader.set_uniform(c"model", &transformation);
-            shader.set_uniform(c"light_color", &self.light_color);
-
             gl::ActiveTexture(gl::TEXTURE0);
             gl::BindTexture(gl::TEXTURE_2D, self.texture.0);
 
