@@ -33,6 +33,7 @@ use std::{
 use clap::Parser;
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 use kira::sound::static_sound::StaticSoundData;
+use prisma::Rgb;
 use ultraviolet::{UVec2, Vec2};
 
 use crate::{
@@ -49,7 +50,7 @@ use crate::{
         loader::{export_map, load_map, load_map_from_file},
     },
     tile::{atlas::Atlas, def::load_atlas},
-    ui::{UDim2, UIType, image::Image, label::Label},
+    ui::{FPS_LABEL, UDim2, UIType, label::Label},
 };
 use bacteria_derive::{load_sounds_macro, load_textures_macro};
 
@@ -142,11 +143,13 @@ fn get_map_from_mode(
 }
 
 fn context_and_state(
-    textures: &HashMap<&str, Arc<Texture>>,
     gamemode: GameMode,
     map_path: Option<&str>,
 ) -> Result<(GameContext, GameState), Box<dyn Error>> {
     use GameMode::{Editor, Main};
+
+    println!("loading textures");
+    let textures = load_textures();
 
     let atlas = Arc::new(load_atlas(textures["ship_atlas"].clone()));
 
@@ -161,28 +164,23 @@ fn context_and_state(
         window_size: WINDOW_SIZE,
         sound_data: sounds,
         font_map: font_map.clone(),
+        textures,
         ..Default::default()
     };
 
-    let frame = Image::builder()
-        .size(UDim2::from_offset(100, 100))
-        .pos(UDim2::from_offset(200, 200))
-        .texture(textures["ui_frame"].clone())
-        .build_u();
-
-    let label = Label::builder()
-        .size(UDim2::from_scale(0.1, 0.1))
-        .pos(UDim2::from_scale(0.2, 0.05))
-        .texture(textures["ui_frame"].clone())
-        .text("test")
-        .text_scale(1.5)
-        .anchor_point(Vec2::one() * 0.5)
+    let fps_label = Label::builder()
+        .size(UDim2::from_offset(100, 25))
+        .pos(UDim2::from_scale(1.0, 1.0))
+        .texture(game_context.textures["transparent"].clone())
+        .text("fps")
+        .text_scale(0.75)
+        .anchor_point(Vec2::one())
+        .text_color(Rgb::new(0.5, 0.8, 0.2))
         .build_u();
 
     let game_state = GameState::build()
         .map(get_map_from_mode(gamemode, map_path, atlas)?)
-        .add_ui(0, UIType::Label(Box::new(label)))
-        .add_ui(1, UIType::Image(Box::new(frame)))
+        .add_ui(FPS_LABEL, UIType::Label(Box::new(fps_label)))
         .gamemode(gamemode)
         .add_controller_mode(Main, PLAYER_ID, || create_player(test_texture))
         .add_controller_mode(Main, BACTERIA_ID, || create_bacteria(bacteria_texture))
@@ -298,18 +296,14 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     println!("glfw init");
     let (mut glfw, mut window, events) = init_glfw(WINDOW_SIZE);
-    println!("loading textures");
-    let texture_map = load_textures();
 
     let gamemode = GameMode::mode_from_args(&args);
 
     let mut last_time = glfw.get_time();
-    let (mut game_context, mut game_state) =
-        context_and_state(&texture_map, gamemode, args.map.as_deref())?;
+    let (mut game_context, mut game_state) = context_and_state(gamemode, args.map.as_deref())?;
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
-    let mut fps_min = f32::INFINITY;
     load_text(&mut game_state, gamemode);
     game_state.map.update_lighting(false);
 
@@ -359,14 +353,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
 
         let fps = 1.0 / game_context.delta as f32;
-        fps_min = fps_min.min(fps);
         game_state
-            .text_handler
-            .set_text(&TextHandle::FPS, &format!("FPS: {}", fps.round()));
-        game_state.text_handler.set_text(
-            &TextHandle::FPSMin,
-            &format!("MIN FPS: {}", fps_min.round()),
-        );
+            .gui
+            .get_mut(&FPS_LABEL)
+            .unwrap()
+            .unwrap_as_mut::<Label>()
+            .text = format!("FPS: {}", fps.floor());
 
         draw_ui(
             &ui_shader,

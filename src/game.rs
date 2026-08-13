@@ -20,7 +20,7 @@ use crate::{
     Args,
     controller::{Controller, ControllerID, player::Camera},
     graphics::{
-        Shader,
+        Shader, Texture,
         shader::{
             compile_sprite_shader, compile_text_shader, compile_tilemap_shader, compile_ui_shader,
         },
@@ -84,6 +84,8 @@ pub struct GameContext {
     pub window_events: Vec<WindowEvent>,
     /// The current size of the window
     pub window_size: UVec2,
+    /// All the texture created when the game opens
+    pub textures: HashMap<&'static str, Arc<Texture>>,
     /// All the audio that can be played.
     pub sound_data: HashMap<&'static str, StaticSoundData>,
     /// Font Map

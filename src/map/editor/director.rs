@@ -1,5 +1,8 @@
 //! An editing player.
-use std::fmt;
+use std::{
+    fmt::{self, Debug},
+    sync::Arc,
+};
 
 use bacteria_derive::SpeedCont;
 use glfw::{Action, Key, Modifiers, MouseButton, WindowEvent};
@@ -8,7 +11,9 @@ use ultraviolet::{Mat4, Vec2, Vec3};
 use crate::{
     controller::{Controller, ControllerID, HealthController, MoveDir, SpeedCont, player::Camera},
     game::{GameContext, GameState},
-    graphics::{Drawable, text::TextHandle},
+    graphics::{Drawable, Texture, text::TextHandle},
+    light::Light,
+    sprite::Sprite,
     tile::{
         self,
         atlas::{TILEMESH_AREA, TileID},
@@ -33,6 +38,8 @@ pub fn create_director() -> Box<Director> {
         position: start_pos,
         brush_id: tile::def::NONE,
         current_speed: 0.0,
+        lights_debugs: Vec::with_capacity(4),
+        light_added: true,
     })
 }
 
@@ -40,7 +47,7 @@ pub fn create_director() -> Box<Director> {
 pub const DIRECTOR_ID: ControllerID = 3;
 
 /// The mode that the director is in.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
 pub enum DirectorMode {
     /// Tile Brush
     #[default]
@@ -49,6 +56,10 @@ pub enum DirectorMode {
     MeshAdd,
     /// Remove Tile Mesh
     MeshRemove,
+    /// Add Light
+    LightAdd,
+    /// Remove Light
+    LightRemove,
 }
 
 impl fmt::Display for DirectorMode {
@@ -57,6 +68,8 @@ impl fmt::Display for DirectorMode {
             Self::Brush => write!(f, "Brush"),
             Self::MeshAdd => write!(f, "Mesh Add"),
             Self::MeshRemove => write!(f, "Mesh Remove"),
+            Self::LightAdd => write!(f, "Light Add"),
+            Self::LightRemove => write!(f, "Light Remove"),
         }
     }
 }
@@ -73,9 +86,69 @@ pub struct Director {
     /// The mode that the director is in
     pub mode: DirectorMode,
 
+    lights_debugs: Vec<Sprite>,
+    light_added: bool,
     brush_id: TileID,
     move_dir: MoveDir,
     current_speed: f32,
+}
+
+impl Director {
+    fn create_light_sprite(light: &Light, texture: Arc<Texture>) -> Sprite {
+        Sprite::new(light.position, 0.0, Vec2::one() * 0.15, 1, texture)
+    }
+
+    fn update_lights(&mut self, context: &GameContext, state: &GameState) {
+        let light_texture = context.textures["light"].clone();
+        self.lights_debugs = state
+            .map
+            .lights
+            .iter()
+            .map(|light| Self::create_light_sprite(light, light_texture.clone()))
+            .collect();
+    }
+
+    fn add_light(&mut self, context: &GameContext, state: &mut GameState) {
+        let pos = -context.mouse_pos_to_world(state.camera.projection(), state.camera.view);
+
+        let light = Light {
+            position: pos,
+            ..Default::default()
+        };
+
+        let light_texture = context.textures["light"].clone();
+
+        let sprite = Self::create_light_sprite(&light, light_texture);
+        self.lights_debugs.push(sprite);
+        state.map.lights.push(light);
+    }
+
+    fn rm_light(&mut self, context: &GameContext, state: &mut GameState) {
+        const DELETE_DISTANCE_MARGIN: f32 = 0.1;
+        let pos = -context.mouse_pos_to_world(state.camera.projection(), state.camera.view);
+
+        let mut nearest_light = None;
+        let mut nearest_distance = f32::MAX;
+        for (i, light) in state.map.lights.iter().enumerate() {
+            let distance = (light.position - pos).mag_sq();
+
+            if distance < DELETE_DISTANCE_MARGIN.powi(2) {
+                nearest_light = Some(i);
+                nearest_distance = distance;
+            }
+        }
+
+        let Some(light_index) = nearest_light else {
+            return;
+        };
+
+        if nearest_distance > DELETE_DISTANCE_MARGIN.powi(2) {
+            return;
+        }
+
+        state.map.lights.swap_remove(light_index);
+        self.light_added = true;
+    }
 }
 
 impl Director {
@@ -125,7 +198,7 @@ impl Director {
         tile_manager.remove_mesh(major);
     }
 
-    fn handle_click(&self, context: &GameContext, state: &mut GameState) {
+    fn handle_click(&mut self, context: &GameContext, state: &mut GameState) {
         match self.mode {
             DirectorMode::Brush => {
                 self.modify_tile(context, &mut state.map.tile_manager, &state.camera);
@@ -135,6 +208,12 @@ impl Director {
             }
             DirectorMode::MeshAdd => {
                 Self::add_tile(context, &mut state.map.tile_manager, &state.camera);
+            }
+            DirectorMode::LightAdd => {
+                self.add_light(context, state);
+            }
+            DirectorMode::LightRemove => {
+                self.rm_light(context, state);
             }
         }
     }
@@ -157,14 +236,14 @@ impl Controller for Director {
                 WKey(Key::D, _, action, _) => {
                     self.move_dir.right = *action == Action::Press;
                 }
-                WKey(Key::Minus, _, action, _) if *action == Action::Press => {
+                WKey(Key::Minus, _, Action::Press, _) => {
                     self.brush_id = self.brush_id.saturating_sub(1);
                     state.text_handler.set_text(
                         &TextHandle::TileBrush,
                         &format!("Brush ID: {}", self.brush_id),
                     );
                 }
-                WKey(Key::Equal, _, action, Modifiers::Shift) if *action == Action::Press => {
+                WKey(Key::Equal, _, Action::Press, Modifiers::Shift) => {
                     self.brush_id = self.brush_id.saturating_add(1);
                     state.text_handler.set_text(
                         &TextHandle::TileBrush,
@@ -177,28 +256,36 @@ impl Controller for Director {
                     } else if modifiers.is_empty() {
                         self.mode = DirectorMode::MeshAdd;
                     }
-                    state
-                        .text_handler
-                        .set_text(&TextHandle::DirectorMode, &format!("Mode: {}", self.mode));
                 }
                 WKey(Key::B, _, Action::Press, _) => {
                     self.mode = DirectorMode::Brush;
-                    state
-                        .text_handler
-                        .set_text(&TextHandle::DirectorMode, &format!("Mode: {}", self.mode));
                 }
-                WindowEvent::MouseButton(MouseButton::Button1, action, _)
-                    if *action == Action::Press =>
-                {
+                WKey(Key::L, _, Action::Press, modifiers) => {
+                    self.mode = if modifiers.contains(Modifiers::Shift) {
+                        DirectorMode::LightRemove
+                    } else {
+                        DirectorMode::LightAdd
+                    };
+                }
+                WindowEvent::MouseButton(MouseButton::Button1, Action::Press, _) => {
                     self.handle_click(context, state);
                 }
                 _ => {}
             }
         }
 
+        state
+            .text_handler
+            .set_text(&TextHandle::DirectorMode, &format!("Mode: {}", self.mode));
+
         self.move_director(context.delta as f32);
         let camera_pos = Vec3::new(-self.position().x, -self.position.y, 0.5);
         state.camera.view = Mat4::identity().translated(&camera_pos);
+
+        if self.light_added {
+            self.update_lights(context, state);
+            self.light_added = false;
+        }
     }
 
     fn set_position(&mut self, new: Vec2) {
@@ -241,5 +328,9 @@ impl HealthController for Director {
 }
 
 impl Drawable for Director {
-    fn draw(&self, _: &crate::graphics::Shader, (): ()) {}
+    fn draw(&self, shader: &crate::graphics::Shader, (): ()) {
+        for light in &self.lights_debugs {
+            light.draw(shader, ());
+        }
+    }
 }

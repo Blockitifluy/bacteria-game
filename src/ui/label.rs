@@ -16,8 +16,10 @@ use crate::{
 #[derive(Debug)]
 pub struct Label {
     frame: Image,
-    text: String,
-    text_prop: TextProp,
+    #[doc(hidden)]
+    pub text: String,
+    /// Propetries of the rendered text
+    pub text_prop: TextProp,
 
     text_vao: u32,
     text_vbo: u32,

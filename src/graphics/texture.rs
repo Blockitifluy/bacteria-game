@@ -32,7 +32,7 @@ impl Texture {
             gl::TexParameteri(
                 TEXTURE_2D,
                 gl::TEXTURE_MIN_FILTER,
-                gl::NEAREST_MIPMAP_NEAREST.cast_signed(),
+                gl::NEAREST.cast_signed(),
             );
             gl::TexParameteri(
                 TEXTURE_2D,
@@ -51,7 +51,6 @@ impl Texture {
                 gl::UNSIGNED_BYTE,
                 bitmap.pixels.as_ptr().cast(),
             );
-            gl::GenerateMipmap(TEXTURE_2D);
             Ok(Self(texture))
         }
     }

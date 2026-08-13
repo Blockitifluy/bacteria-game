@@ -8,6 +8,9 @@ use crate::{
     ui::{UDim2, image::Image, label::Label},
 };
 
+/// ID for label FPS.
+pub const FPS_LABEL: u32 = 0;
+
 /// The margin in a UI element.
 #[derive(Default, Debug, PartialEq)]
 pub struct Padding {
@@ -117,6 +120,55 @@ pub enum UIType {
     Label(Box<Label>),
     /// [`Image`]
     Image(Box<Image>),
+}
+
+macro_rules! ui_unwrap {
+    ($($pat:path, $t:ty),*) => {
+
+        /// Unwraps `self` as `T`.
+        /// # Generic Parameters
+        /// - `T`: the target UI
+        /// # Returns
+        /// A borrow of `T`
+        pub fn unwrap_as<T: 'static>(&self) -> &T {
+            use std::{any::TypeId, ptr::from_ref};
+            let id = TypeId::of::<T>();
+
+            match self {
+                $($pat(inner) if id == TypeId::of::<$t>() => unsafe {
+                    &*(from_ref::<$t>(inner.as_ref()).cast::<T>())
+                },)*
+                _ => panic!(
+                    "UIType does not contain type {}",
+                    std::any::type_name::<T>()
+                ),
+            }
+        }
+
+
+        /// Unwraps `self` as a mutable reference of `T`.
+        /// # Generic Parameters
+        /// - `T`: the target UI
+        /// # Returns
+        /// A mutable borrow of `T`
+        pub fn unwrap_as_mut<T: 'static>(&mut self) -> &mut T {
+            use std::{any::TypeId, ptr::from_mut};
+            let id = TypeId::of::<T>();
+
+            match self {
+                $($pat(inner) if id == TypeId::of::<$t>() => unsafe {
+                    &mut *(from_mut(inner.as_mut()).cast::<T>())
+                },)*
+                _ => panic!(
+                    "UIType does not contain type {}",
+                    std::any::type_name::<T>()
+                ),
+        }
+    }
+}}
+
+impl UIType {
+    ui_unwrap!(Self::Image, Image, Self::Label, Label);
 }
 
 impl Drawable<(UVec2, &Shader, &FontMap)> for UIType {
