@@ -9,7 +9,7 @@ use crate::{
         Drawable, Shader, Texture,
         text::{FontMap, TextProp, render_text},
     },
-    ui::{UDim2, UITexture, UITransform, image::Image},
+    ui::{Interact, Texture as UITexture, Transform, UDim2, image::Image},
 };
 
 /// A UI label
@@ -68,7 +68,7 @@ impl Drawable<(UVec2, &Shader, &FontMap)> for Label {
     ) {
         self.frame.draw(shader, screen_size);
 
-        let pos: Vec2 = self.frame.position.absolute_size(screen_size).into();
+        let pos: Vec2 = self.absolute_position(screen_size);
 
         render_text(
             text_shader,
@@ -91,7 +91,10 @@ impl Drop for Label {
     }
 }
 
-impl UITransform for Label {
+impl Transform for Label {
+    fn anchor_point(&self) -> Vec2 {
+        self.frame.anchor_point
+    }
     fn position(&self) -> UDim2 {
         self.frame.position
     }
@@ -102,6 +105,9 @@ impl UITransform for Label {
         self.frame.z_index
     }
 
+    fn set_anchor_point(&mut self, a: Vec2) {
+        self.frame.anchor_point = a;
+    }
     fn set_position(&mut self, p: UDim2) {
         self.frame.position = p;
     }
@@ -123,12 +129,15 @@ impl UITexture for Label {
     }
 }
 
+impl Interact for Label {}
+
 /// Builder for [`Label`].
 pub struct LabelBuilder {
     position: UDim2,
     size: UDim2,
     z_index: f32,
     texture: Option<Arc<Texture>>,
+    anchor_point: Vec2,
 
     text: String,
     text_color: Rgb<f32>,
@@ -143,7 +152,7 @@ impl LabelBuilder {
         Self::default()
     }
 
-    /// Sets position to `p`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub const fn pos(mut self, p: UDim2) -> Self {
@@ -151,7 +160,7 @@ impl LabelBuilder {
         self
     }
 
-    /// Sets size to `s`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub const fn size(mut self, s: UDim2) -> Self {
@@ -159,7 +168,7 @@ impl LabelBuilder {
         self
     }
 
-    /// Sets z index to `z`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub const fn z_index(mut self, z: f32) -> Self {
@@ -167,7 +176,15 @@ impl LabelBuilder {
         self
     }
 
-    /// Sets texture to `t`.
+    #[doc(hidden)]
+    #[must_use]
+    #[inline]
+    pub const fn anchor_point(mut self, a: Vec2) -> Self {
+        self.anchor_point = a;
+        self
+    }
+
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub fn texture(mut self, t: Arc<Texture>) -> Self {
@@ -175,7 +192,7 @@ impl LabelBuilder {
         self
     }
 
-    /// Removes texture.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub fn remove_texture(mut self) -> Self {
@@ -183,7 +200,7 @@ impl LabelBuilder {
         self
     }
 
-    /// Sets `text` to `t`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub fn text(mut self, t: &str) -> Self {
@@ -191,7 +208,7 @@ impl LabelBuilder {
         self
     }
 
-    /// Sets text color to `c`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub const fn text_color(mut self, c: Rgb<f32>) -> Self {
@@ -199,7 +216,7 @@ impl LabelBuilder {
         self
     }
 
-    /// Sets text scale to `s`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub const fn text_scale(mut self, s: f32) -> Self {
@@ -219,6 +236,7 @@ impl LabelBuilder {
                 z_index: self.z_index,
                 texture: texture.clone(),
                 size: self.size,
+                anchor_point: self.anchor_point,
 
                 vao: 0,
                 vbo: 0,
@@ -260,6 +278,7 @@ impl Default for LabelBuilder {
             size: UDim2::default(),
             z_index: 0.0,
             texture: None,
+            anchor_point: Vec2::zero(),
 
             text: String::new(),
             text_color: Rgb::new(1.0, 1.0, 1.0),

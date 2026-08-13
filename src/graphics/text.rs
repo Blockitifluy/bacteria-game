@@ -36,14 +36,14 @@ pub struct TextBuilder {
 }
 
 impl TextBuilder {
-    /// Creates a new builder with [`Default`] field values.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Sets the text to `t`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub fn text(mut self, t: String) -> Self {
@@ -51,7 +51,7 @@ impl TextBuilder {
         self
     }
 
-    /// Sets the position to `p`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub const fn pos(mut self, p: Vec2) -> Self {
@@ -59,14 +59,14 @@ impl TextBuilder {
         self
     }
 
-    /// Sets the position to `x` and `y`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub const fn xy(self, x: f32, y: f32) -> Self {
         self.pos(Vec2::new(x, y))
     }
 
-    /// Sets the scale to `s`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub const fn scale(mut self, s: f32) -> Self {
@@ -74,7 +74,7 @@ impl TextBuilder {
         self
     }
 
-    /// Sets the color to `c`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub const fn color(mut self, c: Rgb<f32>) -> Self {
@@ -82,7 +82,7 @@ impl TextBuilder {
         self
     }
 
-    /// Sets the rgb to `r`, `g` and `b`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub fn rgb(self, r: f32, g: f32, b: f32) -> Self {

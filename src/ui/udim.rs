@@ -4,7 +4,7 @@
 //! offset after the [`UDim::scale`] has been applied.
 use std::ops::{Add, Neg, Sub};
 
-use ultraviolet::{IVec2, UVec2, Vec2};
+use ultraviolet::Vec2;
 
 /// Unit of measurement for graphical user interfaces.
 ///
@@ -51,8 +51,8 @@ impl UDim {
 
     /// `self` scaled on the screen.
     #[must_use]
-    pub const fn absolute_axis(&self, screen_axis: i32) -> i32 {
-        (screen_axis as f32 * self.scale) as i32 + self.offset
+    pub const fn absolute_axis(&self, screen_axis: f32) -> f32 {
+        screen_axis * self.scale + self.offset as f32
     }
 
     /// `self` scaled on the viewport.
@@ -168,19 +168,19 @@ impl UDim2 {
 
     /// `self` scaled on the screen.
     #[must_use]
-    pub const fn absolute_size(&self, screen_size: UVec2) -> IVec2 {
-        IVec2 {
-            x: self.x.absolute_axis(screen_size.x as i32),
-            y: self.y.absolute_axis(screen_size.y as i32),
+    pub const fn absolute_size(&self, screen_size: Vec2) -> Vec2 {
+        Vec2 {
+            x: self.x.absolute_axis(screen_size.x),
+            y: self.y.absolute_axis(screen_size.y),
         }
     }
 
     /// `self` scaled on the viewport.
     #[must_use]
-    pub const fn absolute_size_viewport(&self, screen_size: UVec2) -> Vec2 {
+    pub const fn absolute_size_viewport(&self, screen_size: Vec2) -> Vec2 {
         Vec2 {
-            x: self.x.absolute_axis_viewport(screen_size.x as f32),
-            y: self.y.absolute_axis_viewport(screen_size.y as f32),
+            x: self.x.absolute_axis_viewport(screen_size.x),
+            y: self.y.absolute_axis_viewport(screen_size.y),
         }
     }
 }

@@ -1,7 +1,7 @@
 //! A UI image.
 use crate::{
     graphics::{Drawable, Shader, Texture},
-    ui::{UDim2, UITexture, UITransform},
+    ui::{Interact, Texture as UITexture, Transform, UDim2},
 };
 use std::{ptr, sync::Arc};
 use ultraviolet::{UVec2, Vec2};
@@ -12,6 +12,7 @@ pub struct Image {
     pub(super) position: UDim2,
     pub(super) size: UDim2,
     pub(super) z_index: f32,
+    pub(super) anchor_point: Vec2,
     /// UI Texture
     pub texture: Arc<Texture>,
 
@@ -88,8 +89,8 @@ impl Drawable<UVec2> for Image {
         shader.use_prog();
         shader.set_uniform(c"z_index", &self.z_index);
 
-        let abs_pos: Vec2 = self.position.absolute_size(screen_size).into();
-        let abs_size: Vec2 = self.size.absolute_size(screen_size).into();
+        let abs_size = self.absolute_size(screen_size);
+        let abs_pos = self.absolute_position(screen_size);
 
         let abs_corn = abs_pos + abs_size;
 
@@ -131,7 +132,10 @@ impl Drop for Image {
     }
 }
 
-impl UITransform for Image {
+impl Transform for Image {
+    fn anchor_point(&self) -> Vec2 {
+        self.anchor_point
+    }
     fn position(&self) -> UDim2 {
         self.position
     }
@@ -142,6 +146,9 @@ impl UITransform for Image {
         self.z_index
     }
 
+    fn set_anchor_point(&mut self, a: Vec2) {
+        self.anchor_point = a;
+    }
     fn set_position(&mut self, p: UDim2) {
         self.position = p;
     }
@@ -162,23 +169,26 @@ impl UITexture for Image {
     }
 }
 
+impl Interact for Image {}
+
 /// Builder for [`Image`].
 pub struct ImageBuilder {
     position: UDim2,
     size: UDim2,
     z_index: f32,
     texture: Option<Arc<Texture>>,
+    anchor_point: Vec2,
 }
 
 impl ImageBuilder {
-    /// Creates a new builder.
+    #[doc(hidden)]
     #[inline]
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Sets position to `p`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub const fn pos(mut self, p: UDim2) -> Self {
@@ -186,7 +196,7 @@ impl ImageBuilder {
         self
     }
 
-    /// Sets size to `s`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub const fn size(mut self, s: UDim2) -> Self {
@@ -194,7 +204,7 @@ impl ImageBuilder {
         self
     }
 
-    /// Sets z index to `z`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub const fn z_index(mut self, z: f32) -> Self {
@@ -202,7 +212,15 @@ impl ImageBuilder {
         self
     }
 
-    /// Sets texture to `t`.
+    #[doc(hidden)]
+    #[must_use]
+    #[inline]
+    pub const fn anchor_point(mut self, a: Vec2) -> Self {
+        self.anchor_point = a;
+        self
+    }
+
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub fn texture(mut self, t: Arc<Texture>) -> Self {
@@ -210,7 +228,7 @@ impl ImageBuilder {
         self
     }
 
-    /// Removes texture.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub fn remove_texture(mut self) -> Self {
@@ -229,6 +247,7 @@ impl ImageBuilder {
                 size: self.size,
                 texture: texture.clone(),
                 z_index: self.z_index,
+                anchor_point: self.anchor_point,
 
                 vao: 0,
                 vbo: 0,
@@ -259,6 +278,7 @@ impl Default for ImageBuilder {
             size: UDim2::default(),
             z_index: 0.0,
             texture: None,
+            anchor_point: Vec2::zero(),
         }
     }
 }

@@ -17,6 +17,7 @@ use kira::{
 use ultraviolet::{Mat4, UVec2, Vec2, Vec4};
 
 use crate::{
+    Args,
     controller::{Controller, ControllerID, player::Camera},
     graphics::{
         Shader,
@@ -29,9 +30,46 @@ use crate::{
     ui::UIType,
 };
 
-/// The current context of the game.
-///
-/// Shouldn't be changed by a [`Controller`].
+/// The current mode the game is in this includes:
+/// - `Main`: the standard gameplay,
+/// - `Editor`: the map editor
+#[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
+pub enum GameMode {
+    /// Standard Gameplay
+    #[default]
+    Main,
+    /// Map Editor
+    Editor,
+}
+
+impl GameMode {
+    /// Gets the mode based on the programs arguements
+    /// # Parameters
+    /// - `args`: the incoming arguements
+    /// # Returns
+    /// `self`
+    #[must_use]
+    pub const fn mode_from_args(args: &Args) -> Self {
+        if args.editor {
+            Self::Editor
+        } else {
+            Self::Main
+        }
+    }
+
+    /// Is tile lighting turned off in this gamemode by default.
+    /// # Parameters
+    /// `false` if tile lighting is enabled
+    #[must_use]
+    pub const fn fullbright(self) -> bool {
+        match self {
+            Self::Main => false,
+            Self::Editor => true,
+        }
+    }
+}
+
+/// The current context of the game. Shouldn't be changed by a [`Controller`].
 #[derive(Debug, Default)]
 pub struct GameContext {
     /// The mouse position in screen space.
@@ -255,17 +293,18 @@ pub struct GameStateBuilder {
     map: Option<map::Map>,
     gui: HashMap<u32, UIType>,
     controllers: HashMap<ControllerID, ControllerBox>,
+    gamemode: GameMode,
 }
 
 impl GameStateBuilder {
-    /// The builder for `self`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Sets the map to `map`.
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub fn map(mut self, map: map::Map) -> Self {
@@ -273,14 +312,19 @@ impl GameStateBuilder {
         self
     }
 
-    /// Adds a [`UIType`] to the `gui`.
-    /// # Parameters
-    /// - `id`: the identifier,
-    /// - `ui`: the ui type enum,
+    #[doc(hidden)]
     #[must_use]
     #[inline]
     pub fn add_ui(mut self, id: u32, ui: UIType) -> Self {
         self.gui.insert(id, ui);
+        self
+    }
+
+    #[doc(hidden)]
+    #[must_use]
+    #[inline]
+    pub const fn gamemode(mut self, mode: GameMode) -> Self {
+        self.gamemode = mode;
         self
     }
 
@@ -291,11 +335,16 @@ impl GameStateBuilder {
     /// - `controller`: a closure returns a boxed controller
     #[must_use]
     #[inline]
-    pub fn add_controller_cond<C>(mut self, cond: bool, id: ControllerID, controller: C) -> Self
+    pub fn add_controller_mode<C>(
+        mut self,
+        target: GameMode,
+        id: ControllerID,
+        controller: C,
+    ) -> Self
     where
         C: FnOnce() -> ControllerBox,
     {
-        if cond {
+        if target == self.gamemode {
             self.controllers.insert(id, controller());
         }
         self

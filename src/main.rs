@@ -37,7 +37,7 @@ use ultraviolet::{UVec2, Vec2};
 
 use crate::{
     controller::{BACTERIA_ID, PLAYER_ID, bacteria::create_bacteria, player::create_player},
-    game::{GameContext, GameShader, GameState},
+    game::{GameContext, GameMode, GameShader, GameState},
     graphics::{
         Drawable, Shader,
         text::{FontMap, TextBuilder, TextHandle},
@@ -176,17 +176,17 @@ fn context_and_state(
         .texture(textures["ui_frame"].clone())
         .text("test")
         .text_scale(1.5)
+        .anchor_point(Vec2::one() * 0.5)
         .build_u();
 
     let game_state = GameState::build()
         .map(get_map_from_mode(gamemode, map_path, atlas)?)
         .add_ui(0, UIType::Label(Box::new(label)))
         .add_ui(1, UIType::Image(Box::new(frame)))
-        .add_controller_cond(gamemode == Main, PLAYER_ID, || create_player(test_texture))
-        .add_controller_cond(gamemode == Main, BACTERIA_ID, || {
-            create_bacteria(bacteria_texture)
-        })
-        .add_controller_cond(gamemode == Editor, DIRECTOR_ID, || create_director())
+        .gamemode(gamemode)
+        .add_controller_mode(Main, PLAYER_ID, || create_player(test_texture))
+        .add_controller_mode(Main, BACTERIA_ID, || create_bacteria(bacteria_texture))
+        .add_controller_mode(Editor, DIRECTOR_ID, || create_director())
         .build(font_map, game_context.window_size.into());
 
     Ok((game_context, game_state))
@@ -223,37 +223,13 @@ fn update_events(
 
 /// Bacteria Game
 #[derive(Parser, Debug)]
-struct Args {
+pub struct Args {
     /// Sets the game mode to editor
     #[arg(long)]
     pub editor: bool,
     /// The map to load, leave empty to load default map
     #[arg(long, short)]
     pub map: Option<String>,
-}
-
-#[derive(Debug, Default, PartialEq, Clone, Copy)]
-enum GameMode {
-    #[default]
-    Main,
-    Editor,
-}
-
-impl GameMode {
-    pub const fn mode_from_args(args: &Args) -> Self {
-        if args.editor {
-            Self::Editor
-        } else {
-            Self::Main
-        }
-    }
-
-    pub const fn fullbright(self) -> bool {
-        match self {
-            Self::Main => false,
-            Self::Editor => true,
-        }
-    }
 }
 
 fn load_text(game_state: &mut GameState, gamemode: GameMode) {
