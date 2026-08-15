@@ -27,7 +27,10 @@ use crate::{
         text::{FontMap, TextHandler},
     },
     map,
-    ui::UIType,
+    ui::{
+        UIType,
+        gui::{GUI, UIHandle},
+    },
 };
 
 /// The current mode the game is in this includes:
@@ -162,7 +165,7 @@ pub struct GameState {
     /// Handles text
     pub text_handler: TextHandler,
     /// Has all UIs drawn
-    pub gui: HashMap<u32, UIType>,
+    pub gui: GUI,
     /// A hash map to [`Sprite`]s.
     /// # Examples
     /// To get a reference or mutable reference, use the following:
@@ -293,7 +296,7 @@ impl GameState {
 #[derive(Default)]
 pub struct GameStateBuilder {
     map: Option<map::Map>,
-    gui: HashMap<u32, UIType>,
+    gui: GUI,
     controllers: HashMap<ControllerID, ControllerBox>,
     gamemode: GameMode,
 }
@@ -317,8 +320,8 @@ impl GameStateBuilder {
     #[doc(hidden)]
     #[must_use]
     #[inline]
-    pub fn add_ui(mut self, id: u32, ui: UIType) -> Self {
-        self.gui.insert(id, ui);
+    pub fn add_ui(mut self, id: UIHandle, ui: UIType) -> Self {
+        self.gui.interfaces.insert(id, ui);
         self
     }
 

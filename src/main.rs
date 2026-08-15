@@ -41,7 +41,7 @@ use crate::{
     game::{GameContext, GameMode, GameShader, GameState},
     graphics::{
         Drawable, Shader,
-        text::{FontMap, TextBuilder, TextHandle},
+        text::{TextBuilder, TextHandle},
         texture::Texture,
     },
     init::{init_freetype, init_glfw},
@@ -50,7 +50,7 @@ use crate::{
         loader::{export_map, load_map, load_map_from_file},
     },
     tile::{atlas::Atlas, def::load_atlas},
-    ui::{FPS_LABEL, UDim2, UIType, label::Label},
+    ui::{UDim2, UIType, gui::UIHandle, label::Label},
 };
 use bacteria_derive::{load_sounds_macro, load_textures_macro};
 
@@ -76,8 +76,17 @@ pub mod ui {
     pub use lib::*;
     pub use udim::*;
 
+    pub use button::{ImageButton, TextButton};
+    pub use image::Image;
+    pub use label::Label;
+    pub use textbox::Textbox;
+
+    pub mod button;
+    pub mod gui;
     pub mod image;
     pub mod label;
+    pub mod textbox;
+
     mod lib;
     mod udim;
 }
@@ -174,13 +183,40 @@ fn context_and_state(
         .texture(game_context.textures["transparent"].clone())
         .text("fps")
         .text_scale(0.75)
-        .anchor_point(Vec2::one())
         .text_color(Rgb::new(0.5, 0.8, 0.2))
+        .anchor_point(Vec2::one())
+        .build_u();
+
+    let test_button = Label::builder()
+        .size(UDim2::from_offset(50, 50))
+        .pos(UDim2::from_scale(0.45, 0.45))
+        .texture(game_context.textures["ui_frame"].clone())
+        .text("test button")
+        .text_scale(1.0)
+        .text_color(Rgb::new(1.0, 0.0, 0.0))
+        .anchor_point(Vec2::one() * 0.5)
+        .to_button()
+        .build_u();
+
+    let test_box = Label::builder()
+        .size(UDim2::from_offset(100, 100))
+        .pos(UDim2::from_scale(0.5, 0.1))
+        .texture(game_context.textures["ui_frame"].clone())
+        .text("test button")
+        .text_scale(1.0)
+        .text_color(Rgb::new(1.0, 0.0, 0.0))
+        .anchor_point(Vec2::one() * 0.5)
+        .to_textbox()
         .build_u();
 
     let game_state = GameState::build()
         .map(get_map_from_mode(gamemode, map_path, atlas)?)
-        .add_ui(FPS_LABEL, UIType::Label(Box::new(fps_label)))
+        .add_ui(UIHandle::FPS, UIType::Label(Box::new(fps_label)))
+        .add_ui(
+            UIHandle::TestButton,
+            UIType::TextButton(Box::new(test_button)),
+        )
+        .add_ui(UIHandle::TestBox, UIType::Textbox(Box::new(test_box)))
         .gamemode(gamemode)
         .add_controller_mode(Main, PLAYER_ID, || create_player(test_texture))
         .add_controller_mode(Main, BACTERIA_ID, || create_bacteria(bacteria_texture))
@@ -302,8 +338,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut last_time = glfw.get_time();
     let (mut game_context, mut game_state) = context_and_state(gamemode, args.map.as_deref())?;
 
-    glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
-
     load_text(&mut game_state, gamemode);
     game_state.map.update_lighting(false);
 
@@ -337,6 +371,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             &mut game_context,
             &mut game_state,
         );
+        game_state.gui.update(&game_context);
 
         let projection = game_state.camera.projection();
 
@@ -355,18 +390,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         let fps = 1.0 / game_context.delta as f32;
         game_state
             .gui
-            .get_mut(&FPS_LABEL)
+            .get_as_mut::<Label>(&UIHandle::FPS)
             .unwrap()
-            .unwrap_as_mut::<Label>()
             .text = format!("FPS: {}", fps.floor());
 
-        draw_ui(
-            &ui_shader,
-            &text_shader,
-            &game_state,
-            &game_context,
-            &game_context.font_map,
-        );
+        draw_ui(&ui_shader, &text_shader, &game_state, &game_context);
 
         last_time = game_context.current_time;
         game_state.clear_deletions();
@@ -394,7 +422,6 @@ fn draw_ui(
     text_shader: &Shader,
     game_state: &GameState,
     game_context: &GameContext,
-    font_map: &FontMap,
 ) {
     // Draw on top
     unsafe {
@@ -406,8 +433,8 @@ fn draw_ui(
 
     ui_shader.use_prog();
     ui_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
-    for ui in game_state.gui.values() {
-        ui.draw(ui_shader, (game_context.window_size, text_shader, font_map));
+    for ui in game_state.gui.interfaces.values() {
+        ui.draw(ui_shader, (game_context, text_shader));
     }
 
     game_state.text_handler.draw(text_shader, ());

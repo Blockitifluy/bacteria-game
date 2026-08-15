@@ -1,7 +1,7 @@
-//! A UI image.
+//! A UI image.TextButton
 use crate::{
     graphics::{Drawable, Shader, Texture},
-    ui::{Interact, Texture as UITexture, Transform, UDim2},
+    ui::{Interact, Texture as UITexture, Transform, UDim2, button::ImageButtonBuilder},
 };
 use std::{ptr, sync::Arc};
 use ultraviolet::{UVec2, Vec2};
@@ -125,9 +125,9 @@ impl Drawable<UVec2> for Image {
 impl Drop for Image {
     fn drop(&mut self) {
         unsafe {
+            gl::DeleteVertexArrays(1, &raw const self.vao);
             gl::DeleteBuffers(1, &raw const self.ebo);
             gl::DeleteBuffers(1, &raw const self.vbo);
-            gl::DeleteVertexArrays(1, &raw const self.vbo);
         }
     }
 }
@@ -234,6 +234,13 @@ impl ImageBuilder {
     pub fn remove_texture(mut self) -> Self {
         self.texture = None;
         self
+    }
+
+    /// Instead of building into [`Image`], build as [`super::ImageButton`].
+    #[must_use]
+    #[inline]
+    pub const fn to_button(self) -> ImageButtonBuilder {
+        ImageButtonBuilder { inner: self }
     }
 
     /// Builds `self` to an [`Image`].

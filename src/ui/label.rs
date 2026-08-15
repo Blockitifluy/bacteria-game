@@ -2,14 +2,18 @@
 use std::{ptr, sync::Arc};
 
 use prisma::Rgb;
-use ultraviolet::{UVec2, Vec2, Vec4};
+use ultraviolet::{Vec2, Vec4};
 
 use crate::{
+    game::GameContext,
     graphics::{
         Drawable, Shader, Texture,
-        text::{FontMap, TextProp, render_text},
+        text::{TextProp, render_text},
     },
-    ui::{Interact, Texture as UITexture, Transform, UDim2, image::Image},
+    ui::{
+        Interact, Text, Texture as UITexture, Transform, UDim2, button::TextButtonBuilder,
+        image::Image, textbox::TextboxBuilder,
+    },
 };
 
 /// A UI label
@@ -62,22 +66,18 @@ impl Label {
     }
 }
 
-impl Drawable<(UVec2, &Shader, &FontMap)> for Label {
-    fn draw(
-        &self,
-        shader: &Shader,
-        (screen_size, text_shader, font_map): (UVec2, &Shader, &FontMap),
-    ) {
-        self.frame.draw(shader, screen_size);
+impl Drawable<(&GameContext, &Shader)> for Label {
+    fn draw(&self, shader: &Shader, (game_context, text_shader): (&GameContext, &Shader)) {
+        self.frame.draw(shader, game_context.window_size);
 
-        let pos: Vec2 = self.absolute_position(screen_size);
+        let pos: Vec2 = self.absolute_position(game_context.window_size);
 
         render_text(
             text_shader,
             &self.text,
             pos,
             &self.text_prop,
-            font_map,
+            &game_context.font_map,
             self.text_vao,
             self.text_vbo,
         );
@@ -128,6 +128,18 @@ impl UITexture for Label {
 
     fn set_texture(&mut self, texture: Arc<Texture>) {
         self.frame.texture = texture;
+    }
+}
+
+impl Text for Label {
+    fn text(&self) -> &str {
+        &self.text
+    }
+    fn text_mut(&mut self) -> &mut String {
+        &mut self.text
+    }
+    fn set_text(&mut self, new: String) {
+        self.text = new;
     }
 }
 
@@ -224,6 +236,20 @@ impl LabelBuilder {
     pub const fn text_scale(mut self, s: f32) -> Self {
         self.text_scale = s;
         self
+    }
+
+    /// Instead of building into [`Label`], build as [`super::TextButton`].
+    #[must_use]
+    #[inline]
+    pub const fn to_button(self) -> TextButtonBuilder {
+        TextButtonBuilder { inner: self }
+    }
+
+    /// Instead of building into [`Label`], build as [`super::Textbox`].
+    #[must_use]
+    #[inline]
+    pub const fn to_textbox(self) -> TextboxBuilder {
+        TextboxBuilder { inner: self }
     }
 
     /// Builds `self` to an [`Label`].
