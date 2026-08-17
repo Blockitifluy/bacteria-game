@@ -1,5 +1,6 @@
 //! An editing player.
 use std::{
+    f32,
     fmt::{self, Debug},
     sync::Arc,
 };
@@ -21,6 +22,7 @@ use crate::{
         manager::TileManager,
         util::{TileCoordinate, global_coord_minor_major, global_to_global_coord},
     },
+    ui::{Text, Textbox, gui::UIHandle},
 };
 
 /// Creates the [`Director`].
@@ -40,6 +42,7 @@ pub fn create_director() -> Box<Director> {
         current_speed: 0.0,
         lights_debugs: Vec::with_capacity(4),
         light_added: true,
+        editing_light: None,
     })
 }
 
@@ -60,6 +63,8 @@ pub enum DirectorMode {
     LightAdd,
     /// Remove Light
     LightRemove,
+    /// Modify Light
+    LightModify,
 }
 
 impl fmt::Display for DirectorMode {
@@ -70,8 +75,15 @@ impl fmt::Display for DirectorMode {
             Self::MeshRemove => write!(f, "Mesh Remove"),
             Self::LightAdd => write!(f, "Light Add"),
             Self::LightRemove => write!(f, "Light Remove"),
+            Self::LightModify => write!(f, "Light Modify"),
         }
     }
+}
+
+enum ColorField {
+    Red,
+    Green,
+    Blue,
 }
 
 /// An editing player
@@ -88,6 +100,8 @@ pub struct Director {
 
     lights_debugs: Vec<Sprite>,
     light_added: bool,
+    editing_light: Option<usize>,
+
     brush_id: TileID,
     move_dir: MoveDir,
     current_speed: f32,
@@ -96,6 +110,65 @@ pub struct Director {
 impl Director {
     fn create_light_sprite(light: &Light, texture: Arc<Texture>) -> Sprite {
         Sprite::new(light.position, 0.0, Vec2::one() * 0.15, 1, texture)
+    }
+
+    fn light_field_end(&self, state: &mut GameState) {
+        let Some(light_index) = self.editing_light else {
+            return;
+        };
+
+        let Some(editing) = &state.gui.last_editing_textbox else {
+            return;
+        };
+
+        let field = match editing {
+            UIHandle::LightRed => Some(ColorField::Red),
+            UIHandle::LightGreen => Some(ColorField::Green),
+            UIHandle::LightBlue => Some(ColorField::Blue),
+            _ => None,
+        };
+
+        let Some(field) = field else {
+            return;
+        };
+
+        let textbox: &Textbox = state.gui.get_as(&editing).unwrap();
+        let Ok(light_color) = textbox.label.text.parse::<f32>() else {
+            return;
+        };
+
+        let Some(light) = state.map.lights.get_mut(light_index) else {
+            return;
+        };
+
+        match field {
+            ColorField::Red => light.color.set_red(light_color),
+            ColorField::Green => light.color.set_green(light_color),
+            ColorField::Blue => light.color.set_blue(light_color),
+        }
+    }
+
+    fn nearest_light(context: &GameContext, state: &GameState) -> Option<usize> {
+        const DELETE_DISTANCE_MARGIN: f32 = 0.5;
+        let pos = -context.mouse_pos_to_world(state.camera.projection(), state.camera.view);
+
+        let mut nearest_light = None;
+        let mut nearest_distance = f32::MAX;
+        for (i, light) in state.map.lights.iter().enumerate() {
+            let distance = (light.position - pos).mag_sq();
+
+            if distance < nearest_distance {
+                nearest_light = Some(i);
+                nearest_distance = distance;
+            }
+        }
+
+        let light_index = nearest_light?;
+        if nearest_distance < DELETE_DISTANCE_MARGIN.powi(2) {
+            Some(light_index)
+        } else {
+            None
+        }
     }
 
     fn update_lights(&mut self, context: &GameContext, state: &GameState) {
@@ -124,30 +197,39 @@ impl Director {
     }
 
     fn rm_light(&mut self, context: &GameContext, state: &mut GameState) {
-        const DELETE_DISTANCE_MARGIN: f32 = 0.1;
-        let pos = -context.mouse_pos_to_world(state.camera.projection(), state.camera.view);
-
-        let mut nearest_light = None;
-        let mut nearest_distance = f32::MAX;
-        for (i, light) in state.map.lights.iter().enumerate() {
-            let distance = (light.position - pos).mag_sq();
-
-            if distance < DELETE_DISTANCE_MARGIN.powi(2) {
-                nearest_light = Some(i);
-                nearest_distance = distance;
-            }
-        }
-
-        let Some(light_index) = nearest_light else {
+        let Some(light_index) = Self::nearest_light(context, state) else {
             return;
         };
 
-        if nearest_distance > DELETE_DISTANCE_MARGIN.powi(2) {
-            return;
-        }
-
         state.map.lights.swap_remove(light_index);
         self.light_added = true;
+    }
+
+    fn modify_light(&mut self, context: &GameContext, state: &mut GameState) {
+        let Some(light_index) = Self::nearest_light(context, state) else {
+            // self.editing_light = None;
+            return;
+        };
+
+        let light = &state.map.lights[light_index];
+
+        let red = state
+            .gui
+            .get_as_mut::<Textbox>(&UIHandle::LightRed)
+            .unwrap();
+        red.label.set_text(light.color.red().to_string());
+        let green = state
+            .gui
+            .get_as_mut::<Textbox>(&UIHandle::LightGreen)
+            .unwrap();
+        green.label.set_text(light.color.green().to_string());
+        let blue = state
+            .gui
+            .get_as_mut::<Textbox>(&UIHandle::LightBlue)
+            .unwrap();
+        blue.label.set_text(light.color.blue().to_string());
+
+        self.editing_light = Some(light_index);
     }
 }
 
@@ -215,6 +297,9 @@ impl Director {
             DirectorMode::LightRemove => {
                 self.rm_light(context, state);
             }
+            DirectorMode::LightModify => {
+                self.modify_light(context, state);
+            }
         }
     }
 }
@@ -263,11 +348,13 @@ impl Controller for Director {
                 WKey(Key::L, _, Action::Press, modifiers) => {
                     self.mode = if modifiers.contains(Modifiers::Shift) {
                         DirectorMode::LightRemove
+                    } else if modifiers.contains(Modifiers::Alt) {
+                        DirectorMode::LightModify
                     } else {
                         DirectorMode::LightAdd
                     };
                 }
-                WindowEvent::MouseButton(MouseButton::Button1, Action::Press, _) => {
+                WindowEvent::MouseButton(MouseButton::Button2, Action::Press, _) => {
                     self.handle_click(context, state);
                 }
                 _ => {}
@@ -285,6 +372,10 @@ impl Controller for Director {
         if self.light_added {
             self.update_lights(context, state);
             self.light_added = false;
+        }
+
+        if self.mode == DirectorMode::LightModify {
+            self.light_field_end(state);
         }
     }
 

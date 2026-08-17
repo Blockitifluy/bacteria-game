@@ -16,10 +16,12 @@ use crate::{
 pub enum UIHandle {
     /// FPS counter
     FPS,
-    /// TEST
-    TestButton,
-    /// TEST
-    TestBox,
+    /// Light Color Red
+    LightRed,
+    /// Light Color Green
+    LightGreen,
+    /// Light Color Blue
+    LightBlue,
 
     /// Other type of UI.
     Other(Arc<str>),
@@ -32,7 +34,10 @@ pub struct GUI {
     pub interfaces: HashMap<UIHandle, UIType>,
     /// The current button being pressed
     pub press_button: Option<UIHandle>,
-    editing_textbox: Option<UIHandle>,
+    /// The current textbox edited
+    pub editing_textbox: Option<UIHandle>,
+    /// The last textbox edited
+    pub last_editing_textbox: Option<UIHandle>,
 }
 
 impl GUI {
@@ -60,15 +65,27 @@ impl GUI {
         self.interfaces.get_mut(handle)?.into_mut::<T>()
     }
 
+    fn set_editing_textbox(&mut self, to: Option<UIHandle>) {
+        self.last_editing_textbox = self.editing_textbox.clone();
+        self.editing_textbox = to;
+    }
+
     fn click_update(&mut self, interact_over: &[UIHandle]) {
+        let mut edit_change = false;
         for (handle, ui) in interact_over.iter().map(|h| (h, &self.interfaces[h])) {
             if ui.as_button().is_some() {
                 self.press_button = Some(handle.clone());
             }
 
-            if let UIType::Textbox(_) = ui {
+            if matches!(ui, UIType::Textbox(_)) {
+                self.last_editing_textbox = self.editing_textbox.clone();
                 self.editing_textbox = Some(handle.clone());
+                edit_change = true;
             }
+        }
+
+        if !edit_change {
+            self.set_editing_textbox(None);
         }
     }
 
@@ -130,9 +147,7 @@ impl GUI {
                 WindowEvent::Char(c) => {
                     input_character = Some(*c);
                 }
-                WindowEvent::Key(Key::Enter, _, glfw::Action::Press, modifiers)
-                    if modifiers.is_empty() =>
-                {
+                WindowEvent::Key(Key::Enter, _, glfw::Action::Press, _) => {
                     exit_textbox = true;
                 }
                 _ => (),
@@ -145,14 +160,15 @@ impl GUI {
         let interact_over = self.get_ui_at(context.window_size, mouse_pos);
 
         self.press_button = None;
+        self.last_editing_textbox = None;
         if is_mouse_press {
-            self.editing_textbox = None;
             self.click_update(&interact_over);
         }
 
-        if exit_textbox {
-            self.editing_textbox = None;
-        } else {
+        if !exit_textbox {
+            //     println!("exit {:?}", self.editing_textbox);
+            //     self.set_editing_textbox(None);
+            // } else {
             self.handle_textbox(input_character, backspace);
         }
     }

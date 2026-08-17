@@ -70,6 +70,7 @@ impl Text for Textbox {
 impl Interact for Textbox {}
 
 /// Builder for [`Textbox`]
+#[derive(Clone)]
 pub struct TextboxBuilder {
     pub(super) inner: LabelBuilder,
 }

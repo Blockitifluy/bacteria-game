@@ -146,6 +146,7 @@ impl Text for Label {
 impl Interact for Label {}
 
 /// Builder for [`Label`].
+#[derive(Clone)]
 pub struct LabelBuilder {
     position: UDim2,
     size: UDim2,

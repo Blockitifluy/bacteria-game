@@ -187,36 +187,9 @@ fn context_and_state(
         .anchor_point(Vec2::one())
         .build_u();
 
-    let test_button = Label::builder()
-        .size(UDim2::from_offset(50, 50))
-        .pos(UDim2::from_scale(0.45, 0.45))
-        .texture(game_context.textures["ui_frame"].clone())
-        .text("test button")
-        .text_scale(1.0)
-        .text_color(Rgb::new(1.0, 0.0, 0.0))
-        .anchor_point(Vec2::one() * 0.5)
-        .to_button()
-        .build_u();
-
-    let test_box = Label::builder()
-        .size(UDim2::from_offset(100, 100))
-        .pos(UDim2::from_scale(0.5, 0.1))
-        .texture(game_context.textures["ui_frame"].clone())
-        .text("test button")
-        .text_scale(1.0)
-        .text_color(Rgb::new(1.0, 0.0, 0.0))
-        .anchor_point(Vec2::one() * 0.5)
-        .to_textbox()
-        .build_u();
-
     let game_state = GameState::build()
         .map(get_map_from_mode(gamemode, map_path, atlas)?)
         .add_ui(UIHandle::FPS, UIType::Label(Box::new(fps_label)))
-        .add_ui(
-            UIHandle::TestButton,
-            UIType::TextButton(Box::new(test_button)),
-        )
-        .add_ui(UIHandle::TestBox, UIType::Textbox(Box::new(test_box)))
         .gamemode(gamemode)
         .add_controller_mode(Main, PLAYER_ID, || create_player(test_texture))
         .add_controller_mode(Main, BACTERIA_ID, || create_bacteria(bacteria_texture))
@@ -266,19 +239,45 @@ pub struct Args {
     pub map: Option<String>,
 }
 
-fn load_text(game_state: &mut GameState, gamemode: GameMode) {
-    TextBuilder::new().xy(0.0, 50.0).rgb(0.0, 0.8, 1.0).add(
-        borrow_dodge!(&raw mut game_state.text_handler),
-        TextHandle::FPSMin,
-    );
+fn load_text(game_state: &mut GameState, game_context: &GameContext, gamemode: GameMode) {
+    use UIType::Textbox;
 
-    TextBuilder::new().xy(0.0, 0.0).rgb(0.5, 0.8, 0.2).add(
-        borrow_dodge!(&raw mut game_state.text_handler),
-        TextHandle::FPS,
-    );
+    if gamemode == GameMode::Editor {
+        let paint_root = Label::builder()
+            .size(UDim2::from_offset(100, 50))
+            .text_scale(0.75)
+            .texture(game_context.textures["ui_frame"].clone())
+            .z_index(0.0);
 
-    if gamemode != GameMode::Editor {
-        return;
+        let paint_red = paint_root
+            .clone()
+            .text_color(Rgb::new(1.0, 0.0, 0.0))
+            .to_textbox()
+            .build_u();
+        let paint_green = paint_root
+            .clone()
+            .text_color(Rgb::new(0.0, 1.0, 0.0))
+            .pos(UDim2::from_offset(0, 50))
+            .to_textbox()
+            .build_u();
+        let paint_blue = paint_root
+            .text_color(Rgb::new(0.0, 0.0, 1.0))
+            .pos(UDim2::from_offset(0, 100))
+            .to_textbox()
+            .build_u();
+
+        game_state
+            .gui
+            .interfaces
+            .insert(UIHandle::LightRed, Textbox(Box::new(paint_red)));
+        game_state
+            .gui
+            .interfaces
+            .insert(UIHandle::LightGreen, Textbox(Box::new(paint_green)));
+        game_state
+            .gui
+            .interfaces
+            .insert(UIHandle::LightBlue, Textbox(Box::new(paint_blue)));
     }
 
     TextBuilder::new()
@@ -338,7 +337,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut last_time = glfw.get_time();
     let (mut game_context, mut game_state) = context_and_state(gamemode, args.map.as_deref())?;
 
-    load_text(&mut game_state, gamemode);
+    load_text(&mut game_state, &game_context, gamemode);
     game_state.map.update_lighting(false);
 
     let GameShader {
