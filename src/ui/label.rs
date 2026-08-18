@@ -2,7 +2,7 @@
 use std::{ptr, sync::Arc};
 
 use prisma::Rgb;
-use ultraviolet::{UVec2, Vec2, Vec4};
+use ultraviolet::{Vec2, Vec4};
 
 use crate::{
     graphics::{
@@ -60,11 +60,11 @@ impl Label {
     }
 }
 
-impl Drawable<(UVec2, &Shader, &FontMap)> for Label {
+impl Drawable<(Vec2, &Shader, &FontMap)> for Label {
     fn draw(
         &self,
         shader: &Shader,
-        (screen_size, text_shader, font_map): (UVec2, &Shader, &FontMap),
+        (screen_size, text_shader, font_map): (Vec2, &Shader, &FontMap),
     ) {
         self.frame.draw(shader, screen_size);
 

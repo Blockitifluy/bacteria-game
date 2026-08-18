@@ -3,7 +3,7 @@ use std::{f32, sync::Arc};
 
 use crate::{
     GameContext,
-    controller::{Controller, HealthController, MoveDir, PLAYER_ID, SpeedCont},
+    controller::{Controller, HealthController, PLAYER_ID, SpeedCont},
     game::GameState,
     graphics::{Drawable, Texture},
     hitbox::Hitbox,
@@ -12,7 +12,7 @@ use crate::{
     tile::{manager::TileManager, util::global_coord_minor_major},
 };
 use bacteria_derive::SpeedCont;
-use glfw::{Action, Key, MouseButton, WindowEvent};
+use glfw::{Key, MouseButton};
 use ultraviolet::{Mat4, Vec2, Vec3, projection::orthographic_gl};
 
 /// Creates a new player
@@ -41,7 +41,6 @@ pub fn create_player(texture: Arc<Texture>) -> Box<PlayerController> {
 
         sprite,
         hitbox,
-        move_dir: MoveDir::default(),
     })
 }
 
@@ -100,13 +99,10 @@ pub struct PlayerController {
 
     hitbox: Hitbox,
     current_speed: f32,
-    move_dir: MoveDir,
 }
 
 impl PlayerController {
-    fn move_player(&mut self, delta: f32, tile_manager: &TileManager) {
-        let dir = self.move_dir.total_direction();
-
+    fn move_player(&mut self, delta: f32, dir: Vec2, tile_manager: &TileManager) {
         self.accelerate(dir, delta);
         if dir != Vec2::zero() {
             let move_dir = dir * self.current_speed * delta;
@@ -116,7 +112,7 @@ impl PlayerController {
     }
 
     fn rotate_player(&mut self, mouse_pos: Vec2) {
-        let angle = (-mouse_pos.x).atan2(mouse_pos.y);
+        let angle = mouse_pos.x.atan2(-mouse_pos.y);
 
         self.sprite.rotation = angle;
     }
@@ -146,32 +142,19 @@ impl Controller for PlayerController {
         self.sprite.update_brightness(&state.map);
 
         let mouse_dir = context
+            .input
             .mouse_pos_to_screen(state.camera.projection())
             .normalized();
 
-        for key in &context.window_events {
-            use WindowEvent::Key as WKey;
-            match key {
-                WKey(Key::W, _, action, _) => {
-                    self.move_dir.forward = *action == Action::Press;
-                }
-                WKey(Key::S, _, action, _) => {
-                    self.move_dir.backward = *action == Action::Press;
-                }
-                WKey(Key::A, _, action, _) => {
-                    self.move_dir.left = *action == Action::Press;
-                }
-                WKey(Key::D, _, action, _) => {
-                    self.move_dir.right = *action == Action::Press;
-                }
-                WindowEvent::MouseButton(MouseButton::Left, Action::Press, _) => {
-                    self.click_cast(-mouse_dir, context, state);
-                }
-                _ => {}
-            }
+        let move_dir = context
+            .input
+            .key_direction_normalised(Key::A, Key::D, Key::S, Key::W);
+
+        if context.input.mouse_pressed(MouseButton::Left) {
+            self.click_cast(mouse_dir, context, state);
         }
 
-        self.move_player(context.delta as f32, &state.map.tile_manager);
+        self.move_player(context.delta as f32, move_dir, &state.map.tile_manager);
 
         self.rotate_player(mouse_dir);
 

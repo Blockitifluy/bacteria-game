@@ -4,7 +4,7 @@ use crate::{
     ui::{Interact, Texture as UITexture, Transform, UDim2},
 };
 use std::{ptr, sync::Arc};
-use ultraviolet::{UVec2, Vec2};
+use ultraviolet::Vec2;
 
 /// A UI image
 #[derive(Debug)]
@@ -84,8 +84,8 @@ impl Image {
     }
 }
 
-impl Drawable<UVec2> for Image {
-    fn draw(&self, shader: &Shader, screen_size: UVec2) {
+impl Drawable<Vec2> for Image {
+    fn draw(&self, shader: &Shader, screen_size: Vec2) {
         shader.use_prog();
         shader.set_uniform(c"z_index", &self.z_index);
 

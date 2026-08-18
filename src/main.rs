@@ -31,7 +31,7 @@ use std::{
 };
 
 use clap::Parser;
-use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
+use glfw::{Context, Key};
 use kira::sound::static_sound::StaticSoundData;
 use ultraviolet::{UVec2, Vec2};
 
@@ -44,6 +44,7 @@ use crate::{
         texture::Texture,
     },
     init::{init_freetype, init_glfw},
+    input::InputManager,
     map::{
         editor::director::{DIRECTOR_ID, create_director},
         loader::{export_map, load_map, load_map_from_file},
@@ -67,6 +68,7 @@ macro_rules! borrow_dodge {
 pub mod game;
 pub mod hitbox;
 mod init;
+pub mod input;
 pub mod light;
 pub mod raycast;
 pub mod sprite;
@@ -158,9 +160,9 @@ fn context_and_state(
 
     let sounds = load_sounds();
     let game_context = GameContext {
-        window_size: WINDOW_SIZE,
         sound_data: sounds,
         font_map: font_map.clone(),
+        input: InputManager::new(WINDOW_SIZE.into()),
         ..Default::default()
     };
 
@@ -187,38 +189,9 @@ fn context_and_state(
         .add_controller_mode(Main, PLAYER_ID, || create_player(test_texture))
         .add_controller_mode(Main, BACTERIA_ID, || create_bacteria(bacteria_texture))
         .add_controller_mode(Editor, DIRECTOR_ID, || create_director())
-        .build(font_map, game_context.window_size.into());
+        .build(font_map, game_context.input.window_size);
 
     Ok((game_context, game_state))
-}
-
-fn update_events(
-    glfw: &mut Glfw,
-    window: &mut PWindow,
-    events: &GlfwReceiver<(f64, WindowEvent)>,
-    context: &mut GameContext,
-    state: &mut GameState,
-) {
-    glfw.poll_events();
-    for (_, event) in glfw::flush_messages(events) {
-        use WindowEvent::Key as WKey;
-        match event {
-            WKey(Key::Escape, _, Action::Press, _) => {
-                window.set_should_close(true);
-            }
-            WindowEvent::Size(width, height) => unsafe {
-                gl::Viewport(0, 0, width, height);
-                context.window_size = UVec2::new(width.cast_unsigned(), height.cast_unsigned());
-                state.camera.update_projection(context.window_size.into());
-            },
-            WindowEvent::CursorPos(x, y) => {
-                context.mouse_pos = Vec2::new(x as f32, y as f32);
-            }
-            key => {
-                context.window_events.push(key);
-            }
-        }
-    }
 }
 
 /// Bacteria Game
@@ -336,13 +309,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
         }
 
-        update_events(
-            &mut glfw,
-            &mut window,
-            &events,
-            &mut game_context,
-            &mut game_state,
-        );
+        game_context
+            .input
+            .handle_events(&mut glfw, &events, &mut game_state.camera);
+        if game_context.input.key_held(Key::Escape) {
+            window.set_should_close(true);
+        }
+        // game_context.input.ui_subtract();
 
         let projection = game_state.camera.projection();
 
@@ -378,7 +351,6 @@ fn main() -> Result<(), Box<dyn Error>> {
 
         last_time = game_context.current_time;
         game_state.clear_deletions();
-        game_context.reset();
     }
 
     game_close(gamemode, &game_state)?;
@@ -415,7 +387,10 @@ fn draw_ui(
     ui_shader.use_prog();
     ui_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
     for ui in game_state.gui.values() {
-        ui.draw(ui_shader, (game_context.window_size, text_shader, font_map));
+        ui.draw(
+            ui_shader,
+            (game_context.input.window_size, text_shader, font_map),
+        );
     }
 
     game_state.text_handler.draw(text_shader, ());

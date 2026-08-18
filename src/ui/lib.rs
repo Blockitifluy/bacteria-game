@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ultraviolet::{UVec2, Vec2};
+use ultraviolet::Vec2;
 
 use crate::{
     graphics::{Drawable, Shader, text::FontMap, texture},
@@ -53,8 +53,8 @@ pub trait Transform {
     /// - `screen_size`: the size of the screen
     /// # Returns
     /// The absolute UI size
-    fn absolute_size(&self, screen_size: UVec2) -> Vec2 {
-        self.size().absolute_size(screen_size.into())
+    fn absolute_size(&self, screen_size: Vec2) -> Vec2 {
+        self.size().absolute_size(screen_size)
     }
 
     /// Gets the absolute position of `self`, accounting for the [`Self::anchor_point`].
@@ -62,8 +62,8 @@ pub trait Transform {
     /// - `screen_size`: the size of the screen
     /// # Returns
     /// The absolute UI position
-    fn absolute_position(&self, screen_size: UVec2) -> Vec2 {
-        self.position().absolute_size(screen_size.into())
+    fn absolute_position(&self, screen_size: Vec2) -> Vec2 {
+        self.position().absolute_size(screen_size)
             - self.anchor_point() * self.absolute_size(screen_size)
     }
 
@@ -92,7 +92,7 @@ pub trait Interact: Transform {
     /// - `screen_size`
     /// # Returns
     /// [`Hitbox`]
-    fn hitbox(&self, screen_size: UVec2) -> Hitbox {
+    fn hitbox(&self, screen_size: Vec2) -> Hitbox {
         let pos = self.absolute_position(screen_size);
         let size = self.absolute_size(screen_size);
 
@@ -105,7 +105,7 @@ pub trait Interact: Transform {
     /// - `point`: a point in screen space
     /// # Returns
     /// `true`, if `point` intersects with `self`.
-    fn is_point_over(&self, screen_size: UVec2, point: Vec2) -> bool {
+    fn is_point_over(&self, screen_size: Vec2, point: Vec2) -> bool {
         let hitbox = self.hitbox(screen_size);
         hitbox.point_intersects(point)
     }
@@ -119,11 +119,11 @@ pub enum UIType {
     Image(Box<Image>),
 }
 
-impl Drawable<(UVec2, &Shader, &FontMap)> for UIType {
+impl Drawable<(Vec2, &Shader, &FontMap)> for UIType {
     fn draw(
         &self,
         shader: &Shader,
-        (screen_size, text_shader, font_map): (UVec2, &Shader, &FontMap),
+        (screen_size, text_shader, font_map): (Vec2, &Shader, &FontMap),
     ) {
         match self {
             Self::Label(l) => {

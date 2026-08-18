@@ -10,69 +10,6 @@ use crate::{
     tile::{manager::TileManager, pathfind::find_path},
 };
 
-#[inline]
-fn bool_to_f32(x: bool) -> f32 {
-    i32::from(x) as f32
-}
-
-/// A helper struct for computing movement from 2 axes.
-#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct MoveDir {
-    /// Is moving forwards
-    pub forward: bool,
-    /// Is moving backwards
-    pub backward: bool,
-    /// Is moving rightwards
-    pub right: bool,
-    /// Is moving leftwards
-    pub left: bool,
-}
-
-impl MoveDir {
-    /// The x direction.
-    ///
-    /// If both directions ([`MoveDir::left`] and [`MoveDir::right`]) are pressed, then it returns
-    /// `0.0`.
-    /// # Returns
-    /// x direction
-    #[must_use]
-    pub fn total_forward(&self) -> f32 {
-        bool_to_f32(self.forward) - bool_to_f32(self.backward)
-    }
-
-    /// The y direction.
-    ///
-    /// If both directions ([`MoveDir::backward`] and [`MoveDir::forward`]) are pressed, then it returns
-    /// `0.0`.
-    /// # Returns
-    /// x direction
-    #[must_use]
-    pub fn total_right(&self) -> f32 {
-        bool_to_f32(self.right) - bool_to_f32(self.left)
-    }
-
-    /// The movement direction.
-    /// # Returns
-    /// movement direction normalized
-    #[must_use]
-    pub fn total_direction(&self) -> Vec2 {
-        let dir = self.total_direction_unnormalized();
-        if dir == Vec2::zero() {
-            Vec2::zero()
-        } else {
-            dir.normalized()
-        }
-    }
-
-    /// The unnormalised movement direction.
-    /// # Returns
-    /// movement direction unnormalized
-    #[must_use]
-    pub fn total_direction_unnormalized(&self) -> Vec2 {
-        Vec2::new(self.total_right(), self.total_forward())
-    }
-}
-
 /// The ID of a [`Controller`].
 pub type ControllerID = u32;
 

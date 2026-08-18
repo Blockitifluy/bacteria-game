@@ -9,12 +9,11 @@ use std::{
     sync::Arc,
 };
 
-use glfw::WindowEvent;
 use kira::{
     AudioManager, AudioManagerSettings,
     sound::static_sound::{StaticSoundData, StaticSoundHandle},
 };
-use ultraviolet::{Mat4, UVec2, Vec2, Vec4};
+use ultraviolet::Vec2;
 
 use crate::{
     Args,
@@ -26,13 +25,14 @@ use crate::{
         },
         text::{FontMap, TextHandler},
     },
+    input::InputManager,
     map,
     ui::UIType,
 };
 
 /// The current mode the game is in this includes:
-/// - `Main`: the standard gameplay,
-/// - `Editor`: the map editor
+/// - [`Main`]: the standard gameplay,
+/// - [`Editor`]: the map editor
 #[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
 pub enum GameMode {
     /// Standard Gameplay
@@ -72,18 +72,12 @@ impl GameMode {
 /// The current context of the game. Shouldn't be changed by a [`Controller`].
 #[derive(Debug, Default)]
 pub struct GameContext {
-    /// The mouse position in screen space.
-    pub mouse_pos: Vec2,
     /// The current time since the window has been opened.
     pub current_time: f64,
     /// The time between frames
     pub delta: f64,
-    /// The current events of the frame.
-    ///
-    /// Including: keyboard inputs
-    pub window_events: Vec<WindowEvent>,
-    /// The current size of the window
-    pub window_size: UVec2,
+    /// Input Manager
+    pub input: InputManager,
     /// All the audio that can be played.
     pub sound_data: HashMap<&'static str, StaticSoundData>,
     /// Font Map
@@ -95,52 +89,6 @@ impl GameContext {
     #[must_use]
     pub fn last_frame(&self) -> f64 {
         self.current_time - self.delta
-    }
-
-    /// The mouse position normalised to the bottom left corner of the screen.
-    #[must_use]
-    pub fn mouse_pos_normalised(&self) -> Vec2 {
-        self.mouse_pos / Vec2::from(self.window_size)
-    }
-
-    /// The mouse position normalised centered at the center of the screen.
-    #[must_use]
-    pub fn mouse_dir(&self) -> Vec2 {
-        let mut dir = (self.mouse_pos_normalised() - Vec2::one() * 0.5) * 2.0;
-        dir.x = -dir.x;
-        dir
-    }
-
-    /// Projects the mouse position to the camera's projection matrix.
-    /// # Note
-    /// This doesn't translate to world space (instead it's view space).
-    /// # Returns
-    /// The mouse position in view space
-    #[must_use]
-    pub fn mouse_pos_to_screen(&self, mat: Mat4) -> Vec2 {
-        let norm = self.mouse_dir();
-
-        let v4 = Vec4::new(norm.x, norm.y, 0.0, 1.0);
-        let dir = mat * v4;
-        dir.xy()
-    }
-
-    /// Projects the mouse position to the camera's projection matrix and view.
-    /// # Note
-    /// This doesn't translate to world space (instead it's view space).
-    /// # Returns
-    /// The mouse position in world space.
-    #[must_use]
-    pub fn mouse_pos_to_world(&self, projection: Mat4, view: Mat4) -> Vec2 {
-        let dir = self.mouse_dir();
-        let v4 = Vec4::new(dir.x, dir.y, 0.0, 1.0);
-
-        (view * projection.inversed() * v4).xy()
-    }
-
-    /// Resets the game context for a new frame.
-    pub fn reset(&mut self) {
-        self.window_events.clear();
     }
 }
 

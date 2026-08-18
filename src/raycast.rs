@@ -127,12 +127,7 @@ where
 {
     let Ray { origin, dir, .. } = ray;
 
-    let step = if dir.x.abs() >= dir.y.abs() {
-        dir.x.abs()
-    } else {
-        dir.y.abs()
-    } * TILEMESH_LENGTH_F
-        * 2.0;
+    let step = dir.abs().component_max() * TILEMESH_LENGTH_F * 2.0;
 
     let delta = Vec2::new(dir.x, dir.y) / step;
 
@@ -186,13 +181,7 @@ where
     HitCheck: Fn(&TileDef, Vec2) -> bool,
 {
     let Ray { origin, dir, .. } = ray;
-
-    let step = if dir.x.abs() >= dir.y.abs() {
-        dir.x.abs()
-    } else {
-        dir.y.abs()
-    } * TILEMESH_LENGTH_F
-        * 2.0;
+    let step = dir.abs().component_max() * TILEMESH_LENGTH_F * 2.0;
 
     let delta = Vec2::new(dir.x, dir.y) / step;
 
