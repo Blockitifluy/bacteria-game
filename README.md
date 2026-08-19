@@ -59,9 +59,9 @@ add_defs!(
 - [x] Lights
 - [x] Audio
 - [ ] More Assets
-- [ ] UI System
+- [x] UI System
 - [x] Map Editor
-  - [ ] Light Placement
+  - [x] Light Placement
   - [ ] Create Map
 
 ## Credits

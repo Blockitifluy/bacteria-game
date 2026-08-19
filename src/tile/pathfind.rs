@@ -147,8 +147,6 @@ const fn manhattan_heuristic(pos: IVec2, goal: IVec2) -> i32 {
 /// the positions.
 #[must_use]
 pub fn find_path(start: Vec2, goal: Vec2, manager: &TileManager) -> Option<Vec<Vec2>> {
-    // FIXME: with a tile scale that is not 2.0 the pathfinding algorithm doesn't work
-    // The error is probably here
     let start = global_to_global_coord(start);
     let goal = global_to_global_coord(goal);
 

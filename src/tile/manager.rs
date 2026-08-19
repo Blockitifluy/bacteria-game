@@ -5,7 +5,7 @@ use std::{
     sync::Arc,
 };
 
-use prisma::{Alpha, Bounded, Rgb, Rgba};
+use prisma::{Bounded, Rgb, Rgba};
 use rayon::iter::{IndexedParallelIterator, IntoParallelRefMutIterator, ParallelIterator};
 use smallvec::SmallVec;
 use ultraviolet::{IVec2, Vec2};
@@ -207,9 +207,9 @@ impl TileManager {
 
         for light in lights {
             let vec = global - light.position;
-            let distance = vec.mag();
+            let distance_sq = vec.mag_sq();
 
-            if distance > light.radius {
+            if distance_sq > light.radius.powi(2) {
                 continue;
             }
 
@@ -220,13 +220,14 @@ impl TileManager {
                 continue;
             }
 
+            let distance = distance_sq.sqrt();
+
             let distance_ratio = 1.0 - (distance / light.radius).powf(light.intensity);
-            let final_color = Alpha::new(light.color, distance_ratio);
             samples = [
-                samples[0] + final_color.red(),
-                samples[1] + final_color.green(),
-                samples[2] + final_color.blue(),
-                samples[3] + final_color.alpha(),
+                samples[0] + light.color.red(),
+                samples[1] + light.color.green(),
+                samples[2] + light.color.blue(),
+                samples[3] + distance_ratio,
             ];
         }
 

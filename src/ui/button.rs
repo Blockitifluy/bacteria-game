@@ -20,6 +20,7 @@ pub trait Button: Interact {}
 pub struct TextButton {
     /// Inner label
     pub label: Label,
+    enabled: bool,
 }
 
 impl Transform for TextButton {
@@ -78,7 +79,15 @@ impl Text for TextButton {
     }
 }
 
-impl Interact for TextButton {}
+impl Interact for TextButton {
+    fn enabled(&self) -> bool {
+        self.enabled
+    }
+
+    fn enable(&mut self, enable: bool) {
+        self.enabled = enable;
+    }
+}
 impl Button for TextButton {}
 
 /// Builder for [`TextButton`].
@@ -94,7 +103,10 @@ impl TextButtonBuilder {
     #[inline]
     pub fn build(&self) -> Option<TextButton> {
         let label = self.inner.build()?;
-        Some(TextButton { label })
+        Some(TextButton {
+            label,
+            enabled: true,
+        })
     }
 
     /// Shorthand to `self.build().unwrap()`
@@ -116,6 +128,7 @@ impl TextButtonBuilder {
 pub struct ImageButton {
     /// Inner label
     pub image: Image,
+    enabled: bool,
 }
 
 impl Transform for ImageButton {
@@ -162,7 +175,15 @@ impl Drawable<Vec2> for ImageButton {
     }
 }
 
-impl Interact for ImageButton {}
+impl Interact for ImageButton {
+    fn enabled(&self) -> bool {
+        self.enabled
+    }
+
+    fn enable(&mut self, enable: bool) {
+        self.enabled = enable;
+    }
+}
 impl Button for ImageButton {}
 
 /// Builder for [`ImageButton`].
@@ -178,7 +199,10 @@ impl ImageButtonBuilder {
     #[inline]
     pub fn build(&self) -> Option<ImageButton> {
         let image = self.inner.build()?;
-        Some(ImageButton { image })
+        Some(ImageButton {
+            image,
+            enabled: true,
+        })
     }
 
     /// Shorthand to `self.build().unwrap()`

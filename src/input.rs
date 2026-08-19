@@ -1,5 +1,4 @@
 //! A clean interface for handling inputs.
-// TODO: Add modifier support
 
 use std::collections::HashMap;
 
@@ -115,7 +114,11 @@ impl InputManager {
         }
     }
 
-    /// TODO: finish function
+    /// If the mouse clicks on an `button` or `textbox` from the GUI, do the following:
+    /// - if `button` then void all button inputs to controllers,
+    /// - else if `textbox` then void all inputs that aren't [`Action::Repeat`]
+    /// # Parameters
+    /// - `textbox_focus`: is focusing on a `textbox`
     pub fn ui_subtract(&mut self, textbox_focus: bool) {
         self.inputs.retain(|k, v| {
             !textbox_focus && matches!(k, InnerKey::Mouse(_)) && v.action != Action::Repeat
@@ -192,6 +195,12 @@ impl InputManager {
         }
     }
 
+    /// Gets the [`InputEvent`] of the key.
+    #[must_use]
+    pub fn key_input(&self, key: impl InputType) -> Option<&InputEvent> {
+        self.inputs.get(&key.to_inner())
+    }
+
     /// Gets the current action of the `key`.
     #[must_use]
     pub fn key_action(&self, key: impl InputType) -> Option<Action> {
@@ -201,7 +210,7 @@ impl InputManager {
     /// Returns [`Some`] with the inputs modifiers when the `key` is pressed.
     #[must_use]
     pub fn key_pressed_modifier(&self, key: impl InputType) -> Option<Modifiers> {
-        self.inputs.get(&key.to_inner()).and_then(|x| {
+        self.key_input(key).and_then(|x| {
             if x.action == Action::Press {
                 Some(x.modifiers)
             } else {
@@ -210,16 +219,40 @@ impl InputManager {
         })
     }
 
-    /// Returns `true` when the `key` is has been pressed, returns [`None`] if not active.
+    /// Returns [`Some`] with the inputs modifiers when the `key` has been released.
     #[must_use]
     pub fn key_pressed(&self, key: impl InputType) -> bool {
         self.key_action(key).is_some_and(|k| k == Action::Press)
+    }
+
+    /// Returns [`Some`] with the inputs modifiers when the `key` is pressed.
+    #[must_use]
+    pub fn key_release_modifier(&self, key: impl InputType) -> Option<Modifiers> {
+        self.key_input(key).and_then(|x| {
+            if x.action == Action::Release {
+                Some(x.modifiers)
+            } else {
+                None
+            }
+        })
     }
 
     /// Returns `true` when the `key` is has been released.
     #[must_use]
     pub fn key_release(&self, key: impl InputType) -> bool {
         self.key_action(key).is_some_and(|k| k == Action::Release)
+    }
+
+    /// Returns [`Some`] with the inputs modifiers when the `key` is repeated.
+    #[must_use]
+    pub fn key_repeat_modifier(&self, key: impl InputType) -> Option<Modifiers> {
+        self.key_input(key).and_then(|x| {
+            if x.action == Action::Repeat {
+                Some(x.modifiers)
+            } else {
+                None
+            }
+        })
     }
 
     /// Returns `true` when the `key` is repeated.

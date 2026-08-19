@@ -22,6 +22,10 @@ pub enum UIHandle {
     LightGreen,
     /// Light Color Blue
     LightBlue,
+    /// Light Range
+    LightRange,
+    /// Light Intensity
+    LightIntensity,
 
     /// Other type of UI.
     Other(Arc<str>),
@@ -74,6 +78,14 @@ impl GUI {
     fn click_update(&mut self, interact_over: &[UIHandle]) {
         let mut edit_change = false;
         for (handle, ui) in interact_over.iter().map(|h| (h, &self.interfaces[h])) {
+            let Some(interact) = ui.as_interactable() else {
+                continue;
+            };
+
+            if !interact.enabled() {
+                continue;
+            }
+
             if ui.as_button().is_some() {
                 self.focus_button = Some(handle.clone());
             }
@@ -100,11 +112,11 @@ impl GUI {
         };
 
         if backspace {
-            textbox.label.text.pop();
+            textbox.input_text.pop();
         }
 
         if let Some(c) = input_character {
-            textbox.label.text.push(c);
+            textbox.input_text.push(c);
         }
     }
 

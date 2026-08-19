@@ -10,10 +10,7 @@ use crate::{
         Drawable, Shader, Texture,
         text::{TextProp, render_text},
     },
-    ui::{
-        Interact, Text, Texture as UITexture, Transform, UDim2, button::TextButtonBuilder,
-        image::Image, textbox::TextboxBuilder,
-    },
+    ui::{Text, Texture as UITexture, Transform, UDim2, button::TextButtonBuilder, image::Image},
 };
 
 /// A UI label
@@ -143,8 +140,6 @@ impl Text for Label {
     }
 }
 
-impl Interact for Label {}
-
 /// Builder for [`Label`].
 #[derive(Clone)]
 pub struct LabelBuilder {
@@ -244,13 +239,6 @@ impl LabelBuilder {
     #[inline]
     pub const fn to_button(self) -> TextButtonBuilder {
         TextButtonBuilder { inner: self }
-    }
-
-    /// Instead of building into [`Label`], build as [`super::Textbox`].
-    #[must_use]
-    #[inline]
-    pub const fn to_textbox(self) -> TextboxBuilder {
-        TextboxBuilder { inner: self }
     }
 
     /// Builds `self` to an [`Label`].

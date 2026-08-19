@@ -110,6 +110,11 @@ pub trait Interact: Transform {
         let hitbox = self.hitbox(screen_size);
         hitbox.point_intersects(point)
     }
+
+    #[doc(hidden)]
+    fn enabled(&self) -> bool;
+    #[doc(hidden)]
+    fn enable(&mut self, enable: bool);
 }
 
 /// Graphical user interface containing text

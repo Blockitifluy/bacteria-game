@@ -1,7 +1,7 @@
 //! A UI image.TextButton
 use crate::{
     graphics::{Drawable, Shader, Texture},
-    ui::{Interact, Texture as UITexture, Transform, UDim2, button::ImageButtonBuilder},
+    ui::{Texture as UITexture, Transform, UDim2, button::ImageButtonBuilder},
 };
 use std::{ptr, sync::Arc};
 use ultraviolet::Vec2;
@@ -168,8 +168,6 @@ impl UITexture for Image {
         self.texture = texture;
     }
 }
-
-impl Interact for Image {}
 
 /// Builder for [`Image`].
 pub struct ImageBuilder {

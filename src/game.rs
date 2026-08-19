@@ -64,7 +64,7 @@ impl GameMode {
     /// # Parameters
     /// `false` if tile lighting is enabled
     #[must_use]
-    pub const fn fullbright(self) -> bool {
+    pub const fn flat_bright(self) -> bool {
         match self {
             Self::Main => false,
             Self::Editor => true,
@@ -114,6 +114,8 @@ pub struct GameState {
     pub text_handler: TextHandler,
     /// Has all UIs drawn
     pub gui: GUI,
+    /// `true` so render lighting
+    pub flatlight: bool,
     /// A hash map to [`Sprite`]s.
     /// # Examples
     /// To get a reference or mutable reference, use the following:
@@ -318,11 +320,14 @@ impl GameStateBuilder {
         let mut camera = Camera::default();
         camera.update_projection(window_size);
 
+        let flatlight = self.gamemode.flat_bright();
+
         GameState {
             map,
             gui: self.gui,
             controllers: self.controllers,
             camera,
+            flatlight,
             audio_manager: AudioManager::new(AudioManagerSettings::default()).unwrap(),
             text_handler: TextHandler::new(font_map),
             for_deletion: Vec::default(),

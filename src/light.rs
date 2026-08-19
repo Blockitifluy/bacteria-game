@@ -39,7 +39,7 @@ impl Default for Light {
             position: Vec2::zero(),
             color: Rgb::new(1.0, 1.0, 1.0),
             radius: 1.0,
-            intensity: 1.0
+            intensity: 0.5,
         }
     }
 }

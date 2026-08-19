@@ -22,7 +22,7 @@ use crate::{
         manager::TileManager,
         util::{TileCoordinate, global_coord_minor_major, global_to_global_coord},
     },
-    ui::{Text, Textbox, gui::UIHandle},
+    ui::{Textbox, gui::UIHandle},
 };
 
 /// Creates the [`Director`].
@@ -79,10 +79,13 @@ impl fmt::Display for DirectorMode {
     }
 }
 
-enum ColorField {
+#[derive(PartialEq, Eq, Clone, Copy)]
+enum LightField {
     Red,
     Green,
     Blue,
+    Range,
+    Intensity,
 }
 
 /// An editing player
@@ -120,9 +123,11 @@ impl Director {
         };
 
         let field = match editing {
-            UIHandle::LightRed => Some(ColorField::Red),
-            UIHandle::LightGreen => Some(ColorField::Green),
-            UIHandle::LightBlue => Some(ColorField::Blue),
+            UIHandle::LightRed => Some(LightField::Red),
+            UIHandle::LightGreen => Some(LightField::Green),
+            UIHandle::LightBlue => Some(LightField::Blue),
+            UIHandle::LightRange => Some(LightField::Range),
+            UIHandle::LightIntensity => Some(LightField::Intensity),
             _ => None,
         };
 
@@ -131,7 +136,8 @@ impl Director {
         };
 
         let textbox: &Textbox = state.gui.get_as(editing).unwrap();
-        let Ok(light_color) = textbox.label.text.parse::<f32>() else {
+        let Ok(field_num) = textbox.input_text.parse::<f32>() else {
+            eprintln!("couldn't parse {}", textbox.input_text);
             return;
         };
 
@@ -140,10 +146,14 @@ impl Director {
         };
 
         match field {
-            ColorField::Red => light.color.set_red(light_color),
-            ColorField::Green => light.color.set_green(light_color),
-            ColorField::Blue => light.color.set_blue(light_color),
+            LightField::Red => light.color.set_red(field_num),
+            LightField::Green => light.color.set_green(field_num),
+            LightField::Blue => light.color.set_blue(field_num),
+            LightField::Range => light.radius = field_num,
+            LightField::Intensity => light.intensity = field_num,
         }
+
+        state.map.update_lighting(true);
     }
 
     fn nearest_light(context: &GameContext, state: &GameState) -> Option<usize> {
@@ -196,6 +206,7 @@ impl Director {
         let sprite = Self::create_light_sprite(&light, light_texture);
         self.lights_debugs.push(sprite);
         state.map.lights.push(light);
+        state.map.update_lighting(true);
     }
 
     fn rm_light(&mut self, context: &GameContext, state: &mut GameState) {
@@ -205,6 +216,7 @@ impl Director {
 
         state.map.lights.swap_remove(light_index);
         self.light_added = true;
+        state.map.update_lighting(true);
     }
 
     fn modify_light(&mut self, context: &GameContext, state: &mut GameState) {
@@ -219,17 +231,27 @@ impl Director {
             .gui
             .get_as_mut::<Textbox>(&UIHandle::LightRed)
             .unwrap();
-        red.label.set_text(light.color.red().to_string());
+        red.input_text = light.color.red().to_string();
         let green = state
             .gui
             .get_as_mut::<Textbox>(&UIHandle::LightGreen)
             .unwrap();
-        green.label.set_text(light.color.green().to_string());
+        green.input_text = light.color.green().to_string();
         let blue = state
             .gui
             .get_as_mut::<Textbox>(&UIHandle::LightBlue)
             .unwrap();
-        blue.label.set_text(light.color.blue().to_string());
+        blue.input_text = light.color.blue().to_string();
+        let range = state
+            .gui
+            .get_as_mut::<Textbox>(&UIHandle::LightRange)
+            .unwrap();
+        range.input_text = light.radius.to_string();
+        let intensity = state
+            .gui
+            .get_as_mut::<Textbox>(&UIHandle::LightIntensity)
+            .unwrap();
+        intensity.input_text = light.intensity.to_string();
 
         self.editing_light = Some(light_index);
     }
@@ -338,6 +360,10 @@ impl Controller for Director {
 
         if context.input.key_pressed(MouseButton::Button1) {
             self.handle_click(context, state);
+        }
+
+        if context.input.key_pressed(Key::P) {
+            state.flatlight = !state.flatlight;
         }
 
         match context.input.key_pressed_modifier(Key::T) {

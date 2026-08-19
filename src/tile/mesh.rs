@@ -157,8 +157,8 @@ impl TileMesh {
     /// - `regen`: regenerate hitboxes
     /// # Panics
     /// If this panics there is a major error inside the function.
-    pub fn modify_all_tiles(&mut self, tile_data: &[TileID], regen: bool) {
-        self.modify_tiles(0, tile_data, regen)
+    pub fn modify_all_tiles(&mut self, tile_data: TileID, regen: bool) {
+        self.modify_tiles(0, &[tile_data; TILEMESH_AREA as usize], false)
             .expect("modify out of range for modify_all_tiles");
         if regen {
             self.updated_since_light = true;

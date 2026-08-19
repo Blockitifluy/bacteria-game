@@ -51,7 +51,7 @@ use crate::{
         loader::{export_map, load_map, load_map_from_file},
     },
     tile::{atlas::Atlas, def::load_atlas},
-    ui::{UDim2, UIType, gui::UIHandle, label::Label},
+    ui::{Textbox, UDim2, UIType, gui::UIHandle, label::Label},
 };
 use bacteria_derive::{load_sounds_macro, load_textures_macro};
 
@@ -213,11 +213,11 @@ pub struct Args {
 }
 
 fn load_text(game_state: &mut GameState, game_context: &GameContext, gamemode: GameMode) {
-    use UIType::Textbox;
+    use UIType::Textbox as TBox;
 
     if gamemode == GameMode::Editor {
-        let paint_root = Label::builder()
-            .size(UDim2::from_offset(100, 50))
+        let paint_root = Textbox::builder()
+            .size(UDim2::from_offset(100, 30))
             .text_scale(0.75)
             .texture(game_context.textures["transparent"].clone())
             .z_index(0.0);
@@ -225,32 +225,53 @@ fn load_text(game_state: &mut GameState, game_context: &GameContext, gamemode: G
         let paint_red = paint_root
             .clone()
             .text_color(Rgb::new(1.0, 0.0, 0.0))
-            .to_textbox()
+            .placeholder_text("red")
             .build_u();
         let paint_green = paint_root
             .clone()
             .text_color(Rgb::new(0.0, 1.0, 0.0))
-            .pos(UDim2::from_offset(0, 50))
-            .to_textbox()
+            .placeholder_text("green")
+            .pos(UDim2::from_offset(0, 40))
             .build_u();
         let paint_blue = paint_root
+            .clone()
             .text_color(Rgb::new(0.0, 0.0, 1.0))
-            .pos(UDim2::from_offset(0, 100))
-            .to_textbox()
+            .placeholder_text("blue")
+            .pos(UDim2::from_offset(0, 80))
+            .build_u();
+
+        let light_range = paint_root
+            .clone()
+            .text_color(Rgb::new(1.0, 1.0, 1.0))
+            .placeholder_text("range")
+            .pos(UDim2::from_offset(0, 120))
+            .build_u();
+        let light_intensity = paint_root
+            .text_color(Rgb::new(1.0, 1.0, 1.0))
+            .placeholder_text("intensity")
+            .pos(UDim2::from_offset(0, 160))
             .build_u();
 
         game_state
             .gui
             .interfaces
-            .insert(UIHandle::LightRed, Textbox(Box::new(paint_red)));
+            .insert(UIHandle::LightRed, TBox(Box::new(paint_red)));
         game_state
             .gui
             .interfaces
-            .insert(UIHandle::LightGreen, Textbox(Box::new(paint_green)));
+            .insert(UIHandle::LightGreen, TBox(Box::new(paint_green)));
         game_state
             .gui
             .interfaces
-            .insert(UIHandle::LightBlue, Textbox(Box::new(paint_blue)));
+            .insert(UIHandle::LightBlue, TBox(Box::new(paint_blue)));
+        game_state
+            .gui
+            .interfaces
+            .insert(UIHandle::LightRange, TBox(Box::new(light_range)));
+        game_state
+            .gui
+            .interfaces
+            .insert(UIHandle::LightIntensity, TBox(Box::new(light_intensity)));
 
         TextBuilder::new()
             .text("Brush ID: 0".to_owned())
@@ -322,9 +343,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         ui: ui_shader,
     } = GameShader::new()?;
 
-    tilemap_shader.use_prog();
-    tilemap_shader.set_uniform(c"flat_light", &gamemode.fullbright());
-
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
         let delta = game_context.current_time - last_time;
@@ -389,6 +407,7 @@ fn draw_tiles(tilemap_shader: &Shader, game_state: &mut GameState) {
     tilemap_shader.use_prog();
     tilemap_shader.set_uniform(c"view", &game_state.camera.view);
     tilemap_shader.set_uniform(c"proj", &game_state.camera.projection());
+    tilemap_shader.set_uniform(c"flat_light", &game_state.flatlight);
 
     game_state.map.update_lighting(false);
     game_state.map.tile_manager.draw(tilemap_shader, ());
