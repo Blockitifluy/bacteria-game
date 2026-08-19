@@ -150,7 +150,7 @@ impl Controller for PlayerController {
             .input
             .key_direction_normalised(Key::A, Key::D, Key::S, Key::W);
 
-        if context.input.mouse_pressed(MouseButton::Left) {
+        if context.input.key_pressed(MouseButton::Left) {
             self.click_cast(mouse_dir, context, state);
         }
 

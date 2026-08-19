@@ -32,3 +32,14 @@ impl Light {
         }
     }
 }
+
+impl Default for Light {
+    fn default() -> Self {
+        Self {
+            position: Vec2::zero(),
+            color: Rgb::new(1.0, 1.0, 1.0),
+            radius: 1.0,
+            intensity: 1.0
+        }
+    }
+}

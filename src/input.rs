@@ -116,8 +116,10 @@ impl InputManager {
     }
 
     /// TODO: finish function
-    pub fn ui_subtract(&mut self) {
-        todo!()
+    pub fn ui_subtract(&mut self, textbox_focus: bool) {
+        self.inputs.retain(|k, v| {
+            !textbox_focus && matches!(k, InnerKey::Mouse(_)) && v.action != Action::Repeat
+        });
     }
 }
 
@@ -133,7 +135,13 @@ impl InputManager {
     /// The key direction
     #[inline]
     #[must_use]
-    pub fn key_direction_normalised(&self, neg_x: Key, pos_x: Key, neg_y: Key, pos_y: Key) -> Vec2 {
+    pub fn key_direction_normalised(
+        &self,
+        neg_x: impl InputType,
+        pos_x: impl InputType,
+        neg_y: impl InputType,
+        pos_y: impl InputType,
+    ) -> Vec2 {
         let raw_dir = self.key_direction(neg_x, pos_x, neg_y, pos_y);
 
         if raw_dir == Vec2::zero() {
@@ -155,7 +163,13 @@ impl InputManager {
     /// The key direction
     #[inline]
     #[must_use]
-    pub fn key_direction(&self, neg_x: Key, pos_x: Key, neg_y: Key, pos_y: Key) -> Vec2 {
+    pub fn key_direction(
+        &self,
+        neg_x: impl InputType,
+        pos_x: impl InputType,
+        neg_y: impl InputType,
+        pos_y: impl InputType,
+    ) -> Vec2 {
         Vec2::new(self.key_axis(neg_x, pos_x), self.key_axis(neg_y, pos_y))
     }
 
@@ -165,7 +179,7 @@ impl InputManager {
     /// If pos is only active then it returns `1.0`.
     /// Else, it returns `0.0`.
     #[must_use]
-    pub fn key_axis(&self, neg: Key, pos: Key) -> f32 {
+    pub fn key_axis(&self, neg: impl InputType, pos: impl InputType) -> f32 {
         let neg_status = self.key_held(neg);
         let pos_status = self.key_held(pos);
 
@@ -180,65 +194,44 @@ impl InputManager {
 
     /// Gets the current action of the `key`.
     #[must_use]
-    pub fn key_action(&self, key: Key) -> Option<Action> {
-        self.inputs.get(&InnerKey::Key(key)).map(|x| x.action)
+    pub fn key_action(&self, key: impl InputType) -> Option<Action> {
+        self.inputs.get(&key.to_inner()).map(|x| x.action)
+    }
+
+    /// Returns [`Some`] with the inputs modifiers when the `key` is pressed.
+    #[must_use]
+    pub fn key_pressed_modifier(&self, key: impl InputType) -> Option<Modifiers> {
+        self.inputs.get(&key.to_inner()).and_then(|x| {
+            if x.action == Action::Press {
+                Some(x.modifiers)
+            } else {
+                None
+            }
+        })
     }
 
     /// Returns `true` when the `key` is has been pressed, returns [`None`] if not active.
     #[must_use]
-    pub fn key_pressed(&self, key: Key) -> bool {
+    pub fn key_pressed(&self, key: impl InputType) -> bool {
         self.key_action(key).is_some_and(|k| k == Action::Press)
     }
 
     /// Returns `true` when the `key` is has been released.
     #[must_use]
-    pub fn key_release(&self, key: Key) -> bool {
+    pub fn key_release(&self, key: impl InputType) -> bool {
         self.key_action(key).is_some_and(|k| k == Action::Release)
     }
 
     /// Returns `true` when the `key` is repeated.
     #[must_use]
-    pub fn key_repeat(&self, key: Key) -> bool {
+    pub fn key_repeat(&self, key: impl InputType) -> bool {
         self.key_action(key).is_some_and(|k| k == Action::Repeat)
     }
 
     /// Returns `true` if the `key` is active in anyway.
     #[must_use]
-    pub fn key_held(&self, key: Key) -> bool {
+    pub fn key_held(&self, key: impl InputType) -> bool {
         self.key_action(key).is_some()
-    }
-
-    /// Gets the current action of the `button`, returns [`None`] if not active.
-    #[must_use]
-    pub fn mouse_action(&self, button: MouseButton) -> Option<Action> {
-        self.inputs.get(&InnerKey::Mouse(button)).map(|x| x.action)
-    }
-
-    /// Returns `true` if the `button` is active in anyway.
-    #[must_use]
-    pub fn mouse_pressed(&self, button: MouseButton) -> bool {
-        self.mouse_action(button)
-            .is_some_and(|k| k == Action::Press)
-    }
-
-    /// Returns `true` when the `button` has been released.
-    #[must_use]
-    pub fn mouse_release(&self, button: MouseButton) -> bool {
-        self.mouse_action(button)
-            .is_some_and(|k| k == Action::Release)
-    }
-
-    /// Returns `true` when the `button` is repeated.
-    #[must_use]
-    pub fn mouse_repeat(&self, button: MouseButton) -> bool {
-        self.mouse_action(button)
-            .is_some_and(|k| k == Action::Repeat)
-    }
-
-    /// Returns `true` if the `button` is active in anyway.
-    #[must_use]
-    pub fn mouse_held(&self, button: MouseButton) -> bool {
-        self.mouse_action(button).is_some()
     }
 }
 
@@ -279,9 +272,27 @@ impl InputManager {
     /// The mouse position in world space.
     #[must_use]
     pub fn mouse_pos_to_world(&self, projection: Mat4, view: Mat4) -> Vec2 {
-        let dir = self.mouse_dir();
+        let dir = -self.mouse_dir();
         let v4 = Vec4::new(dir.x, dir.y, 0.0, 1.0);
 
-        (view * projection.inversed() * v4).xy()
+        -(view * projection.inversed() * v4).xy()
+    }
+}
+
+/// A input type that is either a mouse or keyboard.
+pub trait InputType: Copy {
+    /// Gets `self` as [`InnerKey`].
+    fn to_inner(self) -> InnerKey;
+}
+
+impl InputType for MouseButton {
+    fn to_inner(self) -> InnerKey {
+        InnerKey::Mouse(self)
+    }
+}
+
+impl InputType for Key {
+    fn to_inner(self) -> InnerKey {
+        InnerKey::Key(self)
     }
 }

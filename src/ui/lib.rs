@@ -3,9 +3,10 @@ use std::sync::Arc;
 use ultraviolet::Vec2;
 
 use crate::{
-    graphics::{Drawable, Shader, text::FontMap, texture},
+    game::GameContext,
+    graphics::{Drawable, Shader, texture},
     hitbox::Hitbox,
-    ui::{UDim2, image::Image, label::Label},
+    ui::{ImageButton, TextButton, Textbox, UDim2, button::Button, image::Image, label::Label},
 };
 
 /// The margin in a UI element.
@@ -111,26 +112,191 @@ pub trait Interact: Transform {
     }
 }
 
+/// Graphical user interface containing text
+pub trait Text {
+    /// Gets the inner text as a [`str`].
+    fn text(&self) -> &str;
+    /// Gets the inner text as a mutable borrow of [`String`].
+    fn text_mut(&mut self) -> &mut String;
+    /// Sets the text to `new`.
+    fn set_text(&mut self, new: String);
+}
+
 /// Has every UI element inside a [`Box`] smart pointer.
 pub enum UIType {
     /// [`Label`]
     Label(Box<Label>),
     /// [`Image`]
     Image(Box<Image>),
+    /// [`TextButton`]
+    TextButton(Box<TextButton>),
+    /// [`ImageButton`]
+    ImageButton(Box<ImageButton>),
+    /// [`Textbox`]
+    Textbox(Box<Textbox>),
 }
 
-impl Drawable<(Vec2, &Shader, &FontMap)> for UIType {
-    fn draw(
-        &self,
-        shader: &Shader,
-        (screen_size, text_shader, font_map): (Vec2, &Shader, &FontMap),
-    ) {
+macro_rules! ui_unwrap {
+    ($($pat:path: $t:ty),*) => {
+
+        /// Converts `self` as `T`.
+        /// # Generic Parameters
+        /// - `T`: the target UI
+        /// # Returns
+        /// A borrow of `T`
+        #[must_use]
+        pub fn into<T: 'static>(&self) -> Option<&T> {
+            use std::{any::TypeId, ptr::from_ref};
+            let id = TypeId::of::<T>();
+
+            match self {
+                $($pat(inner) if id == TypeId::of::<$t>() => unsafe {
+                    Some(&*(from_ref::<$t>(inner.as_ref()).cast::<T>()))
+                },)*
+                _ => None,
+            }
+        }
+
+
+        /// Converts `self` as a mutable reference of `T`.
+        /// # Generic Parameters
+        /// - `T`: the target UI
+        /// # Returns
+        /// A mutable borrow of `T`
+        #[must_use]
+        pub fn into_mut<T: 'static>(&mut self) -> Option<&mut T> {
+            use std::{any::TypeId, ptr::from_mut};
+            let id = TypeId::of::<T>();
+
+            match self {
+                $($pat(inner) if id == TypeId::of::<$t>() => unsafe {
+                    Some(&mut *(from_mut(inner.as_mut()).cast::<T>()))
+                },)*
+                _ => None,
+        }
+    }
+}}
+
+impl UIType {
+    ui_unwrap!(
+        Self::Image: Image,
+        Self::Label: Label,
+        Self::TextButton: TextButton,
+        Self::ImageButton: ImageButton,
+        Self::Textbox: Textbox
+    );
+
+    /// Unwraps `self` as a reference of `T`.
+    /// # Generic Parameters
+    /// - `T`: the target UI
+    /// # Panics
+    /// Panics when `T` is not in [`UIType`].
+    /// # Returns
+    /// A borrow of `T`
+    #[must_use]
+    pub fn unwrap_as<T: 'static>(&self) -> &T {
+        self.into::<T>().unwrap_or_else(|| {
+            panic!(
+                "UIType does not contain type {}",
+                std::any::type_name::<T>()
+            )
+        })
+    }
+
+    /// Unwraps `self` as a mutable reference of `T`.
+    /// # Generic Parameters
+    /// - `T`: the target UI
+    /// # Panics
+    /// Panics when `T` is not in [`UIType`].
+    /// # Returns
+    /// A mutable borrow of `T`
+    #[must_use]
+    pub fn unwrap_as_mut<T: 'static>(&mut self) -> &mut T {
+        self.into_mut::<T>().unwrap_or_else(|| {
+            panic!(
+                "UIType does not contain type {}",
+                std::any::type_name::<T>()
+            )
+        })
+    }
+
+    /// Does `self` implement [`Interact`].
+    #[must_use]
+    pub const fn is_interactable(&self) -> bool {
+        matches!(
+            self,
+            Self::Textbox(_) | Self::TextButton(_) | Self::ImageButton(_)
+        )
+    }
+
+    /// Converts self as [`Interact`], if possible.
+    /// # Returns
+    /// A [`Interact`] dynamic trait, can be [`None`]
+    #[must_use]
+    pub fn as_interactable(&self) -> Option<&dyn Interact> {
+        match self {
+            Self::TextButton(button) => Some(button.as_ref()),
+            Self::ImageButton(button) => Some(button.as_ref()),
+            Self::Textbox(textbox) => Some(textbox.as_ref()),
+            _ => None,
+        }
+    }
+
+    /// Converts self as [`Interact`], if possible.
+    /// # Returns
+    /// A [`Interact`] mutable dynamic trait, can be [`None`]
+    #[must_use]
+    pub fn as_interactable_mut(&mut self) -> Option<&mut dyn Interact> {
+        match self {
+            Self::TextButton(button) => Some(button.as_mut()),
+            Self::ImageButton(button) => Some(button.as_mut()),
+            Self::Textbox(textbox) => Some(textbox.as_mut()),
+            _ => None,
+        }
+    }
+
+    /// Converts self as [`Button`], if possible.
+    /// # Returns
+    /// A [`Button`] dynamic trait, can be [`None`].
+    #[must_use]
+    pub fn as_button(&self) -> Option<&dyn Button> {
+        match self {
+            Self::TextButton(button) => Some(button.as_ref()),
+            Self::ImageButton(button) => Some(button.as_ref()),
+            _ => None,
+        }
+    }
+
+    /// Converts self as [`Button`], if possible.
+    /// # Returns
+    /// A [`Button`] mutable dynamic trait, can be [`None`].
+    #[must_use]
+    pub fn as_button_mut(&mut self) -> Option<&mut dyn Button> {
+        match self {
+            Self::TextButton(button) => Some(button.as_mut()),
+            Self::ImageButton(button) => Some(button.as_mut()),
+            _ => None,
+        }
+    }
+}
+
+impl Drawable<(&GameContext, &Shader)> for UIType {
+    fn draw(&self, shader: &Shader, (game_context, text_shader): (&GameContext, &Shader)) {
         match self {
             Self::Label(l) => {
-                l.draw(shader, (screen_size, text_shader, font_map));
+                l.draw(shader, (game_context, text_shader));
             }
             Self::Image(i) => {
-                i.draw(shader, screen_size);
+                i.draw(shader, game_context.input.window_size);
+            }
+            Self::TextButton(t) => {
+                t.draw(shader, (game_context, text_shader));
+            }
+            Self::ImageButton(i) => {
+                i.draw(shader, game_context.input.window_size);
+            }
+            Self::Textbox(t) => {
+                t.draw(shader, (game_context, text_shader));
             }
         }
     }

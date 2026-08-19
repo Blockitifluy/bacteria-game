@@ -33,6 +33,7 @@ use std::{
 use clap::Parser;
 use glfw::{Context, Key};
 use kira::sound::static_sound::StaticSoundData;
+use prisma::Rgb;
 use ultraviolet::{UVec2, Vec2};
 
 use crate::{
@@ -40,7 +41,7 @@ use crate::{
     game::{GameContext, GameMode, GameShader, GameState},
     graphics::{
         Drawable, Shader,
-        text::{FontMap, TextBuilder, TextHandle},
+        text::{TextBuilder, TextHandle},
         texture::Texture,
     },
     init::{init_freetype, init_glfw},
@@ -50,7 +51,7 @@ use crate::{
         loader::{export_map, load_map, load_map_from_file},
     },
     tile::{atlas::Atlas, def::load_atlas},
-    ui::{UDim2, UIType, image::Image, label::Label},
+    ui::{UDim2, UIType, gui::UIHandle, label::Label},
 };
 use bacteria_derive::{load_sounds_macro, load_textures_macro};
 
@@ -77,8 +78,17 @@ pub mod ui {
     pub use lib::*;
     pub use udim::*;
 
+    pub use button::{ImageButton, TextButton};
+    pub use image::Image;
+    pub use label::Label;
+    pub use textbox::Textbox;
+
+    pub mod button;
+    pub mod gui;
     pub mod image;
     pub mod label;
+    pub mod textbox;
+
     mod lib;
     mod udim;
 }
@@ -144,11 +154,13 @@ fn get_map_from_mode(
 }
 
 fn context_and_state(
-    textures: &HashMap<&str, Arc<Texture>>,
     gamemode: GameMode,
     map_path: Option<&str>,
 ) -> Result<(GameContext, GameState), Box<dyn Error>> {
     use GameMode::{Editor, Main};
+
+    println!("loading textures");
+    let textures = load_textures();
 
     let atlas = Arc::new(load_atlas(textures["ship_atlas"].clone()));
 
@@ -163,28 +175,23 @@ fn context_and_state(
         sound_data: sounds,
         font_map: font_map.clone(),
         input: InputManager::new(WINDOW_SIZE.into()),
+        textures,
         ..Default::default()
     };
 
-    let frame = Image::builder()
-        .size(UDim2::from_offset(100, 100))
-        .pos(UDim2::from_offset(200, 200))
-        .texture(textures["ui_frame"].clone())
-        .build_u();
-
-    let label = Label::builder()
-        .size(UDim2::from_scale(0.1, 0.1))
-        .pos(UDim2::from_scale(0.2, 0.05))
-        .texture(textures["ui_frame"].clone())
-        .text("test")
-        .text_scale(1.5)
-        .anchor_point(Vec2::one() * 0.5)
+    let fps_label = Label::builder()
+        .size(UDim2::from_offset(100, 25))
+        .pos(UDim2::from_scale(1.0, 1.0))
+        .texture(game_context.textures["transparent"].clone())
+        .text("fps")
+        .text_scale(0.75)
+        .text_color(Rgb::new(0.5, 0.8, 0.2))
+        .anchor_point(Vec2::one())
         .build_u();
 
     let game_state = GameState::build()
         .map(get_map_from_mode(gamemode, map_path, atlas)?)
-        .add_ui(0, UIType::Label(Box::new(label)))
-        .add_ui(1, UIType::Image(Box::new(frame)))
+        .add_ui(UIHandle::FPS, UIType::Label(Box::new(fps_label)))
         .gamemode(gamemode)
         .add_controller_mode(Main, PLAYER_ID, || create_player(test_texture))
         .add_controller_mode(Main, BACTERIA_ID, || create_bacteria(bacteria_texture))
@@ -205,38 +212,64 @@ pub struct Args {
     pub map: Option<String>,
 }
 
-fn load_text(game_state: &mut GameState, gamemode: GameMode) {
-    TextBuilder::new().xy(0.0, 50.0).rgb(0.0, 0.8, 1.0).add(
-        borrow_dodge!(&raw mut game_state.text_handler),
-        TextHandle::FPSMin,
-    );
+fn load_text(game_state: &mut GameState, game_context: &GameContext, gamemode: GameMode) {
+    use UIType::Textbox;
 
-    TextBuilder::new().xy(0.0, 0.0).rgb(0.5, 0.8, 0.2).add(
-        borrow_dodge!(&raw mut game_state.text_handler),
-        TextHandle::FPS,
-    );
+    if gamemode == GameMode::Editor {
+        let paint_root = Label::builder()
+            .size(UDim2::from_offset(100, 50))
+            .text_scale(0.75)
+            .texture(game_context.textures["transparent"].clone())
+            .z_index(0.0);
 
-    if gamemode != GameMode::Editor {
-        return;
+        let paint_red = paint_root
+            .clone()
+            .text_color(Rgb::new(1.0, 0.0, 0.0))
+            .to_textbox()
+            .build_u();
+        let paint_green = paint_root
+            .clone()
+            .text_color(Rgb::new(0.0, 1.0, 0.0))
+            .pos(UDim2::from_offset(0, 50))
+            .to_textbox()
+            .build_u();
+        let paint_blue = paint_root
+            .text_color(Rgb::new(0.0, 0.0, 1.0))
+            .pos(UDim2::from_offset(0, 100))
+            .to_textbox()
+            .build_u();
+
+        game_state
+            .gui
+            .interfaces
+            .insert(UIHandle::LightRed, Textbox(Box::new(paint_red)));
+        game_state
+            .gui
+            .interfaces
+            .insert(UIHandle::LightGreen, Textbox(Box::new(paint_green)));
+        game_state
+            .gui
+            .interfaces
+            .insert(UIHandle::LightBlue, Textbox(Box::new(paint_blue)));
+
+        TextBuilder::new()
+            .text("Brush ID: 0".to_owned())
+            .xy(500.0, 0.0)
+            .rgb(0.7, 0.0, 0.0)
+            .add(
+                borrow_dodge!(&raw mut game_state.text_handler),
+                TextHandle::TileBrush,
+            );
+
+        TextBuilder::new()
+            .text("Brush".to_owned())
+            .xy(500.0, 50.0)
+            .rgb(0.7, 0.0, 0.0)
+            .add(
+                borrow_dodge!(&raw mut game_state.text_handler),
+                TextHandle::DirectorMode,
+            );
     }
-
-    TextBuilder::new()
-        .text("Brush ID: 0".to_owned())
-        .xy(500.0, 0.0)
-        .rgb(0.7, 0.0, 0.0)
-        .add(
-            borrow_dodge!(&raw mut game_state.text_handler),
-            TextHandle::TileBrush,
-        );
-
-    TextBuilder::new()
-        .text("Brush".to_owned())
-        .xy(500.0, 50.0)
-        .rgb(0.7, 0.0, 0.0)
-        .add(
-            borrow_dodge!(&raw mut game_state.text_handler),
-            TextHandle::DirectorMode,
-        );
 }
 
 fn save_map_to_file(map: &map::Map) -> Result<(), Box<dyn Error>> {
@@ -271,19 +304,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     println!("glfw init");
     let (mut glfw, mut window, events) = init_glfw(WINDOW_SIZE);
-    println!("loading textures");
-    let texture_map = load_textures();
 
     let gamemode = GameMode::mode_from_args(&args);
 
     let mut last_time = glfw.get_time();
-    let (mut game_context, mut game_state) =
-        context_and_state(&texture_map, gamemode, args.map.as_deref())?;
+    let (mut game_context, mut game_state) = context_and_state(gamemode, args.map.as_deref())?;
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
-    let mut fps_min = f32::INFINITY;
-    load_text(&mut game_state, gamemode);
+    load_text(&mut game_state, &game_context, gamemode);
     game_state.map.update_lighting(false);
 
     let GameShader {
@@ -315,7 +344,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         if game_context.input.key_held(Key::Escape) {
             window.set_should_close(true);
         }
-        // game_context.input.ui_subtract();
+
+        game_state.gui.update(&game_context);
+        let textbox_focus = game_state.gui.focus_textbox.is_some();
+        if textbox_focus || game_state.gui.focus_button.is_some() {
+            game_context.input.ui_subtract(textbox_focus);
+        }
 
         let projection = game_state.camera.projection();
 
@@ -332,22 +366,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
 
         let fps = 1.0 / game_context.delta as f32;
-        fps_min = fps_min.min(fps);
         game_state
-            .text_handler
-            .set_text(&TextHandle::FPS, &format!("FPS: {}", fps.round()));
-        game_state.text_handler.set_text(
-            &TextHandle::FPSMin,
-            &format!("MIN FPS: {}", fps_min.round()),
-        );
+            .gui
+            .get_as_mut::<Label>(&UIHandle::FPS)
+            .unwrap()
+            .text = format!("FPS: {}", fps.floor());
 
-        draw_ui(
-            &ui_shader,
-            &text_shader,
-            &game_state,
-            &game_context,
-            &game_context.font_map,
-        );
+        draw_ui(&ui_shader, &text_shader, &game_state, &game_context);
 
         last_time = game_context.current_time;
         game_state.clear_deletions();
@@ -374,7 +399,6 @@ fn draw_ui(
     text_shader: &Shader,
     game_state: &GameState,
     game_context: &GameContext,
-    font_map: &FontMap,
 ) {
     // Draw on top
     unsafe {
@@ -386,11 +410,8 @@ fn draw_ui(
 
     ui_shader.use_prog();
     ui_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
-    for ui in game_state.gui.values() {
-        ui.draw(
-            ui_shader,
-            (game_context.input.window_size, text_shader, font_map),
-        );
+    for ui in game_state.gui.interfaces.values() {
+        ui.draw(ui_shader, (game_context, text_shader));
     }
 
     game_state.text_handler.draw(text_shader, ());
