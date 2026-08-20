@@ -22,7 +22,10 @@ use crate::{
         manager::TileManager,
         util::{TileCoordinate, global_coord_minor_major, global_to_global_coord},
     },
-    ui::{Textbox, gui::UIHandle},
+    ui::{
+        Interact, Textbox, Visibility,
+        gui::{GUI, UIHandle},
+    },
 };
 
 /// Creates the [`Director`].
@@ -118,6 +121,10 @@ impl Director {
             return;
         };
 
+        let Some(light) = state.map.lights.get_mut(light_index) else {
+            return;
+        };
+
         let Some(editing) = &state.gui.last_focus_textbox else {
             return;
         };
@@ -138,10 +145,6 @@ impl Director {
         let textbox: &Textbox = state.gui.get_as(editing).unwrap();
         let Ok(field_num) = textbox.input_text.parse::<f32>() else {
             eprintln!("couldn't parse {}", textbox.input_text);
-            return;
-        };
-
-        let Some(light) = state.map.lights.get_mut(light_index) else {
             return;
         };
 
@@ -219,40 +222,61 @@ impl Director {
         state.map.update_lighting(true);
     }
 
+    fn hide_light_editing(gui: &mut GUI) {
+        let red = gui.get_as_mut::<Textbox>(&UIHandle::LightRed).unwrap();
+        red.enable(false);
+        red.set_visibility(false);
+        let green = gui.get_as_mut::<Textbox>(&UIHandle::LightGreen).unwrap();
+        green.enable(false);
+        green.set_visibility(false);
+        let blue = gui.get_as_mut::<Textbox>(&UIHandle::LightBlue).unwrap();
+        blue.enable(false);
+        blue.set_visibility(false);
+        let range = gui.get_as_mut::<Textbox>(&UIHandle::LightRange).unwrap();
+        range.enable(false);
+        range.set_visibility(false);
+        let intensity = gui
+            .get_as_mut::<Textbox>(&UIHandle::LightIntensity)
+            .unwrap();
+        intensity.enable(false);
+        intensity.set_visibility(false);
+    }
+
+    fn show_light_editing(gui: &mut GUI, light: &Light) {
+        let red = gui.get_as_mut::<Textbox>(&UIHandle::LightRed).unwrap();
+        red.input_text = light.color.red().to_string();
+        red.enable(true);
+        red.set_visibility(true);
+        let green = gui.get_as_mut::<Textbox>(&UIHandle::LightGreen).unwrap();
+        green.input_text = light.color.green().to_string();
+        green.enable(true);
+        green.set_visibility(true);
+        let blue = gui.get_as_mut::<Textbox>(&UIHandle::LightBlue).unwrap();
+        blue.input_text = light.color.blue().to_string();
+        blue.enable(true);
+        blue.set_visibility(true);
+        let range = gui.get_as_mut::<Textbox>(&UIHandle::LightRange).unwrap();
+        range.input_text = light.radius.to_string();
+        range.enable(true);
+        range.set_visibility(true);
+        let intensity = gui
+            .get_as_mut::<Textbox>(&UIHandle::LightIntensity)
+            .unwrap();
+        intensity.input_text = light.intensity.to_string();
+        intensity.enable(true);
+        intensity.set_visibility(true);
+    }
+
     fn modify_light(&mut self, context: &GameContext, state: &mut GameState) {
         let Some(light_index) = Self::nearest_light(context, state) else {
             self.editing_light = None;
+            Self::hide_light_editing(&mut state.gui);
             return;
         };
 
         let light = &state.map.lights[light_index];
 
-        let red = state
-            .gui
-            .get_as_mut::<Textbox>(&UIHandle::LightRed)
-            .unwrap();
-        red.input_text = light.color.red().to_string();
-        let green = state
-            .gui
-            .get_as_mut::<Textbox>(&UIHandle::LightGreen)
-            .unwrap();
-        green.input_text = light.color.green().to_string();
-        let blue = state
-            .gui
-            .get_as_mut::<Textbox>(&UIHandle::LightBlue)
-            .unwrap();
-        blue.input_text = light.color.blue().to_string();
-        let range = state
-            .gui
-            .get_as_mut::<Textbox>(&UIHandle::LightRange)
-            .unwrap();
-        range.input_text = light.radius.to_string();
-        let intensity = state
-            .gui
-            .get_as_mut::<Textbox>(&UIHandle::LightIntensity)
-            .unwrap();
-        intensity.input_text = light.intensity.to_string();
-
+        Self::show_light_editing(&mut state.gui, light);
         self.editing_light = Some(light_index);
     }
 }
@@ -400,6 +424,8 @@ impl Controller for Director {
 
         if self.mode == DirectorMode::LightModify {
             self.light_field_end(state);
+        } else {
+            Self::hide_light_editing(&mut state.gui);
         }
 
         self.move_director(move_dir, context.delta as f32);

@@ -51,7 +51,7 @@ use crate::{
         loader::{export_map, load_map, load_map_from_file},
     },
     tile::{atlas::Atlas, def::load_atlas},
-    ui::{Textbox, UDim2, UIType, gui::UIHandle, label::Label},
+    ui::{Textbox, UDim2, UIType, Visibility, gui::UIHandle, label::Label},
 };
 use bacteria_derive::{load_sounds_macro, load_textures_macro};
 
@@ -222,35 +222,40 @@ fn load_text(game_state: &mut GameState, game_context: &GameContext, gamemode: G
             .texture(game_context.textures["transparent"].clone())
             .z_index(0.0);
 
-        let paint_red = paint_root
+        let mut paint_red = paint_root
             .clone()
             .text_color(Rgb::new(1.0, 0.0, 0.0))
             .placeholder_text("red")
             .build_u();
-        let paint_green = paint_root
+        paint_red.set_visibility(false);
+        let mut paint_green = paint_root
             .clone()
             .text_color(Rgb::new(0.0, 1.0, 0.0))
             .placeholder_text("green")
             .pos(UDim2::from_offset(0, 40))
             .build_u();
-        let paint_blue = paint_root
+        paint_green.set_visibility(false);
+        let mut paint_blue = paint_root
             .clone()
             .text_color(Rgb::new(0.0, 0.0, 1.0))
             .placeholder_text("blue")
             .pos(UDim2::from_offset(0, 80))
             .build_u();
+        paint_blue.set_visibility(false);
 
-        let light_range = paint_root
+        let mut light_range = paint_root
             .clone()
             .text_color(Rgb::new(1.0, 1.0, 1.0))
             .placeholder_text("range")
             .pos(UDim2::from_offset(0, 120))
             .build_u();
-        let light_intensity = paint_root
+        light_range.set_visibility(false);
+        let mut light_intensity = paint_root
             .text_color(Rgb::new(1.0, 1.0, 1.0))
             .placeholder_text("intensity")
             .pos(UDim2::from_offset(0, 160))
             .build_u();
+        light_intensity.set_visibility(false);
 
         game_state
             .gui

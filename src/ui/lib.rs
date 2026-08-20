@@ -38,6 +38,14 @@ impl Padding {
     }
 }
 
+/// Graphical user interface has visablity.
+pub trait Visibility {
+    #[doc(hidden)]
+    fn visable(&self) -> bool;
+    #[doc(hidden)]
+    fn set_visibility(&mut self, visible: bool);
+}
+
 /// Graphical user interface to has a position, size and a z index.
 pub trait Transform {
     #[doc(hidden)]

@@ -1,7 +1,7 @@
 //! A UI image.TextButton
 use crate::{
     graphics::{Drawable, Shader, Texture},
-    ui::{Texture as UITexture, Transform, UDim2, button::ImageButtonBuilder},
+    ui::{Texture as UITexture, Transform, UDim2, Visibility, button::ImageButtonBuilder},
 };
 use std::{ptr, sync::Arc};
 use ultraviolet::Vec2;
@@ -15,6 +15,7 @@ pub struct Image {
     pub(super) anchor_point: Vec2,
     /// UI Texture
     pub texture: Arc<Texture>,
+    pub(super) visible: bool,
 
     pub(super) vao: u32,
     pub(super) vbo: u32,
@@ -84,8 +85,20 @@ impl Image {
     }
 }
 
+impl Visibility for Image {
+    fn visable(&self) -> bool {
+        self.visible
+    }
+    fn set_visibility(&mut self, visible: bool) {
+        self.visible = visible;
+    }
+}
+
 impl Drawable<Vec2> for Image {
     fn draw(&self, shader: &Shader, screen_size: Vec2) {
+        if !self.visable() {
+            return;
+        }
         shader.use_prog();
         shader.set_uniform(c"z_index", &self.z_index);
 
@@ -253,6 +266,7 @@ impl ImageBuilder {
                 texture: texture.clone(),
                 z_index: self.z_index,
                 anchor_point: self.anchor_point,
+                visible: true,
 
                 vao: 0,
                 vbo: 0,

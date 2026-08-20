@@ -10,7 +10,7 @@ use crate::{
         self, Drawable, Shader,
         text::{TextProp, render_text},
     },
-    ui::{Image, Interact, Text, Texture, Transform, UDim2},
+    ui::{Image, Interact, Text, Texture, Transform, UDim2, Visibility},
 };
 
 /// A label that's text that can be typed by the user
@@ -76,6 +76,15 @@ impl Textbox {
     }
 }
 
+impl Visibility for Textbox {
+    fn visable(&self) -> bool {
+        self.frame.visable()
+    }
+    fn set_visibility(&mut self, visible: bool) {
+        self.frame.set_visibility(visible);
+    }
+}
+
 impl Transform for Textbox {
     fn anchor_point(&self) -> ultraviolet::Vec2 {
         self.frame.anchor_point()
@@ -116,6 +125,9 @@ impl Texture for Textbox {
 
 impl Drawable<(&GameContext, &Shader)> for Textbox {
     fn draw(&self, shader: &Shader, (game_context, text_shader): (&GameContext, &Shader)) {
+        if !self.visable() {
+            return;
+        }
         self.frame.draw(shader, game_context.input.window_size);
 
         let pos: Vec2 = self.absolute_position(game_context.input.window_size);
@@ -263,6 +275,7 @@ impl TextboxBuilder {
                 texture: texture.clone(),
                 size: self.size,
                 anchor_point: self.anchor_point,
+                visible: true,
 
                 vao: 0,
                 vbo: 0,

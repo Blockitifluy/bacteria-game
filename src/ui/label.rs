@@ -10,7 +10,10 @@ use crate::{
         Drawable, Shader, Texture,
         text::{TextProp, render_text},
     },
-    ui::{Text, Texture as UITexture, Transform, UDim2, button::TextButtonBuilder, image::Image},
+    ui::{
+        Text, Texture as UITexture, Transform, UDim2, Visibility, button::TextButtonBuilder,
+        image::Image,
+    },
 };
 
 /// A UI label
@@ -63,8 +66,21 @@ impl Label {
     }
 }
 
+impl Visibility for Label {
+    fn visable(&self) -> bool {
+        self.frame.visable()
+    }
+
+    fn set_visibility(&mut self, visible: bool) {
+        self.frame.set_visibility(visible);
+    }
+}
+
 impl Drawable<(&GameContext, &Shader)> for Label {
     fn draw(&self, shader: &Shader, (game_context, text_shader): (&GameContext, &Shader)) {
+        if !self.visable() {
+            return;
+        }
         self.frame.draw(shader, game_context.input.window_size);
 
         let pos: Vec2 = self.absolute_position(game_context.input.window_size);
@@ -254,6 +270,7 @@ impl LabelBuilder {
                 texture: texture.clone(),
                 size: self.size,
                 anchor_point: self.anchor_point,
+                visible: true,
 
                 vao: 0,
                 vbo: 0,

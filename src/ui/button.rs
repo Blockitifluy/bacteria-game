@@ -7,7 +7,8 @@ use crate::{
     game::GameContext,
     graphics::{Drawable, Shader},
     ui::{
-        Image, Interact, Label, Text, Texture, Transform, image::ImageBuilder, label::LabelBuilder,
+        Image, Interact, Label, Text, Texture, Transform, Visibility, image::ImageBuilder,
+        label::LabelBuilder,
     },
 };
 
@@ -21,6 +22,16 @@ pub struct TextButton {
     /// Inner label
     pub label: Label,
     enabled: bool,
+}
+
+impl Visibility for TextButton {
+    fn visable(&self) -> bool {
+        self.label.visable()
+    }
+
+    fn set_visibility(&mut self, visible: bool) {
+        self.label.set_visibility(visible);
+    }
 }
 
 impl Transform for TextButton {
@@ -63,6 +74,9 @@ impl Texture for TextButton {
 
 impl Drawable<(&GameContext, &Shader)> for TextButton {
     fn draw(&self, shader: &Shader, p: (&GameContext, &Shader)) {
+        if !self.visable() {
+            return;
+        }
         self.label.draw(shader, p);
     }
 }
@@ -131,6 +145,16 @@ pub struct ImageButton {
     enabled: bool,
 }
 
+impl Visibility for ImageButton {
+    fn visable(&self) -> bool {
+        self.image.visable()
+    }
+
+    fn set_visibility(&mut self, visible: bool) {
+        self.image.set_visibility(visible);
+    }
+}
+
 impl Transform for ImageButton {
     fn anchor_point(&self) -> ultraviolet::Vec2 {
         self.image.anchor_point()
@@ -171,6 +195,9 @@ impl Texture for ImageButton {
 
 impl Drawable<Vec2> for ImageButton {
     fn draw(&self, shader: &Shader, window_size: Vec2) {
+        if !self.visable() {
+            return;
+        }
         self.image.draw(shader, window_size);
     }
 }
