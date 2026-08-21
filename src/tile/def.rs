@@ -73,5 +73,8 @@ add_defs!(
     NONE, 0, "nothing", is_collidable: false;
     WALL, 1, "a metal wall", is_collidable: true, is_transparent: false;
     FLOOR, 2, "a metal floor", is_collidable: false;
-    GLASS, 3, "a glass window", is_collidable: true, is_transparent: true;
+    GLASS, 3, "a glass wall", is_collidable: true, is_transparent: true;
+    CARPET, 4, "white carpet", is_collidable: false;
+    DIAMOND_PLATE, 5, "diamond plate", is_collidable: false;
+    FLOOR_VENT, 6, "vent on the floor", is_collidable: false;
 );

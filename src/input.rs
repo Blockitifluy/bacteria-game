@@ -294,7 +294,7 @@ impl InputManager {
         let norm = self.mouse_dir();
 
         let v4 = Vec4::new(norm.x, norm.y, 0.0, 1.0);
-        let dir = mat * v4;
+        let dir = mat.inversed() * v4;
         dir.xy()
     }
 

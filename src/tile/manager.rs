@@ -220,9 +220,7 @@ impl TileManager {
                 continue;
             }
 
-            let distance = distance_sq.sqrt();
-
-            let distance_ratio = 1.0 - (distance / light.radius).powf(light.intensity);
+            let distance_ratio = 1.0 - (distance_sq.sqrt() / light.radius).powf(light.intensity);
             samples = [
                 samples[0] + light.color.red(),
                 samples[1] + light.color.green(),

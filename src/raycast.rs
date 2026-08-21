@@ -272,13 +272,13 @@ pub fn raycast_vec(ray: Ray, state: &GameState) -> Vec<RayResult> {
 
 /// Raycasting.
 ///
-/// Can hit either `tile`s or [`Sprite`]s.
+/// Can hit either `tile`s or `controller`s.
 /// # Parameters
 /// - `ray`: a ray,
 /// - `state`: the current state of the game
 /// # Returns
-/// [`None`], or when the ray hits something [`RayResult`], which is either [`HitTarget::Tile`] or
-/// [`HitTarget::Sprite`].
+/// [`None`], or when the ray hits something [`RayResult`], which is either [`RayTarget::Tile`] or
+/// [`RayTarget::Controller`].
 #[must_use]
 pub fn raycast(ray: Ray, state: &GameState) -> Option<RayResult> {
     let results = raycast_vec_unsorted(ray, state);
