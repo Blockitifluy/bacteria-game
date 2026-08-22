@@ -19,7 +19,10 @@ use crate::{
         atlas::{Atlas, TILEMESH_LENGTH, TileID},
         def::TileDef,
         mesh::{TILEMESH_SCALE, TileMesh},
-        util::{SCALE_LENGTH_RATIO, TileCoordinate, TileError, global_coord_minor_major, i_to_vec},
+        util::{
+            SCALE_LENGTH_RATIO, TileCoordinate, TileError, global_coord_minor_major, i_to_vec,
+            xy_to_i,
+        },
     },
 };
 
@@ -357,9 +360,6 @@ impl TileManager {
             .collect()
     }
 
-    // TODO: the other tile modify methods such as: modify_tiles and
-    // modify_tiles_rect
-
     /// Replace the tile at `at` with `id`.
     /// # Parameters
     /// - `at`: the location of the tile,
@@ -392,6 +392,91 @@ impl TileManager {
         mesh.modify_all_tiles(id, regen);
 
         self.update_all_tile_render();
+    }
+
+    /// Overwrites tiles on a row by row basis with `tile_data` starting at `top_left`.
+    /// # Parameters
+    /// - `tile_data`: the tile data,
+    /// - `bottom_left`: the bottom left of the rect,
+    /// - `width`: the size of the row,
+    /// - `regen`: regenerate hitboxes
+    /// # Returns
+    /// `()`
+    /// # Errors
+    /// - [`TileMeshError::InvalidRect`]: `tile_data` is less than the area of the rectangle,
+    /// - [`TileMeshError::ModifyOutOfRange`]: returned when start + `tile_data` are is
+    ///   greater than [`TILEMESH_AREA`].
+    /// # Panics
+    /// If this panics there is a major error inside the function.
+    pub fn modify_tiles_rect(
+        &mut self,
+        tile_data: &[TileID],
+        bottom_left: IVec2,
+        width: usize,
+        regen: bool,
+    ) -> Result<(), TileError> {
+        // TODO: effect other tiles too
+        let height = tile_data.len() / width;
+
+        if (height * width) > tile_data.len() {
+            return Err(TileError::InvalidRect);
+        }
+
+        let (bl_minor, bl_major) = global_coord_minor_major(bottom_left);
+
+        let Some(mesh) = self.get_mesh_at_mut(&bl_major) else {
+            return Err(TileError::InvalidSize);
+        };
+
+        if (width as i32 + bl_minor.x) > TILEMESH_LENGTH {
+            return Err(TileError::CoordOutOfRange);
+        }
+
+        if (height as i32 + bl_minor.y) > TILEMESH_LENGTH {
+            return Err(TileError::CoordOutOfRange);
+        }
+
+        for r in 0i32..height as i32 {
+            let real_row = r + bl_minor.y;
+            let start = xy_to_i(bl_minor.x, real_row, TILEMESH_LENGTH);
+            mesh.modify_tiles(start, &tile_data[start..start + width], false)
+                .unwrap();
+        }
+
+        if regen {
+            mesh.gen_collisions();
+            mesh.updated_since_light = true;
+        }
+
+        self.update_all_tile_render();
+
+        Ok(())
+    }
+
+    /// Overwrites tiles starting from `start` with `tile_data`.
+    /// # Parameters
+    /// - `start`: the start of overwritting,
+    /// - `tile_data`: the tile data,
+    /// - `regen`: regenerate hitboxes
+    /// # Returns
+    /// `()`
+    /// # Errors
+    /// - [`TileMeshError::ModifyOutOfRange`]: returned when start + `tile_data` are is
+    ///   greater than [`TILEMESH_AREA`].
+    /// # Note
+    /// This doesn't set with a row basis. Use [`modify_tiles_rect`] instead.
+    pub fn modify_tiles(
+        &mut self,
+        mesh: &mut TileMesh,
+        start: impl TileCoordinate,
+        tile_data: &[TileID],
+        regen: bool,
+    ) -> Result<(), TileError> {
+        mesh.modify_tiles(start, tile_data, regen)?;
+
+        self.update_all_tile_render();
+
+        Ok(())
     }
 }
 

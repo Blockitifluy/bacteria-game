@@ -10,7 +10,7 @@ use crate::{
         atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH, TILEMESH_LENGTH_F, TileID},
         def::TileDef,
         manager::TileManager,
-        util::{TileCoordinate, TileError, vec_to_i, xy_to_i},
+        util::{TileCoordinate, TileError},
     },
 };
 
@@ -88,18 +88,6 @@ impl TileMesh {
         self.modify_tiles(at, &[id], regen)
     }
 
-    /// Overwrites tiles starting from `start` with `tile_data`.
-    /// # Parameters
-    /// - `start`: the start of overwritting,
-    /// - `tile_data`: the tile data,
-    /// - `regen`: regenerate hitboxes
-    /// # Returns
-    /// `()`
-    /// # Errors
-    /// - [`TileMeshError::ModifyOutOfRange`]: returned when start + `tile_data` are is
-    ///   greater than [`TILEMESH_AREA`].
-    /// # Note
-    /// This doesn't set with a row basis. Use [`modify_tiles_rect`] instead.
     pub(super) fn modify_tiles(
         &mut self,
         start: impl TileCoordinate,
@@ -136,65 +124,8 @@ impl TileMesh {
             self.updated_since_light = true;
         }
     }
-    /// Overwrites tiles on a row by row basis with `tile_data` starting at `top_left`.
-    /// # Parameters
-    /// - `tile_data`: the tile data,
-    /// - `top_left`: the top left of the rect,
-    /// - `row_size`: the size of the row,
-    /// - `regen`: regenerate hitboxes
-    /// # Returns
-    /// `()`
-    /// # Errors
-    /// - [`TileMeshError::InvalidRect`]: `tile_data` is less than the area of the rectangle,
-    /// - [`TileMeshError::ModifyOutOfRange`]: returned when start + `tile_data` are is
-    ///   greater than [`TILEMESH_AREA`].
-    /// # Panics
-    /// If this panics there is a major error inside the function.
-    /// # Note
-    /// This doesn't set with a row basis. Use [`modify_tiles_rect`] instead.
-    pub(super) fn modify_tiles_rect(
-        &mut self,
-        tile_data: &[TileID],
-        top_left: impl TileCoordinate,
-        row_size: i32,
-        regen: bool,
-    ) -> Result<(), TileError> {
-        let top_left = top_left.to_coord();
 
-        let (width, height) = (row_size, tile_data.len() as i32 / row_size);
-
-        // Invalid rect check
-        if (width * height) as usize > tile_data.len() {
-            return Err(TileError::InvalidRect);
-        }
-
-        let real_start = vec_to_i(top_left, row_size);
-
-        // Out of range check
-        let bottom_left_index = xy_to_i(top_left.x + width, top_left.y + height, row_size);
-        if bottom_left_index < TILEMESH_AREA as usize {
-            return Err(TileError::ModifyOutOfRange {
-                start: real_start,
-                len: tile_data.len(),
-            });
-        }
-
-        for r in 0..height {
-            let real_row = r + top_left.y;
-            let start = xy_to_i(top_left.x, real_row, TILEMESH_LENGTH);
-            self.modify_tiles(start, &tile_data[start..start + row_size as usize], false)
-                .expect("errors return when prechecks happen");
-        }
-
-        if regen {
-            self.gen_collisions();
-            self.updated_since_light = true;
-        }
-
-        Ok(())
-    }
-
-    fn gen_collisions(&mut self) {
+    pub(super) fn gen_collisions(&mut self) {
         self.collision_map = self
             .tile_data
             .iter()
