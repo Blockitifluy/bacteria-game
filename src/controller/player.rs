@@ -9,7 +9,7 @@ use crate::{
     hitbox::Hitbox,
     raycast::{Ray, RayTarget, raycast_tile},
     sprite::Sprite,
-    tile::{manager::TileManager, util::global_coord_minor_major},
+    tile::{def::FLOOR, manager::TileManager},
 };
 use bacteria_derive::SpeedCont;
 use glfw::{Key, MouseButton};
@@ -124,12 +124,12 @@ impl PlayerController {
 
         match raycast_tile(ray, &state.map.tile_manager, |def, _| def.is_collidable) {
             Some(ray) if let RayTarget::Tile(tile) = ray.target => {
-                let (minor, major) = global_coord_minor_major(tile);
-
                 state.play_audio(context, "laugh");
-                if let Some(mesh) = state.map.tile_manager.get_mesh_at_mut(&major) {
-                    mesh.modify_tile(minor, 2, true).unwrap();
-                }
+                state
+                    .map
+                    .tile_manager
+                    .modify_tile(tile, FLOOR, true)
+                    .unwrap();
             }
             None => println!("ray hit nothing"),
             _ => unreachable!(),

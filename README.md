@@ -45,10 +45,35 @@ To add more tiles go to [tile/def.rs](src/tile/def.rs) and add this to `add_defs
 ```rust
 add_defs!(
   // ...
-  // Name, unique ID, description, parameters;
-  NEW_TILE, 10, "this is a new tile", /* for parameters, look at `TileDef` */;
+  // Name, unique ID, atlas index, description, parameters;
+  NEW_TILE, 10, 10, "this is a new tile", /* for parameters, look at `TileDef` */;
 )
 ```
+
+### Connectivity
+
+For a tile's texture to change based on it's surrounding tiles do:
+
+1. The property `connective` has to be enabled,
+2. In the atlas at the `atlas_index` make 15 new textures for:
+
+- Top,
+- Right,
+- Bottom,
+- Left,
+- Top-right corner,
+- Top-bottom,
+- Top-left corner,
+- Right-bottom corner,
+- Right-left,
+- Bottom-left corner,
+- Top-right-bottom intersection,
+- Right-bottom-left intersection,
+- Top-bottom-left intersection,
+- Top-right-left intersection,
+- All side intersection
+
+3. Offset all `atlas_index` after the target texture by 15
 
 ## TODOs
 

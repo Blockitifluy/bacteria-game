@@ -20,7 +20,7 @@ use crate::{
         atlas::{TILEMESH_AREA, TileID},
         def::FLOOR,
         manager::TileManager,
-        util::{TileCoordinate, global_coord_minor_major, global_to_global_coord},
+        util::{global_coord_minor_major, global_to_global_coord},
     },
     ui::{
         Interact, Textbox, Visibility,
@@ -297,15 +297,10 @@ impl Director {
             .mouse_pos_to_world(camera.projection(), camera.view);
 
         let global_coord = global_to_global_coord(pos);
-        let (minor, major) = global_coord_minor_major(global_coord);
 
-        if let Some(mesh) = tile_manager.get_mesh_at_mut(&major) {
-            let i = minor.to_index();
-
-            let _ = mesh
-                .modify_tile(i, self.brush_id, true)
-                .inspect_err(|e| eprintln!("tile set error: {e}"));
-        }
+        let _ = tile_manager
+            .modify_tile(global_coord, self.brush_id, true)
+            .inspect_err(|e| eprintln!("tile set error: {e}"));
     }
 
     fn add_tile(context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {

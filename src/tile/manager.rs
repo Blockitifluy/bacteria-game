@@ -2,10 +2,10 @@
 use std::{
     collections::{HashMap, hash_map::Entry},
     ptr,
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
 
-use prisma::{Bounded, Rgb, Rgba};
+use prisma::{Rgb, Rgba};
 use rayon::iter::{IndexedParallelIterator, IntoParallelRefMutIterator, ParallelIterator};
 use smallvec::SmallVec;
 use ultraviolet::{IVec2, Vec2};
@@ -19,9 +19,130 @@ use crate::{
         atlas::{Atlas, TILEMESH_LENGTH, TileID},
         def::TileDef,
         mesh::{TILEMESH_SCALE, TileMesh},
-        util::{SCALE_LENGTH_RATIO, TileError, global_coord_minor_major, i_to_vec},
+        util::{SCALE_LENGTH_RATIO, TileCoordinate, TileError, global_coord_minor_major, i_to_vec},
     },
 };
+
+/// Describes how when rendering tiles connect to each other, to each corner.
+/// # Note
+/// This only applys to tiles that have the propetry `connective` enabled, and all varients are
+/// described clockwise.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum Connective {
+    /// No connections
+    Single,
+    /// Top connection only
+    Top,
+    /// Right connection only
+    Right,
+    /// Bottom connection only
+    Bottom,
+    /// Left connection only
+    Left,
+
+    /// Top-right corner
+    TopRight,
+    /// Top-bottom corner
+    TopBottom,
+    /// Top-left corner
+    TopLeft,
+
+    /// Right-bottom corner
+    RightBottom,
+    /// Right-left corner
+    RightLeft,
+
+    /// Bottom-left corner
+    BottomLeft,
+
+    /// Top right bottom intersection
+    TopRightBottom,
+    /// Right Bottom Left intersection
+    RightBottomLeft,
+    /// Top bottom left intersection
+    TopBottomLeft,
+    /// Top right left intersection
+    TopRightLeft,
+    /// All side intersection
+    Cross,
+}
+
+impl Connective {
+    fn connective_lookup() -> &'static [Self; 16] {
+        static TABLE: OnceLock<[Connective; 16]> = OnceLock::new();
+        TABLE.get_or_init(|| {
+            let mut table = [Self::Single; 16];
+            for (mask, v) in table.iter_mut().enumerate() {
+                let mut con = [false; 4];
+                for (i, b) in con.iter_mut().enumerate() {
+                    if ((mask >> i) & 1) == 1 {
+                        *b = true;
+                    }
+                }
+                *v = Self::get_connective_inner(con);
+            }
+            table
+        })
+    }
+
+    #[inline]
+    fn bools_to_mask(con: [bool; 4]) -> u8 {
+        let mut mask = 0;
+        for (i, &val) in con.iter().enumerate() {
+            if val {
+                mask |= 1 << i;
+            }
+        }
+        mask
+    }
+
+    /// Gets the [`Connective`]
+    #[must_use]
+    pub fn get_connective(con: [bool; 4]) -> Self {
+        let mask = Self::bools_to_mask(con);
+        Self::connective_lookup()[mask as usize]
+    }
+
+    /// Gets [`self`] as a `u16`.
+    #[inline]
+    #[must_use]
+    pub fn as_u16(&self) -> u16 {
+        u16::from(*self as u8)
+    }
+
+    #[must_use]
+    const fn get_connective_inner(con: [bool; 4]) -> Self {
+        const O: bool = false;
+        const X: bool = true;
+
+        #[expect(clippy::enum_glob_use)]
+        use Connective::*;
+
+        match con {
+            [O, O, O, O] => Single,
+            [X, O, O, O] => Top,
+            [O, X, O, O] => Right,
+            [O, O, X, O] => Bottom,
+            [O, O, O, X] => Left,
+
+            [X, X, O, O] => TopRight,
+            [X, O, X, O] => TopBottom,
+            [X, O, O, X] => TopLeft,
+
+            [O, X, X, O] => RightBottom,
+            [O, X, O, X] => RightLeft,
+
+            [O, O, X, X] => BottomLeft,
+
+            [X, X, X, O] => TopRightBottom,
+            [O, X, X, X] => RightBottomLeft,
+            [X, O, X, X] => TopBottomLeft,
+            [X, X, O, X] => TopRightLeft,
+
+            [X, X, X, X] => Cross,
+        }
+    }
+}
 
 /// Handles the placement and rendering of [`TileMesh`].
 pub struct TileManager {
@@ -118,11 +239,37 @@ impl TileManager {
         at: IVec2,
         tile_data: Vec<TileID>,
     ) -> Result<&mut TileMesh, TileError> {
-        if let Entry::Vacant(e) = self.tiles.entry(at) {
-            let mesh = TileMesh::new(self.atlas.clone(), at, tile_data)?;
-            Ok(e.insert(mesh))
-        } else {
-            Err(TileError::TileMeshOverwrite { at })
+        let ptr = borrow_dodge!(std::ptr::from_mut::<Self>(self));
+
+        let Entry::Vacant(e) = self.tiles.entry(at) else {
+            return Err(TileError::TileMeshOverwrite { at });
+        };
+
+        let mesh = TileMesh::new(self.atlas.clone(), at, tile_data)?;
+
+        let insert = e.insert(mesh);
+
+        ptr.update_all_tile_render();
+
+        Ok(insert)
+    }
+
+    /// Updates all the tiles `tile_buffer`.
+    ///
+    /// This is used for correct connective tiles.
+    pub fn update_all_tile_render(&self) {
+        for mesh in self.tiles.values() {
+            let render = self.get_tile_buffer_data(mesh);
+            unsafe {
+                gl::BindBuffer(gl::TEXTURE_BUFFER, mesh.tile_buffer);
+                gl::BufferSubData(
+                    gl::TEXTURE_BUFFER,
+                    0,
+                    size_of_val(render.as_slice()).cast_signed(),
+                    render.as_ptr().cast(),
+                );
+                gl::BindBuffer(gl::TEXTURE_BUFFER, 0);
+            }
         }
     }
 
@@ -151,6 +298,100 @@ impl TileManager {
     #[must_use]
     pub const fn get_inner_meshs(&self) -> &HashMap<IVec2, TileMesh> {
         &self.tiles
+    }
+
+    /// Gets the [`Connective`] variant at `global_coord`.
+    /// # Parameters
+    /// - `def`: the tile's definition,
+    /// - `global_coord`
+    /// # Returns
+    /// The [`Connective`] variant, if the `def` is not connective then it returns [`Connective::Single`].
+    #[must_use]
+    pub fn get_connective(&self, def: &TileDef, global_coord: IVec2) -> Connective {
+        if !def.connective {
+            return Connective::Single;
+        }
+
+        let neighbours = [
+            global_coord + IVec2::new(0, 1),  // Top
+            global_coord + IVec2::new(1, 0),  // Right
+            global_coord + IVec2::new(0, -1), // Bottom
+            global_coord + IVec2::new(-1, 0), // Left
+        ];
+
+        let mut connect = [false; 4];
+        for (i, n) in neighbours.into_iter().enumerate() {
+            connect[i] = self
+                .get_tile_def_at_global(n)
+                .is_some_and(|n_def| n_def.connective);
+        }
+
+        Connective::get_connective(connect)
+    }
+
+    /// Gets the atlas index for the tile, accounting for connectives.
+    /// # Parameters
+    /// - `global_coord`
+    /// # Returns
+    /// `u16`
+    #[must_use]
+    pub fn get_atlas_index_for_tile(&self, global_coord: IVec2) -> u16 {
+        let Some(def) = self.get_tile_def_at_global(global_coord) else {
+            return 0;
+        };
+        def.atlas_index as u16 + self.get_connective(def, global_coord).as_u16()
+    }
+}
+
+// Tile modification
+impl TileManager {
+    #[must_use]
+    fn get_tile_buffer_data(&self, mesh: &TileMesh) -> Vec<u16> {
+        mesh.get_tile_data()
+            .iter()
+            .enumerate()
+            .map(|(i, _)| {
+                let global_coord = i.to_coord() + mesh.position * TILEMESH_LENGTH;
+                self.get_atlas_index_for_tile(global_coord)
+            })
+            .collect()
+    }
+
+    // TODO: the other tile modify methods such as: modify_tiles and
+    // modify_tiles_rect
+
+    /// Replace the tile at `at` with `id`.
+    /// # Parameters
+    /// - `at`: the location of the tile,
+    /// - `id`: the tile id being set,
+    /// - `regen`: regenerate hitboxes
+    /// # Returns
+    /// `()`
+    /// # Errors
+    /// - [`TileMeshError::ModifyOutOfRange`]: returned when start + `tile_data` are is
+    ///   greater than [`TILEMESH_AREA`].
+    pub fn modify_tile(&mut self, at: IVec2, id: TileID, regen: bool) -> Result<(), TileError> {
+        let (minor, major) = global_coord_minor_major(at);
+
+        let Some(mesh) = self.get_mesh_at_mut(&major) else {
+            return Err(TileError::CoordOutOfRange);
+        };
+
+        borrow_dodge!(std::ptr::from_mut::<TileMesh>(mesh)).modify_tile(minor, id, regen)?;
+
+        self.update_all_tile_render();
+
+        Ok(())
+    }
+
+    /// Overwrites all tiles with `tile_data`.
+    /// # Parameters
+    /// - `tile_data`: the tile data,
+    /// - `regen`: regenerate hitboxes
+    pub fn modify_all_tiles_of_mesh(&mut self, mesh: &mut TileMesh, id: TileID, regen: bool) {
+        mesh.modify_all_tiles(id, regen);
+
+        self.update_all_tile_render();
     }
 }
 
@@ -229,7 +470,7 @@ impl TileManager {
             ];
         }
 
-        Rgba::new(Rgb::new(samples[0], samples[1], samples[2]), samples[3]).normalize()
+        Rgba::new(Rgb::new(samples[0], samples[1], samples[2]), samples[3])
     }
 
     /// Updates lighting for all tiles.

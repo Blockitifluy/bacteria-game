@@ -35,7 +35,7 @@ pub struct TileMesh {
     pub position: IVec2,
     pub(super) tile_texture: u32,
 
-    tile_buffer: u32,
+    pub(super) tile_buffer: u32,
     tile_data: Vec<TileID>,
 
     pub(super) light_texture: u32,
@@ -79,17 +79,7 @@ impl TileMesh {
         Ok(mesh)
     }
 
-    /// Replace the tile at `at` with `id`.
-    /// # Parameters
-    /// - `at`: the location of the tile,
-    /// - `id`: the tile id being set,
-    /// - `regen`: regenerate hitboxes
-    /// # Returns
-    /// `()`
-    /// # Errors
-    /// - [`TileMeshError::ModifyOutOfRange`]: returned when start + `tile_data` are is
-    ///   greater than [`TILEMESH_AREA`].
-    pub fn modify_tile(
+    pub(super) fn modify_tile(
         &mut self,
         at: impl TileCoordinate,
         id: TileID,
@@ -110,7 +100,7 @@ impl TileMesh {
     ///   greater than [`TILEMESH_AREA`].
     /// # Note
     /// This doesn't set with a row basis. Use [`modify_tiles_rect`] instead.
-    pub fn modify_tiles(
+    pub(super) fn modify_tiles(
         &mut self,
         start: impl TileCoordinate,
         tile_data: &[TileID],
@@ -130,18 +120,6 @@ impl TileMesh {
         // Updating struct data
         self.tile_data.splice(start..end, tile_data.iter().copied());
 
-        // Updating GPU data
-        unsafe {
-            gl::BindBuffer(gl::TEXTURE_BUFFER, self.tile_buffer);
-            gl::BufferSubData(
-                gl::TEXTURE_BUFFER,
-                (start * size_of::<TileID>()).cast_signed(),
-                std::mem::size_of_val(tile_data).cast_signed(),
-                tile_data.as_ptr().cast(),
-            );
-            gl::BindBuffer(gl::TEXTURE_BUFFER, 0);
-        }
-
         // Regenerating hitboxes
         if regen {
             self.gen_collisions();
@@ -151,20 +129,13 @@ impl TileMesh {
         Ok(())
     }
 
-    /// Overwrites all tiles with `tile_data`.
-    /// # Parameters
-    /// - `tile_data`: the tile data,
-    /// - `regen`: regenerate hitboxes
-    /// # Panics
-    /// If this panics there is a major error inside the function.
-    pub fn modify_all_tiles(&mut self, tile_data: TileID, regen: bool) {
+    pub(super) fn modify_all_tiles(&mut self, tile_data: TileID, regen: bool) {
         self.modify_tiles(0, &[tile_data; TILEMESH_AREA as usize], false)
             .expect("modify out of range for modify_all_tiles");
         if regen {
             self.updated_since_light = true;
         }
     }
-
     /// Overwrites tiles on a row by row basis with `tile_data` starting at `top_left`.
     /// # Parameters
     /// - `tile_data`: the tile data,
@@ -181,7 +152,7 @@ impl TileMesh {
     /// If this panics there is a major error inside the function.
     /// # Note
     /// This doesn't set with a row basis. Use [`modify_tiles_rect`] instead.
-    pub fn modify_tiles_rect(
+    pub(super) fn modify_tiles_rect(
         &mut self,
         tile_data: &[TileID],
         top_left: impl TileCoordinate,
@@ -247,9 +218,9 @@ impl TileMesh {
 
             gl::BufferData(
                 gl::TEXTURE_BUFFER,
-                size_of_val(self.tile_data.as_slice()).cast_signed(),
-                self.tile_data.as_ptr().cast(),
-                gl::STATIC_DRAW,
+                TILEMESH_AREA as isize * size_of::<TileID>().cast_signed(),
+                std::ptr::null(),
+                gl::DYNAMIC_DRAW,
             );
 
             // tile texture
