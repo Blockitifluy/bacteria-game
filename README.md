@@ -57,23 +57,23 @@ For a tile's texture to change based on it's surrounding tiles do:
 1. The property `connective` has to be enabled,
 2. In the atlas at the `atlas_index` make 15 new textures for:
 
-- Top,
-- Right,
-- Bottom,
-- Left,
-- Top-right corner,
-- Top-bottom,
-- Top-left corner,
-- Right-bottom corner,
-- Right-left,
-- Bottom-left corner,
-- Top-right-bottom intersection,
-- Right-bottom-left intersection,
-- Top-bottom-left intersection,
-- Top-right-left intersection,
-- All side intersection
+3. Top,
+4. Right,
+5. Top-right corner,
+6. Bottom,
+7. Vertical (interally called `TopBottom`),
+8. Right-bottom corner,
+9. Top-right-bottom intersection,
+10. Left,
+11. Top-left corner,
+12. Horizontal (interally called `RightLeft`),
+13. Top-right-left intersection,
+14. Bottom-left corner,
+15. Top-bottom-left intersection,
+16. Right-bottom-left intersection,
+17. All sides
 
-3. Offset all `atlas_index` after the target texture by 15
+18. Offset all `atlas_index` after the target texture by 15
 
 ## TODOs
 

@@ -2,7 +2,7 @@
 use std::{
     collections::{HashMap, hash_map::Entry},
     ptr,
-    sync::{Arc, OnceLock},
+    sync::Arc,
 };
 
 use prisma::{Rgb, Rgba};
@@ -31,63 +31,43 @@ use crate::{
 /// This only applys to tiles that have the propetry `connective` enabled, and all varients are
 /// described clockwise.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
+#[repr(u16)]
 pub enum Connective {
     /// No connections
-    Single,
+    Single = 0b0000,
     /// Top connection only
-    Top,
+    Top = 0b0001,
     /// Right connection only
-    Right,
-    /// Bottom connection only
-    Bottom,
-    /// Left connection only
-    Left,
-
+    Right = 0b0010,
     /// Top-right corner
-    TopRight,
+    TopRight = 0b0011,
+    /// Bottom connection only
+    Bottom = 0b0100,
     /// Top-bottom corner
-    TopBottom,
-    /// Top-left corner
-    TopLeft,
-
+    TopBottom = 0b0101,
     /// Right-bottom corner
-    RightBottom,
-    /// Right-left corner
-    RightLeft,
-
-    /// Bottom-left corner
-    BottomLeft,
-
+    RightBottom = 0b0110,
     /// Top right bottom intersection
-    TopRightBottom,
-    /// Right Bottom Left intersection
-    RightBottomLeft,
-    /// Top bottom left intersection
-    TopBottomLeft,
+    TopRightBottom = 0b0111,
+    /// Left connection only
+    Left = 0b1000,
+    /// Top-left corner
+    TopLeft = 0b1001,
+    /// Right-left corner
+    RightLeft = 0b1010,
     /// Top right left intersection
-    TopRightLeft,
+    TopRightLeft = 0b1011,
+    /// Bottom-left corner
+    BottomLeft = 0b1100,
+    /// Top bottom left intersection
+    TopBottomLeft = 0b1101,
+    /// Right Bottom Left intersection
+    RightBottomLeft = 0b1110,
     /// All side intersection
-    Cross,
+    Cross = 0b1111,
 }
 
 impl Connective {
-    fn connective_lookup() -> &'static [Self; 16] {
-        static TABLE: OnceLock<[Connective; 16]> = OnceLock::new();
-        TABLE.get_or_init(|| {
-            let mut table = [Self::Single; 16];
-            for (mask, v) in table.iter_mut().enumerate() {
-                let mut con = [false; 4];
-                for (i, b) in con.iter_mut().enumerate() {
-                    if ((mask >> i) & 1) == 1 {
-                        *b = true;
-                    }
-                }
-                *v = Self::get_connective_inner(con);
-            }
-            table
-        })
-    }
-
     #[inline]
     fn bools_to_mask(con: [bool; 4]) -> u8 {
         let mut mask = 0;
@@ -99,51 +79,22 @@ impl Connective {
         mask
     }
 
-    /// Gets the [`Connective`]
+    /// Gets the [`Connective`] from the connections.
+    /// # Parameters
+    /// - `con`: the tiles that it connects to; in order of top, right, bottom and left.
+    /// # Safety
+    /// This function is safe as it only has 16 variants of connections (the same as [`self`]).
     #[must_use]
     pub fn get_connective(con: [bool; 4]) -> Self {
         let mask = Self::bools_to_mask(con);
-        Self::connective_lookup()[mask as usize]
+        unsafe { std::mem::transmute(u16::from(mask)) }
     }
 
     /// Gets [`self`] as a `u16`.
     #[inline]
     #[must_use]
-    pub fn as_u16(&self) -> u16 {
-        u16::from(*self as u8)
-    }
-
-    #[must_use]
-    const fn get_connective_inner(con: [bool; 4]) -> Self {
-        const O: bool = false;
-        const X: bool = true;
-
-        #[expect(clippy::enum_glob_use)]
-        use Connective::*;
-
-        match con {
-            [O, O, O, O] => Single,
-            [X, O, O, O] => Top,
-            [O, X, O, O] => Right,
-            [O, O, X, O] => Bottom,
-            [O, O, O, X] => Left,
-
-            [X, X, O, O] => TopRight,
-            [X, O, X, O] => TopBottom,
-            [X, O, O, X] => TopLeft,
-
-            [O, X, X, O] => RightBottom,
-            [O, X, O, X] => RightLeft,
-
-            [O, O, X, X] => BottomLeft,
-
-            [X, X, X, O] => TopRightBottom,
-            [O, X, X, X] => RightBottomLeft,
-            [X, O, X, X] => TopBottomLeft,
-            [X, X, O, X] => TopRightLeft,
-
-            [X, X, X, X] => Cross,
-        }
+    pub const fn as_u16(self) -> u16 {
+        self as u16
     }
 }
 
@@ -376,8 +327,6 @@ impl TileManager {
                 );
                 gl::BindBuffer(gl::TEXTURE_BUFFER, 0);
             }
-
-            println!("updated mesh {at:?}");
         }
 
         if !(update_neighbours && force) {
