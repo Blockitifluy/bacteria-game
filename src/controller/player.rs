@@ -9,7 +9,7 @@ use crate::{
     hitbox::Hitbox,
     raycast::{Ray, RayTarget, raycast_tile},
     sprite::Sprite,
-    tile::{def::FLOOR, manager::TileManager},
+    tile::{def::METAL_FLOOR, manager::TileManager},
 };
 use bacteria_derive::SpeedCont;
 use glfw::{Key, MouseButton};
@@ -128,7 +128,7 @@ impl PlayerController {
                 state
                     .map
                     .tile_manager
-                    .modify_tile(tile, FLOOR, true)
+                    .modify_tile(tile, METAL_FLOOR, true)
                     .unwrap();
             }
             None => println!("ray hit nothing"),

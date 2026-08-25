@@ -1,6 +1,6 @@
 //! A UI image.TextButton
 use crate::{
-    graphics::{Drawable, Shader, Texture},
+    graphics::{Drawable, Shader, Texture, drawable::Mesh},
     ui::{Texture as UITexture, Transform, UDim2, Visibility, button::ImageButtonBuilder},
 };
 use std::{ptr, sync::Arc};
@@ -17,9 +17,7 @@ pub struct Image {
     pub texture: Arc<Texture>,
     pub(super) visible: bool,
 
-    pub(super) vao: u32,
-    pub(super) vbo: u32,
-    pub(super) ebo: u32,
+    pub(super) mesh: Mesh,
 }
 
 impl Image {
@@ -28,60 +26,6 @@ impl Image {
     #[inline]
     pub fn builder() -> ImageBuilder {
         ImageBuilder::new()
-    }
-
-    pub(super) fn gen_buffers(&mut self) {
-        const INDICES: [u32; 6] = [0, 1, 3, 1, 2, 3];
-
-        unsafe {
-            gl::GenVertexArrays(1, &raw mut self.vao);
-            gl::GenBuffers(1, &raw mut self.vbo);
-            gl::GenBuffers(1, &raw mut self.ebo);
-
-            assert_ne!(self.vao, 0);
-            assert_ne!(self.vbo, 0);
-            assert_ne!(self.ebo, 0);
-
-            gl::BindVertexArray(self.vao);
-            gl::BindBuffer(gl::ARRAY_BUFFER, self.vbo);
-
-            gl::VertexAttribPointer(
-                0,
-                2,
-                gl::FLOAT,
-                gl::FALSE,
-                size_of::<Vec2>() as i32 * 2,
-                ptr::null(),
-            );
-            gl::EnableVertexAttribArray(0);
-            gl::VertexAttribPointer(
-                1,
-                2,
-                gl::FLOAT,
-                gl::FALSE,
-                size_of::<Vec2>() as i32 * 2,
-                size_of::<Vec2>() as *const _,
-            );
-            gl::EnableVertexAttribArray(1);
-
-            gl::BufferData(
-                gl::ARRAY_BUFFER,
-                size_of::<[f32; 16]>().cast_signed(),
-                ptr::null(),
-                gl::DYNAMIC_DRAW,
-            );
-
-            gl::BindBuffer(gl::ELEMENT_ARRAY_BUFFER, self.ebo);
-            gl::BufferData(
-                gl::ELEMENT_ARRAY_BUFFER,
-                size_of_val(&INDICES).cast_signed(),
-                INDICES.as_ptr().cast(),
-                gl::STATIC_DRAW,
-            );
-
-            gl::BindBuffer(gl::ARRAY_BUFFER, 0);
-            gl::BindVertexArray(0);
-        }
     }
 }
 
@@ -113,8 +57,8 @@ impl Drawable<Vec2> for Image {
         ];
 
         unsafe {
-            gl::BindVertexArray(self.vao);
-            gl::BindBuffer(gl::ARRAY_BUFFER, self.vbo);
+            gl::BindVertexArray(self.mesh.vao);
+            gl::BindBuffer(gl::ARRAY_BUFFER, self.mesh.vbo);
             gl::BufferSubData(
                 gl::ARRAY_BUFFER,
                 0,
@@ -131,16 +75,6 @@ impl Drawable<Vec2> for Image {
             gl::BindBuffer(gl::ARRAY_BUFFER, 0);
 
             gl::BindTexture(gl::TEXTURE_2D, self.texture.0);
-        }
-    }
-}
-
-impl Drop for Image {
-    fn drop(&mut self) {
-        unsafe {
-            gl::DeleteVertexArrays(1, &raw const self.vao);
-            gl::DeleteBuffers(1, &raw const self.ebo);
-            gl::DeleteBuffers(1, &raw const self.vbo);
         }
     }
 }
@@ -260,7 +194,9 @@ impl ImageBuilder {
     #[must_use]
     pub fn build(&self) -> Option<Image> {
         self.texture.as_ref().map(|texture| {
-            let mut image = Image {
+            
+
+            Image {
                 position: self.position,
                 size: self.size,
                 texture: texture.clone(),
@@ -268,13 +204,8 @@ impl ImageBuilder {
                 anchor_point: self.anchor_point,
                 visible: true,
 
-                vao: 0,
-                vbo: 0,
-                ebo: 0,
-            };
-
-            image.gen_buffers();
-            image
+                mesh: Mesh::create_ui(),
+            }
         })
     }
 

@@ -1,14 +1,13 @@
 //! Renders text using [`Text`] from a [`String`]
 use std::{
     collections::{HashMap, hash_map::Entry},
-    ptr,
     sync::Arc,
 };
 
 use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2, Vec4};
 
-use crate::graphics::{Drawable, Shader, Texture};
+use crate::graphics::{Drawable, Shader, Texture, drawable::Mesh};
 
 /// A character glyph
 #[derive(Debug)]
@@ -133,7 +132,6 @@ impl Default for TextProp {
 }
 
 /// Text shown on a window
-#[derive(Clone)]
 pub struct Text {
     /// The text shown
     pub text: String,
@@ -142,8 +140,7 @@ pub struct Text {
     /// The propetry of the text. See [`TextProp`] for more.
     pub text_prop: TextProp,
 
-    vao: u32,
-    vbo: u32,
+    mesh: Mesh,
 }
 
 impl Text {
@@ -158,15 +155,14 @@ impl Text {
     /// `self`
     #[must_use]
     pub fn new(text: String, pos: Vec2, scale: f32, color: Rgb<f32>) -> Self {
-        let mut text = Self {
+        let mesh = Mesh::create_text();
+
+        Self {
             text,
             pos,
             text_prop: TextProp { scale, color },
-            vao: 0,
-            vbo: 0,
-        };
-        text.gen_buffers();
-        text
+            mesh,
+        }
     }
 
     /// Creates a new `self` from `text`.
@@ -178,43 +174,6 @@ impl Text {
     pub fn from_text(text: String) -> Self {
         Self::new(text, Vec2::zero(), 1.0, Rgb::new(1.0, 1.0, 1.0))
     }
-
-    fn gen_buffers(&mut self) {
-        unsafe {
-            gl::GenVertexArrays(1, &raw mut self.vao);
-            gl::GenBuffers(1, &raw mut self.vbo);
-
-            gl::BindVertexArray(self.vao);
-            gl::BindBuffer(gl::ARRAY_BUFFER, self.vbo);
-            gl::BufferData(
-                gl::ARRAY_BUFFER,
-                (size_of::<Vec4>() * 6).cast_signed(),
-                ptr::null(),
-                gl::DYNAMIC_DRAW,
-            );
-            gl::VertexAttribPointer(
-                0,
-                4,
-                gl::FLOAT,
-                gl::FALSE,
-                size_of::<Vec4>() as i32,
-                ptr::null(),
-            );
-            gl::EnableVertexAttribArray(0);
-
-            gl::BindBuffer(gl::ARRAY_BUFFER, 0);
-            gl::BindVertexArray(0);
-        }
-    }
-}
-
-impl Drop for Text {
-    fn drop(&mut self) {
-        unsafe {
-            gl::DeleteVertexArrays(1, &raw const self.vao);
-            gl::DeleteBuffers(1, &raw const self.vbo);
-        }
-    }
 }
 
 /// Renders text on a screen.
@@ -224,16 +183,14 @@ impl Drop for Text {
 /// - `pos`: the pixel position,
 /// - `prop`: the propetries of text,
 /// - `font_map`,
-/// - `vao`: Vertex Array Object,
-/// - `vbo`: Vertex Buffer Object
+/// - `mesh`: the mesh of the text
 pub fn render_text(
     shader: &Shader,
     text: &str,
     pos: Vec2,
     prop: &TextProp,
     font_map: &FontMap,
-    vao: u32,
-    vbo: u32,
+    mesh: &Mesh,
 ) {
     shader.use_prog();
     shader.set_uniform(c"text_color", &prop.color);
@@ -241,7 +198,7 @@ pub fn render_text(
     let mut x = pos.x;
     unsafe {
         gl::ActiveTexture(gl::TEXTURE0);
-        gl::BindVertexArray(vao);
+        gl::BindVertexArray(mesh.vao);
 
         for c in text.chars() {
             let Some(ch) = font_map.get(&c) else {
@@ -263,7 +220,7 @@ pub fn render_text(
                 Vec4::new(x_pos + w, y_pos + h, 1.0, 0.0),
             ];
             gl::BindTexture(gl::TEXTURE_2D, ch.texture.0);
-            gl::BindBuffer(gl::ARRAY_BUFFER, vbo);
+            gl::BindBuffer(gl::ARRAY_BUFFER, mesh.vbo);
             gl::BufferSubData(
                 gl::ARRAY_BUFFER,
                 0,
@@ -410,8 +367,7 @@ impl Drawable for TextHandler {
                 text.pos,
                 &text.text_prop,
                 &self.font_map,
-                text.vao,
-                text.vbo,
+                &text.mesh,
             );
         }
     }

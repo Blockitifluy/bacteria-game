@@ -11,7 +11,7 @@ use smallvec::SmallVec;
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
-    graphics::{Drawable, drawable::create_quad_vao},
+    graphics::{Drawable, drawable::Mesh},
     hitbox::Hitbox,
     light::Light,
     raycast::{Ray, raycast_does_hit_tile},
@@ -151,9 +151,8 @@ impl Connective {
 pub struct TileManager {
     tiles: HashMap<IVec2, TileMesh>,
     atlas: Arc<Atlas>,
-    vao: u32,
-    vbo: u32,
-    ebo: u32,
+
+    tile_mesh: Mesh,
 }
 
 // Constructor
@@ -165,23 +164,11 @@ impl TileManager {
     /// `self`
     #[must_use]
     pub fn new(atlas: Arc<Atlas>) -> Self {
-        let mut manager = Self {
+        Self {
             tiles: HashMap::new(),
             atlas,
-            vao: 0,
-            vbo: 0,
-            ebo: 0,
-        };
-        manager.assign_buffers();
-
-        manager
-    }
-
-    fn assign_buffers(&mut self) {
-        let quad = create_quad_vao(Vec2::one() * TILEMESH_SCALE);
-        self.vao = quad.vao;
-        self.vbo = quad.vbo;
-        self.ebo = quad.ebo;
+            tile_mesh: Mesh::create_quad(Vec2::one() * TILEMESH_SCALE),
+        }
     }
 }
 
@@ -252,7 +239,7 @@ impl TileManager {
 
         let insert = e.insert(mesh);
 
-        ptr.update_all_tile_render();
+        ptr.update_render_meshs_around(at, true);
 
         Ok(insert)
     }
@@ -260,6 +247,9 @@ impl TileManager {
     /// Updates all the tiles `tile_buffer`.
     ///
     /// This is used for correct connective tiles.
+    /// # Performance
+    /// This function is less performant than [`Self::update_render_meshs_around`] because it
+    /// updates every tile, instead the once needing to be updated.
     pub fn update_all_tile_render(&self) {
         for mesh in self.tiles.values() {
             let render = self.get_tile_buffer_data(mesh);
@@ -295,6 +285,7 @@ impl TileManager {
     /// - `at`: the location of the [`TileMesh`]
     pub fn remove_mesh(&mut self, at: IVec2) {
         self.tiles.remove(&at);
+        self.update_render_meshs_around(at, true);
     }
 
     /// Gets the [`TileMesh`] hashmap.
@@ -311,7 +302,7 @@ impl TileManager {
     /// The [`Connective`] variant, if the `def` is not connective then it returns [`Connective::Single`].
     #[must_use]
     pub fn get_connective(&self, def: &TileDef, global_coord: IVec2) -> Connective {
-        if !def.connective {
+        if def.connective.is_none() {
             return Connective::Single;
         }
 
@@ -324,9 +315,9 @@ impl TileManager {
 
         let mut connect = [false; 4];
         for (i, n) in neighbours.into_iter().enumerate() {
-            connect[i] = self
-                .get_tile_def_at_global(n)
-                .is_some_and(|n_def| n_def.connective);
+            connect[i] = self.get_tile_def_at_global(n).is_some_and(|n_def| {
+                n_def.connective.is_some() && n_def.connective == def.connective
+            });
         }
 
         Connective::get_connective(connect)
@@ -360,6 +351,51 @@ impl TileManager {
             .collect()
     }
 
+    /// Updates the [`TileMesh`]s around `at` for their tile connectivity.
+    /// # Parameters
+    /// - `at`: the mesh location,
+    /// - `force`: should be set to `true`
+    /// # Performance
+    /// This function is prefered to used instead of [`Self::update_all_tile_render`], As it only
+    /// update the tiles needed.
+    fn update_render_meshs_around(&self, at: IVec2, force: bool) {
+        let mut update_neighbours = false;
+
+        if let Some(mesh) = self.get_mesh_at(&at) {
+            update_neighbours = mesh.updated_renders;
+
+            let render = self.get_tile_buffer_data(mesh);
+
+            unsafe {
+                gl::BindBuffer(gl::TEXTURE_BUFFER, mesh.tile_buffer);
+                gl::BufferSubData(
+                    gl::TEXTURE_BUFFER,
+                    0,
+                    size_of_val(render.as_slice()).cast_signed(),
+                    render.as_ptr().cast(),
+                );
+                gl::BindBuffer(gl::TEXTURE_BUFFER, 0);
+            }
+
+            println!("updated mesh {at:?}");
+        }
+
+        if !(update_neighbours && force) {
+            return;
+        }
+
+        let neighbours = [
+            at + IVec2::unit_y(),
+            at + IVec2::unit_x(),
+            at - IVec2::unit_y(),
+            at - IVec2::unit_x(),
+        ];
+
+        for n in neighbours {
+            self.update_render_meshs_around(n, false);
+        }
+    }
+
     /// Replace the tile at `at` with `id`.
     /// # Parameters
     /// - `at`: the location of the tile,
@@ -372,14 +408,15 @@ impl TileManager {
     ///   greater than [`TILEMESH_AREA`].
     pub fn modify_tile(&mut self, at: IVec2, id: TileID, regen: bool) -> Result<(), TileError> {
         let (minor, major) = global_coord_minor_major(at);
-
         let Some(mesh) = self.get_mesh_at_mut(&major) else {
             return Err(TileError::CoordOutOfRange);
         };
 
         borrow_dodge!(std::ptr::from_mut::<TileMesh>(mesh)).modify_tile(minor, id, regen)?;
 
-        self.update_all_tile_render();
+        if regen {
+            self.update_render_meshs_around(major, true);
+        }
 
         Ok(())
     }
@@ -391,7 +428,9 @@ impl TileManager {
     pub fn modify_all_tiles_of_mesh(&mut self, mesh: &mut TileMesh, id: TileID, regen: bool) {
         mesh.modify_all_tiles(id, regen);
 
-        self.update_all_tile_render();
+        if regen {
+            self.update_render_meshs_around(mesh.position, true);
+        }
     }
 
     /// Overwrites tiles on a row by row basis with `tile_data` starting at `top_left`.
@@ -445,10 +484,10 @@ impl TileManager {
 
         if regen {
             mesh.gen_collisions();
-            mesh.updated_since_light = true;
+            mesh.updated_lighting = true;
+            mesh.updated_renders = true;
+            self.update_render_meshs_around(bl_major, true);
         }
-
-        self.update_all_tile_render();
 
         Ok(())
     }
@@ -474,7 +513,7 @@ impl TileManager {
     ) -> Result<(), TileError> {
         mesh.modify_tiles(start, tile_data, regen)?;
 
-        self.update_all_tile_render();
+        self.update_render_meshs_around(mesh.position, true);
 
         Ok(())
     }
@@ -568,10 +607,10 @@ impl TileManager {
         let ptr = borrow_dodge!(std::ptr::from_mut::<Self>(self));
 
         for tile in self.tiles.values_mut() {
-            if !(tile.updated_since_light || force) {
+            if !(tile.updated_lighting || force) {
                 continue;
             }
-            tile.updated_since_light = false;
+            tile.updated_lighting = false;
             let mut lighting = TileMesh::black_lighting();
 
             if lights.is_empty() {
@@ -605,7 +644,7 @@ impl Drawable for TileManager {
             gl::ActiveTexture(gl::TEXTURE0);
             gl::BindTexture(gl::TEXTURE_2D, self.atlas.texture.0);
 
-            gl::BindVertexArray(self.vao);
+            gl::BindVertexArray(self.tile_mesh.vao);
             for tile in self.tiles.values() {
                 gl::ActiveTexture(gl::TEXTURE1);
                 gl::BindTexture(gl::TEXTURE_BUFFER, tile.tile_texture);
@@ -617,16 +656,6 @@ impl Drawable for TileManager {
                 gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, ptr::null());
             }
             gl::BindVertexArray(0);
-        }
-    }
-}
-
-impl Drop for TileManager {
-    fn drop(&mut self) {
-        unsafe {
-            gl::DeleteBuffers(1, &raw const self.ebo);
-            gl::DeleteBuffers(1, &raw const self.vbo);
-            gl::DeleteVertexArrays(1, &raw const self.vao);
         }
     }
 }

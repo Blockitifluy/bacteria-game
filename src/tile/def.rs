@@ -10,6 +10,20 @@ use crate::{
 /// A hashmap defining all [`TileDef`].
 pub type DefMap = HashMap<TileID, TileDef>;
 
+/// The type of sound made when stepping over the tile
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum StepSound {
+    /// Tile makes no sound
+    #[default]
+    Silent,
+    /// A soft sound on carpet
+    Carpet,
+    /// Metal floor
+    Metal,
+    /// A metal floor with nothing under it
+    MetalHollow,
+}
+
 /// The definition for the tile.
 #[derive(Debug)]
 pub struct TileDef {
@@ -23,9 +37,11 @@ pub struct TileDef {
     pub name: &'static str,
     /// The pathfinding cost, the greater the value the least likely to pathfind of.
     pub cost: i32,
+    /// The sound made when stepping over the tile
+    pub tile_sound: StepSound,
     /// Can the tile dynamically change atlas index based on surrounding tiles.
     /// Requires a spacing of 16 tiles for future tiles.
-    pub connective: bool,
+    pub connective: Option<u32>,
 }
 
 impl Default for TileDef {
@@ -36,7 +52,8 @@ impl Default for TileDef {
             is_transparent: true,
             name: "unnamed",
             cost: 1,
-            connective: false,
+            tile_sound: StepSound::default(),
+            connective: None,
         }
     }
 }
@@ -58,7 +75,6 @@ macro_rules! add_defs {
         /// # Returns
         /// The atlas texture
         #[must_use]
-
         pub fn load_atlas(atlas_texture: Arc<Texture>) -> Atlas {
             let defs = HashMap::from([
                 $(($key, TileDef { atlas_index: $id, name: stringify!($name), $($prop: $value,)* ..Default::default() }),)*
@@ -76,10 +92,10 @@ macro_rules! add_defs {
 
 add_defs!(
     NONE, 0, 0, "nothing", is_collidable: false;
-    WALL, 1, 1, "a metal wall", is_collidable: true, is_transparent: false, connective: true;
-    FLOOR, 2, 17, "a metal floor", is_collidable: false;
+    METAL_WALL, 1, 1, "a metal wall", is_collidable: true, is_transparent: false, connective: Some(0);
+    METAL_FLOOR, 2, 17, "a metal floor", is_collidable: false, tile_sound: StepSound::Metal;
     GLASS, 3, 18, "a glass wall", is_collidable: true, is_transparent: true;
-    CARPET, 4, 19, "white carpet", is_collidable: false;
-    DIAMOND_PLATE, 5, 20, "diamond plate", is_collidable: false;
-    FLOOR_VENT, 6, 21, "vent on the floor", is_collidable: false;
+    CARPET, 4, 19, "white carpet", is_collidable: false, tile_sound: StepSound::Carpet;
+    DIAMOND_PLATE, 5, 20, "diamond plate", is_collidable: false, tile_sound: StepSound::Metal;
+    FLOOR_VENT, 6, 21, "vent on the floor", is_collidable: false, tile_sound: StepSound::MetalHollow;
 );

@@ -1,13 +1,14 @@
 //! A label that's text that can be typed by the user
-use std::{ptr, sync::Arc};
+use std::sync::Arc;
 
 use prisma::Rgb;
-use ultraviolet::{Vec2, Vec4};
+use ultraviolet::Vec2;
 
 use crate::{
     game::GameContext,
     graphics::{
         self, Drawable, Shader,
+        drawable::Mesh,
         text::{TextProp, render_text},
     },
     ui::{Image, Interact, Text, Texture, Transform, UDim2, Visibility},
@@ -27,8 +28,7 @@ pub struct Textbox {
 
     enabled: bool,
 
-    text_vao: u32,
-    text_vbo: u32,
+    text_mesh: Mesh,
 }
 
 impl Textbox {
@@ -44,34 +44,6 @@ impl Textbox {
             &self.placeholder_text
         } else {
             &self.input_text
-        }
-    }
-
-    fn gen_text(&mut self) {
-        unsafe {
-            gl::GenVertexArrays(1, &raw mut self.text_vao);
-            gl::GenBuffers(1, &raw mut self.text_vbo);
-
-            gl::BindVertexArray(self.text_vao);
-            gl::BindBuffer(gl::ARRAY_BUFFER, self.text_vbo);
-            gl::BufferData(
-                gl::ARRAY_BUFFER,
-                (size_of::<Vec4>() * 6).cast_signed(),
-                ptr::null(),
-                gl::DYNAMIC_DRAW,
-            );
-            gl::VertexAttribPointer(
-                0,
-                4,
-                gl::FLOAT,
-                gl::FALSE,
-                size_of::<Vec4>() as i32,
-                ptr::null(),
-            );
-            gl::EnableVertexAttribArray(0);
-
-            gl::BindBuffer(gl::ARRAY_BUFFER, 0);
-            gl::BindVertexArray(0);
         }
     }
 }
@@ -139,8 +111,7 @@ impl Drawable<(&GameContext, &Shader)> for Textbox {
             pos,
             &self.text_prop,
             &game_context.font_map,
-            self.text_vao,
-            self.text_vbo,
+            &self.text_mesh,
         );
     }
 }
@@ -269,7 +240,7 @@ impl TextboxBuilder {
     #[inline]
     pub fn build(&self) -> Option<Textbox> {
         self.texture.as_ref().map(|texture| {
-            let mut frame = Image {
+            let frame = Image {
                 position: self.position,
                 z_index: self.z_index,
                 texture: texture.clone(),
@@ -277,13 +248,11 @@ impl TextboxBuilder {
                 anchor_point: self.anchor_point,
                 visible: true,
 
-                vao: 0,
-                vbo: 0,
-                ebo: 0,
+                mesh: Mesh::create_ui(),
             };
-            frame.gen_buffers();
 
-            let mut textbox = Textbox {
+            
+            Textbox {
                 frame,
                 placeholder_text: self.placeholder_text.clone(),
                 input_text: String::new(),
@@ -292,11 +261,8 @@ impl TextboxBuilder {
                     color: self.text_color,
                 },
                 enabled: true,
-                text_vao: 0,
-                text_vbo: 0,
-            };
-            textbox.gen_text();
-            textbox
+                text_mesh: Mesh::create_text(),
+            }
         })
     }
 

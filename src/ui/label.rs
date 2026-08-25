@@ -1,13 +1,14 @@
 //! A UI label
-use std::{ptr, sync::Arc};
+use std::sync::Arc;
 
 use prisma::Rgb;
-use ultraviolet::{Vec2, Vec4};
+use ultraviolet::Vec2;
 
 use crate::{
     game::GameContext,
     graphics::{
         Drawable, Shader, Texture,
+        drawable::Mesh,
         text::{TextProp, render_text},
     },
     ui::{
@@ -25,8 +26,7 @@ pub struct Label {
     /// Propetries of the rendered text
     pub text_prop: TextProp,
 
-    text_vao: u32,
-    text_vbo: u32,
+    text_mesh: Mesh,
 }
 
 impl Label {
@@ -35,34 +35,6 @@ impl Label {
     #[inline]
     pub fn builder() -> LabelBuilder {
         LabelBuilder::new()
-    }
-
-    fn gen_text(&mut self) {
-        unsafe {
-            gl::GenVertexArrays(1, &raw mut self.text_vao);
-            gl::GenBuffers(1, &raw mut self.text_vbo);
-
-            gl::BindVertexArray(self.text_vao);
-            gl::BindBuffer(gl::ARRAY_BUFFER, self.text_vbo);
-            gl::BufferData(
-                gl::ARRAY_BUFFER,
-                (size_of::<Vec4>() * 6).cast_signed(),
-                ptr::null(),
-                gl::DYNAMIC_DRAW,
-            );
-            gl::VertexAttribPointer(
-                0,
-                4,
-                gl::FLOAT,
-                gl::FALSE,
-                size_of::<Vec4>() as i32,
-                ptr::null(),
-            );
-            gl::EnableVertexAttribArray(0);
-
-            gl::BindBuffer(gl::ARRAY_BUFFER, 0);
-            gl::BindVertexArray(0);
-        }
     }
 }
 
@@ -91,18 +63,8 @@ impl Drawable<(&GameContext, &Shader)> for Label {
             pos,
             &self.text_prop,
             &game_context.font_map,
-            self.text_vao,
-            self.text_vbo,
+            &self.text_mesh,
         );
-    }
-}
-
-impl Drop for Label {
-    fn drop(&mut self) {
-        unsafe {
-            gl::DeleteVertexArrays(1, &raw const self.text_vao);
-            gl::DeleteBuffers(1, &raw const self.text_vbo);
-        }
     }
 }
 
@@ -264,7 +226,7 @@ impl LabelBuilder {
     #[inline]
     pub fn build(&self) -> Option<Label> {
         self.texture.as_ref().map(|texture| {
-            let mut frame = Image {
+            let frame = Image {
                 position: self.position,
                 z_index: self.z_index,
                 texture: texture.clone(),
@@ -272,24 +234,19 @@ impl LabelBuilder {
                 anchor_point: self.anchor_point,
                 visible: true,
 
-                vao: 0,
-                vbo: 0,
-                ebo: 0,
+                mesh: Mesh::create_ui(),
             };
-            frame.gen_buffers();
 
-            let mut label = Label {
+            
+            Label {
                 frame,
                 text: self.text.clone(),
                 text_prop: TextProp {
                     scale: self.text_scale,
                     color: self.text_color,
                 },
-                text_vao: 0,
-                text_vbo: 0,
-            };
-            label.gen_text();
-            label
+                text_mesh: Mesh::create_text(),
+            }
         })
     }
 

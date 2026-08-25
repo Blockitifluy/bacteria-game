@@ -18,7 +18,7 @@ use crate::{
     tile::{
         self,
         atlas::{TILEMESH_AREA, TileID},
-        def::FLOOR,
+        def::METAL_FLOOR,
         manager::TileManager,
         util::{global_coord_minor_major, global_to_global_coord},
     },
@@ -311,7 +311,7 @@ impl Director {
         let global_coord = global_to_global_coord(pos);
         let (_, major) = global_coord_minor_major(global_coord);
 
-        if let Err(e) = tile_manager.create_mesh(major, vec![FLOOR; TILEMESH_AREA as usize]) {
+        if let Err(e) = tile_manager.create_mesh(major, vec![METAL_FLOOR; TILEMESH_AREA as usize]) {
             eprintln!("error when placing tile: {e}");
         }
     }

@@ -7,7 +7,7 @@ use crate::{
     light::Light,
     tile::{
         atlas::{Atlas, TILEMESH_AREA},
-        def::FLOOR,
+        def::METAL_FLOOR,
         manager::TileManager,
         util::TileError,
     },
@@ -40,7 +40,7 @@ impl self::Map {
     /// `self`
     pub fn one_tile(atlas: Arc<Atlas>) -> Result<Self, TileError> {
         let mut tile_manager = TileManager::new(atlas);
-        tile_manager.create_mesh(IVec2::zero(), vec![FLOOR; TILEMESH_AREA as usize])?;
+        tile_manager.create_mesh(IVec2::zero(), vec![METAL_FLOOR; TILEMESH_AREA as usize])?;
 
         let lights = vec![Light::new(Vec2::zero(), Rgb::new(1.0, 1.0, 1.0), 2.0, 2.0)];
 

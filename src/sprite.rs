@@ -7,7 +7,7 @@ use ultraviolet::{Mat4, Vec2, Vec3};
 use crate::{
     graphics::{
         Shader,
-        drawable::{Drawable, create_quad_vao},
+        drawable::{Drawable, Mesh},
         texture::Texture,
     },
     map,
@@ -33,9 +33,7 @@ pub trait Directional {
 /// The sprite object. Used for objects that can move.
 #[derive(Debug)]
 pub struct Sprite {
-    vao: u32,
-    vbo: u32,
-    ebo: u32,
+    mesh: Mesh,
 
     light_color: Rgb<f32>,
 
@@ -70,20 +68,18 @@ impl Sprite {
         z_index: i32,
         texture: Arc<Texture>,
     ) -> Self {
-        let mut sprite = Self {
+        let mesh = Mesh::create_quad(Vec2::one());
+        
+
+        Self {
             rotation,
             position,
             z_index,
             scale,
             texture,
             light_color: Rgb::new(1.0, 1.0, 1.0),
-            vao: 0,
-            vbo: 0,
-            ebo: 0,
-        };
-
-        sprite.gen_buffers();
-        sprite
+            mesh,
+        }
     }
 
     /// Creates a new sprite with only setting the texture.
@@ -96,13 +92,6 @@ impl Sprite {
     #[must_use]
     pub fn new_from_texture(texture: Arc<Texture>) -> Self {
         Self::new(Vec2::zero(), 0.0, Vec2::one(), 0, texture)
-    }
-
-    fn gen_buffers(&mut self) {
-        let quad = create_quad_vao(Vec2::one());
-        self.vao = quad.vao;
-        self.vbo = quad.vbo;
-        self.ebo = quad.ebo;
     }
 
     /// Updates brightness for the sprite.
@@ -120,25 +109,6 @@ impl Sprite {
         );
 
         self.light_color = final_color;
-    }
-
-    /// Vertices of a square mesh
-    /// Gets the `vao`.
-    #[must_use]
-    pub const fn vao(&self) -> u32 {
-        self.vao
-    }
-
-    /// Gets the `vbo`.
-    #[must_use]
-    pub const fn vbo(&self) -> u32 {
-        self.vbo
-    }
-
-    /// Gets the `ebo`.
-    #[must_use]
-    pub const fn ebo(&self) -> u32 {
-        self.ebo
     }
 }
 
@@ -173,18 +143,8 @@ impl Drawable for Sprite {
             gl::ActiveTexture(gl::TEXTURE0);
             gl::BindTexture(gl::TEXTURE_2D, self.texture.0);
 
-            gl::BindVertexArray(self.vao);
+            gl::BindVertexArray(self.mesh.vao);
             gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, ptr::null());
-        }
-    }
-}
-
-impl Drop for Sprite {
-    fn drop(&mut self) {
-        unsafe {
-            gl::DeleteVertexArrays(1, &raw const self.vao);
-            gl::DeleteBuffers(1, &raw const self.vbo);
-            gl::DeleteBuffers(1, &raw const self.ebo);
         }
     }
 }
