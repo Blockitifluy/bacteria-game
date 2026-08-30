@@ -166,6 +166,20 @@ impl TileManager {
         mesh.get_def(minor)
     }
 
+    /// Gets the [`TileID`] from a global cooridinate position.
+    /// # Parameters
+    /// - `global_coord`: the global tile coordinate
+    /// # Returns
+    /// A tile ID
+    #[must_use]
+    pub fn get_tile_id_at_global(&self, global_coord: IVec2) -> Option<TileID> {
+        let (minor, major) = global_coord_minor_major(global_coord);
+
+        let mesh = self.get_mesh_at(&major)?;
+
+        Some(mesh.get_tile_data()[minor.to_index()])
+    }
+
     /// Creates a new [`TileMesh`] at `at` with the data of `tile_data`.
     /// # Parameters
     /// - `at`: grid coordinate
@@ -309,7 +323,7 @@ impl TileManager {
     /// # Performance
     /// This function is prefered to used instead of [`Self::update_all_tile_render`], As it only
     /// update the tiles needed.
-    fn update_render_meshs_around(&self, at: IVec2, force: bool) {
+    pub fn update_render_meshs_around(&self, at: IVec2, force: bool) {
         let mut update_neighbours = false;
 
         if let Some(mesh) = self.get_mesh_at(&at) {

@@ -26,8 +26,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename = "map")]
 struct MapData {
     /// The name of the map
-    #[serde(rename = "name")]
     pub name: String,
+    pub version: String,
     /// The [`TileMesh`]es
     tiles: TilesData,
     lights: LightsData,
@@ -218,7 +218,7 @@ pub fn export_map(map: &map::Map) -> Result<String, Box<dyn Error>> {
         .filter_map(|(&pos, mesh)| {
             let tdata: Vec<u8> = tile_data_to_u8(mesh.get_tile_data());
 
-            if tdata.len() != TILEMESH_AREA as usize * 2 {
+            if tdata.len() != TILEMESH_AREA as usize * size_of::<TileID>() {
                 eprintln!("tile corruption");
                 return None;
             }
@@ -238,6 +238,7 @@ pub fn export_map(map: &map::Map) -> Result<String, Box<dyn Error>> {
     let lights: Vec<_> = map.lights.iter().map(LightData::from_light).collect();
 
     let map = MapData {
+        version: env!("CARGO_PKG_VERSION").into(),
         name: "export".to_owned(),
         tiles: tiles_data,
         lights: LightsData { lights },

@@ -15,7 +15,7 @@ use crate::{
 pub type TileID = u16;
 
 /// The dimensions of the [`TileMesh`]. In terms of tiles as measurement.
-pub const TILEMESH_LENGTH: i32 = 10;
+pub const TILEMESH_LENGTH: i32 = 16;
 
 /// [`TILEMESH_LENGTH`] as a float.
 pub const TILEMESH_LENGTH_F: f32 = TILEMESH_LENGTH as f32;

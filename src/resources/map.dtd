@@ -7,7 +7,7 @@
   <!ATTLIST li y CDATA #REQUIRED>
 <!ELEMENT tdata (#PCDATA)>
 
-<!ELEMENT lights (lights*)>
+<!ELEMENT lights (light*)>
 <!ELEMENT light (r, g, b, radius, intensity)>
   <!ATTLIST light x CDATA #REQUIRED>
   <!ATTLIST light y CDATA #REQUIRED>

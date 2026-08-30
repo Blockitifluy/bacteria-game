@@ -1,5 +1,6 @@
 //! An editing player.
 use std::{
+    collections::HashSet,
     f32,
     fmt::{self, Debug},
     sync::Arc,
@@ -7,7 +8,7 @@ use std::{
 
 use bacteria_derive::SpeedCont;
 use glfw::{Key, Modifiers, MouseButton};
-use ultraviolet::{Mat4, Vec2, Vec3};
+use ultraviolet::{IVec2, Mat4, Vec2, Vec3};
 
 use crate::{
     controller::{Controller, ControllerID, HealthController, SpeedCont, player::Camera},
@@ -57,6 +58,8 @@ pub enum DirectorMode {
     /// Tile Brush
     #[default]
     Brush,
+    /// Tile Brush Bucket
+    Bucket,
     /// Add Tile Mesh
     MeshAdd,
     /// Remove Tile Mesh
@@ -73,6 +76,7 @@ impl fmt::Display for DirectorMode {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Brush => write!(f, "Brush"),
+            Self::Bucket => write!(f, "Bucket"),
             Self::MeshAdd => write!(f, "Mesh Add"),
             Self::MeshRemove => write!(f, "Mesh Remove"),
             Self::LightAdd => write!(f, "Light Add"),
@@ -291,6 +295,45 @@ impl Director {
         }
     }
 
+    fn bucket_tile(&self, context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
+        let pos = context
+            .input
+            .mouse_pos_to_world(camera.projection(), camera.view);
+
+        let global_coord = global_to_global_coord(pos);
+
+        let Some(target_id) = tile_manager.get_tile_id_at_global(global_coord) else {
+            return;
+        };
+
+        let mut explore = Vec::with_capacity(32);
+        explore.push(global_coord);
+        let mut fill = HashSet::with_capacity(32);
+
+        while let Some(tile) = explore.pop() {
+            let Some(id) = tile_manager.get_tile_id_at_global(tile) else {
+                continue;
+            };
+
+            if id != target_id || fill.contains(&tile) {
+                continue;
+            }
+
+            let neighbours = [
+                tile + IVec2::unit_x(),
+                tile + IVec2::unit_y(),
+                tile - IVec2::unit_x(),
+                tile - IVec2::unit_y(),
+            ];
+
+            fill.insert(tile);
+            let _ = tile_manager.modify_tile(tile, self.brush_id, false);
+            explore.extend(neighbours);
+        }
+
+        tile_manager.update_all_tile_render();
+    }
+
     fn modify_tile(&self, context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
         let pos = context
             .input
@@ -331,6 +374,9 @@ impl Director {
         match self.mode {
             DirectorMode::Brush => {
                 self.modify_tile(context, &mut state.map.tile_manager, &state.camera);
+            }
+            DirectorMode::Bucket => {
+                self.bucket_tile(context, &mut state.map.tile_manager, &state.camera);
             }
             DirectorMode::MeshRemove => {
                 Self::rm_tile(context, &mut state.map.tile_manager, &state.camera);
@@ -373,8 +419,14 @@ impl Controller for Director {
             );
         }
 
-        if context.input.key_pressed(Key::B) {
-            self.mode = DirectorMode::Brush;
+        match context.input.key_pressed_modifier(Key::B) {
+            Some(modifiers) if modifiers.contains(Modifiers::Shift) => {
+                self.mode = DirectorMode::Bucket;
+            }
+            Some(modifiers) if modifiers.is_empty() => {
+                self.mode = DirectorMode::Brush;
+            }
+            _ => (),
         }
 
         if context.input.key_pressed(MouseButton::Button1) {

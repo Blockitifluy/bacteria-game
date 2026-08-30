@@ -15,7 +15,7 @@ use crate::{
 };
 
 /// The transform scale of the tile mesh.
-pub const TILEMESH_SCALE: f32 = 2.0;
+pub const TILEMESH_SCALE: f32 = 3.2;
 
 /// A tile inside of a [`TileMesh`].
 pub struct Tile<'a> {
