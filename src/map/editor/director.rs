@@ -11,7 +11,8 @@ use glfw::{Key, Modifiers, MouseButton};
 use ultraviolet::{IVec2, Mat4, Vec2, Vec3};
 
 use crate::{
-    controller::{Controller, ControllerID, HealthController, SpeedCont, player::Camera},
+    Camera,
+    controller::{Controller, ControllerID, HealthController, SpeedCont},
     game::{GameContext, GameState},
     graphics::{Drawable, Texture, text::TextHandle},
     light::Light,
@@ -172,7 +173,7 @@ impl Director {
         const DELETE_DISTANCE_MARGIN: f32 = 0.075;
         let pos = context
             .input
-            .mouse_pos_to_world(state.camera.projection(), state.camera.view);
+            .mouse_pos_to_world(state.camera.projection(), state.camera.view());
 
         let mut nearest_light = None;
         let mut nearest_distance = f32::MAX;
@@ -207,7 +208,7 @@ impl Director {
     fn add_light(&mut self, context: &GameContext, state: &mut GameState) {
         let pos = context
             .input
-            .mouse_pos_to_world(state.camera.projection(), state.camera.view);
+            .mouse_pos_to_world(state.camera.projection(), state.camera.view());
 
         let light = Light {
             position: pos,
@@ -304,7 +305,7 @@ impl Director {
     fn bucket_tile(&self, context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
         let pos = context
             .input
-            .mouse_pos_to_world(camera.projection(), camera.view);
+            .mouse_pos_to_world(camera.projection(), camera.view());
 
         let global_coord = global_to_global_coord(pos);
 
@@ -343,7 +344,7 @@ impl Director {
     fn modify_tile(&self, context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
         let pos = context
             .input
-            .mouse_pos_to_world(camera.projection(), camera.view);
+            .mouse_pos_to_world(camera.projection(), camera.view());
 
         let global_coord = global_to_global_coord(pos);
 
@@ -355,7 +356,7 @@ impl Director {
     fn add_tile(context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
         let pos = context
             .input
-            .mouse_pos_to_world(camera.projection(), camera.view);
+            .mouse_pos_to_world(camera.projection(), camera.view());
 
         let global_coord = global_to_global_coord(pos);
         let (_, major) = global_coord_minor_major(global_coord);
@@ -368,7 +369,7 @@ impl Director {
     fn rm_tile(context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
         let pos = context
             .input
-            .mouse_pos_to_world(camera.projection(), camera.view);
+            .mouse_pos_to_world(camera.projection(), camera.view());
 
         let global_coord = global_to_global_coord(pos);
         let (_, major) = global_coord_minor_major(global_coord);
@@ -483,7 +484,9 @@ impl Controller for Director {
 
         self.move_director(move_dir, context.delta as f32);
         let camera_pos = Vec3::new(-self.position().x, -self.position.y, 0.5);
-        state.camera.view = Mat4::identity().translated(&camera_pos);
+        state
+            .camera
+            .set_view(Mat4::identity().translated(&camera_pos));
     }
 
     fn set_position(&mut self, new: Vec2) {

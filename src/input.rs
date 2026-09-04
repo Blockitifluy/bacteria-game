@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use glfw::{Action, Glfw, GlfwReceiver, Key, Modifiers, MouseButton, WindowEvent};
 use ultraviolet::{Mat4, Vec2, Vec4};
 
-use crate::controller::player::Camera;
+use crate::Camera;
 
 #[doc(hidden)]
 #[derive(Debug, Hash, PartialEq, PartialOrd, Eq, Clone, Copy)]

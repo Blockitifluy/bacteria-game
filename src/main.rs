@@ -67,6 +67,9 @@ macro_rules! borrow_dodge {
     }};
 }
 
+pub use camera::Camera;
+
+pub mod camera;
 pub mod game;
 pub mod hitbox;
 mod init;
@@ -165,7 +168,7 @@ fn context_and_state(
 
     let atlas = Arc::new(load_atlas(textures["ship_atlas"].clone()));
     let mut test_prop = Sprite::new_from_texture(textures["filing_cabinet"].clone(), 32);
-    test_prop.frame = 2;
+    test_prop.frame = 0;
     test_prop.scale = Vec2::one() * 0.2;
 
     println!("loading font");
@@ -354,6 +357,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         ui: ui_shader,
     } = GameShader::new()?;
 
+    game_state.camera.bind_to_shader(&tilemap_shader);
+    game_state.camera.bind_to_shader(&sprite_shader);
+    game_state.camera.bind_to_shader(&text_shader);
+    game_state.camera.bind_to_shader(&ui_shader);
+
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
         let delta = game_context.current_time - last_time;
@@ -380,14 +388,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             game_context.input.ui_subtract(textbox_focus);
         }
 
-        let projection = game_state.camera.projection();
-
         draw_tiles(&tilemap_shader, &sprite_shader, &mut game_state);
 
         sprite_shader.use_prog();
-        sprite_shader.set_uniform(c"view", &game_state.camera.view);
-        sprite_shader.set_uniform(c"proj", &projection);
-
         let state_ptr = &raw mut game_state;
         for controller in game_state.get_controllers_mut() {
             controller.update(&game_context, borrow_dodge!(state_ptr)); // Don't worry it's safe
@@ -416,8 +419,6 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 fn draw_tiles(tilemap_shader: &Shader, sprite_shader: &Shader, game_state: &mut GameState) {
     tilemap_shader.use_prog();
-    tilemap_shader.set_uniform(c"view", &game_state.camera.view);
-    tilemap_shader.set_uniform(c"proj", &game_state.camera.projection());
     tilemap_shader.set_uniform(c"flat_light", &game_state.flatlight);
 
     game_state.map.update_lighting(false);
@@ -435,11 +436,7 @@ fn draw_ui(
         gl::Clear(gl::DEPTH_BUFFER_BIT);
     }
 
-    text_shader.use_prog();
-    text_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
-
     ui_shader.use_prog();
-    ui_shader.set_uniform(c"projection", &game_state.camera.screen_projection());
     for ui in game_state.gui.interfaces.values() {
         ui.draw(ui_shader, (game_context, text_shader));
     }

@@ -6,8 +6,14 @@ uniform float z_index;
 uniform mat4 projection;
 out vec2 coord;
 
+layout(std140) uniform Camera {
+  mat4 view;
+  mat4 proj;
+  mat4 screen_proj;
+};
+
 void main()
 {
   coord = aCoord;
-  gl_Position = projection * vec4(aPosition, z_index, 1.0);
+  gl_Position = screen_proj * vec4(aPosition, z_index, 1.0);
 }

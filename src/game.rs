@@ -16,8 +16,8 @@ use kira::{
 use ultraviolet::Vec2;
 
 use crate::{
-    Args,
-    controller::{Controller, ControllerID, player::Camera},
+    Args, Camera,
+    controller::{Controller, ControllerID},
     graphics::{
         Shader, Texture,
         shader::{
@@ -317,7 +317,7 @@ impl GameStateBuilder {
     #[inline]
     pub fn build(self, font_map: Arc<FontMap>, window_size: Vec2) -> GameState {
         let map = self.map.unwrap();
-        let mut camera = Camera::default();
+        let mut camera = Camera::new();
         camera.update_projection(window_size);
 
         let flatlight = self.gamemode.flat_bright();

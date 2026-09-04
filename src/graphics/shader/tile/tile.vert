@@ -2,10 +2,14 @@
 layout(location = 0) in vec2 aPosition;
 layout(location = 1) in vec2 aCoord;
 
-uniform mat4 view;
-uniform mat4 proj;
 uniform ivec2 grid_pos;
 uniform float scale;
+
+layout(std140) uniform Camera {
+  mat4 view;
+  mat4 proj;
+  mat4 screen_proj;
+};
 
 out vec2 coord;
 

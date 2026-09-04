@@ -13,7 +13,7 @@ use crate::{
 };
 use bacteria_derive::SpeedCont;
 use glfw::{Key, MouseButton};
-use ultraviolet::{Mat4, Vec2, Vec3, projection::orthographic_gl};
+use ultraviolet::{Mat4, Vec2, Vec3};
 
 /// Creates a new player
 /// # Parameters
@@ -42,46 +42,6 @@ pub fn create_player(texture: Arc<Texture>) -> Box<PlayerController> {
         sprite,
         hitbox,
     })
-}
-
-/// The camera
-#[derive(Debug, Default, Clone, PartialEq)]
-pub struct Camera {
-    /// The camera's transformation matrix.
-    pub view: Mat4,
-    screen_projection: Mat4,
-    scaled_projection: Mat4,
-}
-
-impl Camera {
-    /// Updates the projection for the camera.
-    /// # Parameters
-    /// - `dim`: window dimensions
-    pub fn update_projection(&mut self, dim: Vec2) {
-        const DIM_SCALE_DOWN: f32 = 400.0;
-        self.screen_projection = orthographic_gl(0.0, dim.x, 0.0, dim.y, -1.0, 1.0);
-        let dim = dim / DIM_SCALE_DOWN;
-        self.scaled_projection = orthographic_gl(
-            -dim.x / 2.0,
-            dim.x / 2.0,
-            -dim.y / 2.0,
-            dim.y / 2.0,
-            -10.0,
-            10.0,
-        );
-    }
-
-    /// The scaled projection matrix
-    #[must_use]
-    pub const fn projection(&self) -> Mat4 {
-        self.scaled_projection
-    }
-
-    /// The screen projection matrix
-    #[must_use]
-    pub const fn screen_projection(&self) -> Mat4 {
-        self.screen_projection
-    }
 }
 
 /// Controls the player sprite.
@@ -159,7 +119,9 @@ impl Controller for PlayerController {
         self.rotate_player(mouse_dir);
 
         let camera_pos = Vec3::new(-self.position().x, -self.position().y, 0.5);
-        state.camera.view = Mat4::identity().translated(&camera_pos);
+        state
+            .camera
+            .set_view(Mat4::identity().translated(&camera_pos));
     }
 
     fn set_position(&mut self, new: Vec2) {
