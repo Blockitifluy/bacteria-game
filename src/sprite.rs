@@ -30,6 +30,27 @@ pub trait Directional {
     }
 }
 
+/// A special texture used for [`Sprite`]s.
+///
+/// Textures are tiled horizontally to have frames, which are alternate or the sprite at different rotations.
+#[derive(Debug, Clone)]
+pub struct SpriteTexture {
+    /// The size of each frame in width
+    pub frame_width: i32,
+    /// The texture that the image is using.
+    pub texture: Arc<Texture>,
+}
+
+impl SpriteTexture {
+    /// The amount of frames in `self`.
+    #[must_use]
+    pub fn frame_count(&self) -> i32 {
+        let size = self.texture.get_texture_size();
+
+        size.x / self.frame_width
+    }
+}
+
 /// The sprite object. Used for objects that can move.
 #[derive(Debug)]
 pub struct Sprite {
@@ -37,10 +58,14 @@ pub struct Sprite {
 
     light_color: Rgb<f32>,
 
-    /// The texture that the image is using.
-    pub texture: Arc<Texture>,
-    /// The rotation of the sprite (in radians).
+    /// The texture.
+    pub texture: SpriteTexture,
+    /// The rotation (in radians).
     pub rotation: f32,
+    /// The current frame.
+    ///
+    /// See more at [`SpriteTexture`].
+    pub frame: u32,
     /// The depth of the sprite.
     ///
     /// Lower indexes render at the top.
@@ -50,6 +75,7 @@ pub struct Sprite {
     /// The 2D scale transformation of the [`Sprite`].
     pub scale: Vec2,
 }
+
 impl Sprite {
     /// Creates a new sprite.
     /// # Parameters
@@ -66,16 +92,16 @@ impl Sprite {
         rotation: f32,
         scale: Vec2,
         z_index: i32,
-        texture: Arc<Texture>,
+        texture: SpriteTexture,
     ) -> Self {
         let mesh = Mesh::create_quad(Vec2::one());
-        
 
         Self {
             rotation,
             position,
             z_index,
             scale,
+            frame: 0,
             texture,
             light_color: Rgb::new(1.0, 1.0, 1.0),
             mesh,
@@ -90,8 +116,12 @@ impl Sprite {
     /// # Returns
     /// `Self`
     #[must_use]
-    pub fn new_from_texture(texture: Arc<Texture>) -> Self {
-        Self::new(Vec2::zero(), 0.0, Vec2::one(), 0, texture)
+    pub fn new_from_texture(texture: Arc<Texture>, frame_width: i32) -> Self {
+        let s_texture = SpriteTexture {
+            frame_width,
+            texture,
+        };
+        Self::new(Vec2::zero(), 0.0, Vec2::one(), 1, s_texture)
     }
 
     /// Updates brightness for the sprite.
@@ -138,10 +168,12 @@ impl Drawable for Sprite {
             * Mat4::from_nonuniform_scale(scale);
         shader.set_uniform(c"model", &transformation);
         shader.set_uniform(c"light_color", &self.light_color);
+        shader.set_uniform(c"frame.width", &self.texture.frame_width);
+        shader.set_uniform(c"frame.current", &self.frame);
 
         unsafe {
             gl::ActiveTexture(gl::TEXTURE0);
-            gl::BindTexture(gl::TEXTURE_2D, self.texture.0);
+            gl::BindTexture(gl::TEXTURE_2D, self.texture.texture.0);
 
             gl::BindVertexArray(self.mesh.vao);
             gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, ptr::null());

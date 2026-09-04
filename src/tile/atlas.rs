@@ -51,8 +51,8 @@ impl Atlas {
     /// The width and height
     #[must_use]
     pub fn get_pixel_dim(&self) -> IVec2 {
-        let (width, height) = self.texture.get_texture_size();
-        IVec2::new(width / TILEMESH_LENGTH, height / TILEMESH_LENGTH)
+        let dim = self.texture.get_texture_size();
+        dim / TILEMESH_LENGTH
     }
 
     /// Gets the [`TileDef`] from `id`.

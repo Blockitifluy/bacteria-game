@@ -15,7 +15,7 @@ use crate::{
     game::{GameContext, GameState},
     graphics::{Drawable, Texture, text::TextHandle},
     light::Light,
-    sprite::Sprite,
+    sprite::{Sprite, SpriteTexture},
     tile::{
         self,
         atlas::{TILEMESH_AREA, TileID},
@@ -117,7 +117,12 @@ pub struct Director {
 
 impl Director {
     fn create_light_sprite(light: &Light, texture: Arc<Texture>) -> Sprite {
-        Sprite::new(light.position, 0.0, Vec2::one() * 0.15, 1, texture)
+        let sprite_texture = SpriteTexture {
+            frame_width: 40,
+            texture,
+        };
+
+        Sprite::new(light.position, 0.0, Vec2::one() * 0.15, 1, sprite_texture)
     }
 
     fn light_field_end(&self, state: &mut GameState) {
@@ -190,6 +195,7 @@ impl Director {
 
     fn update_lights(&mut self, context: &GameContext, state: &GameState) {
         let light_texture = context.textures["light"].clone();
+
         self.lights_debugs = state
             .map
             .lights

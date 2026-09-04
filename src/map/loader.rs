@@ -2,6 +2,7 @@
 //!
 //! See README.md for more information.
 use std::{
+    collections::HashMap,
     error::Error,
     fmt, fs,
     io::{Read, Write},
@@ -171,6 +172,8 @@ pub fn load_map(data: &str, atlas: Arc<Atlas>) -> Result<map::Map, Box<dyn Error
     let game_map = map::Map {
         tile_manager,
         lights,
+        props: Vec::default(),
+        spawnpoints: HashMap::default(),
     };
 
     Ok(game_map)

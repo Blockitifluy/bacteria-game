@@ -50,6 +50,7 @@ use crate::{
         editor::director::{DIRECTOR_ID, create_director},
         loader::{export_map, load_map, load_map_from_file},
     },
+    sprite::Sprite,
     tile::{atlas::Atlas, def::load_atlas},
     ui::{Textbox, UDim2, UIType, Visibility, gui::UIHandle, label::Label},
 };
@@ -163,6 +164,9 @@ fn context_and_state(
     let textures = load_textures();
 
     let atlas = Arc::new(load_atlas(textures["ship_atlas"].clone()));
+    let mut test_prop = Sprite::new_from_texture(textures["filing_cabinet"].clone(), 32);
+    test_prop.frame = 2;
+    test_prop.scale = Vec2::one() * 0.2;
 
     println!("loading font");
     let font_map = Arc::new(init_freetype()?);
@@ -189,7 +193,7 @@ fn context_and_state(
         .anchor_point(Vec2::one())
         .build_u();
 
-    let game_state = GameState::build()
+    let mut game_state = GameState::build()
         .map(get_map_from_mode(gamemode, map_path, atlas)?)
         .add_ui(UIHandle::FPS, UIType::Label(Box::new(fps_label)))
         .gamemode(gamemode)
@@ -197,6 +201,8 @@ fn context_and_state(
         .add_controller_mode(Main, BACTERIA_ID, || create_bacteria(bacteria_texture))
         .add_controller_mode(Editor, DIRECTOR_ID, || create_director())
         .build(font_map, game_context.input.window_size);
+
+    game_state.map.props.push(test_prop);
 
     Ok((game_context, game_state))
 }
@@ -376,7 +382,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
         let projection = game_state.camera.projection();
 
-        draw_tiles(&tilemap_shader, &mut game_state);
+        draw_tiles(&tilemap_shader, &sprite_shader, &mut game_state);
 
         sprite_shader.use_prog();
         sprite_shader.set_uniform(c"view", &game_state.camera.view);
@@ -408,14 +414,14 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 // Rendering
 
-fn draw_tiles(tilemap_shader: &Shader, game_state: &mut GameState) {
+fn draw_tiles(tilemap_shader: &Shader, sprite_shader: &Shader, game_state: &mut GameState) {
     tilemap_shader.use_prog();
     tilemap_shader.set_uniform(c"view", &game_state.camera.view);
     tilemap_shader.set_uniform(c"proj", &game_state.camera.projection());
     tilemap_shader.set_uniform(c"flat_light", &game_state.flatlight);
 
     game_state.map.update_lighting(false);
-    game_state.map.tile_manager.draw(tilemap_shader, ());
+    game_state.map.draw(tilemap_shader, sprite_shader);
 }
 
 fn draw_ui(

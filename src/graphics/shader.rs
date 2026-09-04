@@ -220,10 +220,7 @@ impl Drop for Shader {
 /// # Note
 /// Using the [`Shader::set_uniform`] and [`Shader::set_uniform_loc`], is prefered than uses the
 /// trait functions directly.
-pub trait ShaderUniform
-where
-    Self: Sized,
-{
+pub trait ShaderUniform {
     /// Sets the uniform (`location`) to `self`.
     /// # Parameters
     /// - `location`: the location of the uniform
@@ -241,6 +238,14 @@ impl ShaderUniform for i32 {
     fn set_to_uniform(&self, location: gl::types::GLint) {
         unsafe {
             gl::Uniform1i(location, *self);
+        }
+    }
+}
+
+impl ShaderUniform for u32 {
+    fn set_to_uniform(&self, location: gl::types::GLint) {
+        unsafe {
+            gl::Uniform1ui(location, *self);
         }
     }
 }

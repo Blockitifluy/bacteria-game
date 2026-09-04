@@ -1,5 +1,6 @@
 //! A safe `TEXTURE_2D` for OpenGL.
 use imagine::{Bitmap, ImagineError};
+use ultraviolet::IVec2;
 
 /// A 2D texture.
 #[derive(Debug)]
@@ -69,7 +70,7 @@ impl Texture {
     /// # Returns
     /// The height and width in pixels
     #[must_use]
-    pub fn get_texture_size(&self) -> (i32, i32) {
+    pub fn get_texture_size(&self) -> IVec2 {
         unsafe {
             gl::BindTexture(gl::TEXTURE_2D, self.0);
 
@@ -79,7 +80,7 @@ impl Texture {
 
             gl::BindTexture(gl::TEXTURE0, 0);
 
-            (width, height)
+            IVec2::new(width, height)
         }
     }
 }

@@ -26,10 +26,6 @@ Before committing or merging make sure to run the linter `clippy`:
 cargo clippy
 ```
 
-### Testing
-
-TODO, no testing modules yet
-
 ## Textures
 
 Texture files are added into [resources/](src/resources) and only accepts png files.
@@ -57,25 +53,34 @@ For a tile's texture to change based on it's surrounding tiles do:
 1. The property `connective` has to be enabled,
 2. In the atlas at the `atlas_index` make 15 new textures for:
 
-3. Top,
-4. Right,
-5. Top-right corner,
-6. Bottom,
-7. Vertical (interally called `TopBottom`),
-8. Right-bottom corner,
-9. Top-right-bottom intersection,
-10. Left,
-11. Top-left corner,
-12. Horizontal (interally called `RightLeft`),
-13. Top-right-left intersection,
-14. Bottom-left corner,
-15. Top-bottom-left intersection,
-16. Right-bottom-left intersection,
-17. All sides
+1) Top,
+2) Right,
+3) Top-right corner,
+4) Bottom,
+5) Vertical (interally called `TopBottom`),
+6) Right-bottom corner,
+7) Top-right-bottom intersection,
+8) Left,
+9) Top-left corner,
+10) Horizontal (interally called `RightLeft`),
+11) Top-right-left intersection,
+12) Bottom-left corner,
+13) Top-bottom-left intersection,
+14) Right-bottom-left intersection,
+15) All sides
 
-18. Offset all `atlas_index` after the target texture by 15
+3. Offset all `atlas_index` after the target texture by 15
 
-## TODOs
+### Prop Textures
+
+For map props, each frame of the sprite is the orientation, in order of:
+
+1. Top,
+2. Right,
+3. Bottom,
+4. Left
+
+# TODOs
 
 - [x] Collisions
 - [x] Pathfinding
@@ -106,6 +111,7 @@ The map editor is an alternative gamemode bundled with the game using the `--edi
 - WASD for movement,
 - `-` and `+` - increment and decrement brush id,
 - `B` - tile Brush,
+  - shift for bucket tool
 - `P` - Preview Lights
 - `T` - Add Tile Mesh
   - shift to remove
