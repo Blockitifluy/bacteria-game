@@ -15,7 +15,7 @@ use ultraviolet::{IVec2, Vec2};
 
 use crate::{
     light::Light,
-    map,
+    map::{self, Prop},
     tile::{
         atlas::{Atlas, TILEMESH_AREA, TileID},
         manager::TileManager,
@@ -32,6 +32,7 @@ struct MapData {
     /// The [`TileMesh`]es
     tiles: TilesData,
     lights: LightsData,
+    props: PropsData,
 }
 
 impl MapData {
@@ -42,11 +43,15 @@ impl MapData {
     fn lights(&self) -> &[LightData] {
         &self.lights.lights
     }
+
+    fn props(&self) -> &[PropData] {
+        &self.props.props
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 struct LightsData {
-    #[serde(rename = "light")]
+    #[serde(rename = "light", default)]
     pub lights: Vec<LightData>,
 }
 
@@ -95,7 +100,7 @@ impl LightData {
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 struct TilesData {
-    #[serde(rename = "li")]
+    #[serde(rename = "li", default)]
     pub tiles: Vec<TileData>,
 }
 
@@ -116,6 +121,66 @@ impl TileData {
     /// The grid position
     pub const fn position(&self) -> IVec2 {
         IVec2::new(self.position_x, self.position_y)
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+struct PropsData {
+    #[serde(rename = "prop", default)]
+    pub props: Vec<PropData>,
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+struct PropData {
+    // Transformation
+    #[serde(rename = "@x")]
+    pub position_x: f32,
+    #[serde(rename = "@y")]
+    pub position_y: f32,
+    #[serde(rename = "@z")]
+    pub z_index: i32,
+    pub rotation: f32,
+    #[serde(rename = "scale-x")]
+    pub scale_x: f32,
+    #[serde(rename = "scale-y")]
+    pub scale_y: f32,
+
+    // Texture
+    pub texture: String,
+    pub frame: u32,
+}
+
+impl PropData {
+    pub const fn position(&self) -> Vec2 {
+        Vec2::new(self.position_x, self.position_y)
+    }
+
+    pub const fn scale(&self) -> Vec2 {
+        Vec2::new(self.scale_x, self.scale_y)
+    }
+
+    pub fn from_prop(prop: &Prop) -> Self {
+        let sprite = &prop.inner;
+        Self {
+            position_x: sprite.position.x,
+            position_y: sprite.position.y,
+            z_index: sprite.z_index,
+            texture: prop.get_texture_name().to_owned(),
+            frame: sprite.frame,
+            rotation: sprite.rotation,
+            scale_x: sprite.scale.x,
+            scale_y: sprite.scale.y,
+        }
+    }
+
+    pub fn to_prop(&self) -> Option<Prop> {
+        let mut prop = Prop::from_name(&self.texture)?;
+        prop.inner.rotation = self.rotation;
+        prop.inner.frame = self.frame;
+        prop.inner.z_index = self.z_index;
+        prop.inner.position = self.position();
+        prop.inner.scale = self.scale();
+        Some(prop)
     }
 }
 
@@ -157,7 +222,7 @@ pub fn load_map(data: &str, atlas: Arc<Atlas>) -> Result<map::Map, Box<dyn Error
         let grid_pos = tile.position();
 
         let tdata: Vec<TileID> = hex::decode(&tile.tile_hex)?
-            .chunks_exact(2)
+            .as_chunks::<2>().0.iter()
             .map(|x| TileID::from_be_bytes([x[0], x[1]]))
             .collect();
         if tdata.len() != TILEMESH_AREA as usize {
@@ -168,11 +233,16 @@ pub fn load_map(data: &str, atlas: Arc<Atlas>) -> Result<map::Map, Box<dyn Error
     }
 
     let lights: Vec<_> = map_data.lights().iter().map(LightData::to_light).collect();
+    let props: Vec<_> = map_data
+        .props()
+        .iter()
+        .filter_map(PropData::to_prop)
+        .collect();
 
     let game_map = map::Map {
         tile_manager,
         lights,
-        props: Vec::default(),
+        props,
         spawnpoints: HashMap::default(),
     };
 
@@ -239,12 +309,14 @@ pub fn export_map(map: &map::Map) -> Result<String, Box<dyn Error>> {
     let tiles_data = TilesData { tiles };
 
     let lights: Vec<_> = map.lights.iter().map(LightData::from_light).collect();
+    let props: Vec<_> = map.props.iter().map(PropData::from_prop).collect();
 
     let map = MapData {
         version: env!("CARGO_PKG_VERSION").into(),
         name: "export".to_owned(),
         tiles: tiles_data,
         lights: LightsData { lights },
+        props: PropsData { props },
     };
 
     let xml_data = serde_xml_rs::to_string(&map)?;

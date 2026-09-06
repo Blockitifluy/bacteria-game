@@ -42,7 +42,7 @@ use crate::{
     graphics::{
         Drawable, Shader,
         text::{TextBuilder, TextHandle},
-        texture::Texture,
+        texture::{Texture, get_texture},
     },
     init::{init_freetype, init_glfw},
     input::InputManager,
@@ -50,11 +50,12 @@ use crate::{
         editor::director::{DIRECTOR_ID, create_director},
         loader::{export_map, load_map, load_map_from_file},
     },
-    sprite::Sprite,
     tile::{atlas::Atlas, def::load_atlas},
-    ui::{Textbox, UDim2, UIType, Visibility, gui::UIHandle, label::Label},
+    ui::{
+        Textbox, UDim2, UIType, Visibility, gui::UIHandle, label::Label, textbox::TextboxBuilder,
+    },
 };
-use bacteria_derive::{load_sounds_macro, load_textures_macro};
+use bacteria_derive::load_sounds_macro;
 
 /// Use when borrow checker is being stupid about mutable borrows
 /// # Unsafe
@@ -68,6 +69,7 @@ macro_rules! borrow_dodge {
 }
 
 pub use camera::Camera;
+pub use graphics::texture::TextureCollection;
 
 pub mod camera;
 pub mod game;
@@ -118,6 +120,7 @@ pub mod controller {
 /// Map handling
 pub mod map {
     pub use lib::*;
+    pub use prop::Prop;
 
     mod lib;
     /// For editing maps
@@ -125,6 +128,7 @@ pub mod map {
         pub mod director;
     }
     pub mod loader;
+    pub mod prop;
 }
 /// Tile mesh related module
 pub mod tile {
@@ -136,7 +140,6 @@ pub mod tile {
     pub mod util;
 }
 
-load_textures_macro!("resources/textures");
 load_sounds_macro!("resources/sounds");
 
 const WINDOW_SIZE: UVec2 = UVec2::new(900, 900);
@@ -163,40 +166,33 @@ fn context_and_state(
 ) -> Result<(GameContext, GameState), Box<dyn Error>> {
     use GameMode::{Editor, Main};
 
-    println!("loading textures");
-    let textures = load_textures();
-
-    let atlas = Arc::new(load_atlas(textures["ship_atlas"].clone()));
-    let mut test_prop = Sprite::new_from_texture(textures["filing_cabinet"].clone(), 32);
-    test_prop.frame = 0;
-    test_prop.scale = Vec2::one() * 0.2;
+    let atlas = Arc::new(load_atlas(get_texture("ship_atlas")));
 
     println!("loading font");
     let font_map = Arc::new(init_freetype()?);
 
-    let test_texture = textures["test"].clone();
-    let bacteria_texture = textures["bacteria_enemy"].clone();
+    let test_texture = get_texture("test");
+    let bacteria_texture = get_texture("bacteria_enemy");
 
     let sounds = load_sounds();
     let game_context = GameContext {
         sound_data: sounds,
         font_map: font_map.clone(),
         input: InputManager::new(WINDOW_SIZE.into()),
-        textures,
         ..Default::default()
     };
 
     let fps_label = Label::builder()
         .size(UDim2::from_offset(100, 25))
         .pos(UDim2::from_scale(1.0, 1.0))
-        .texture(game_context.textures["transparent"].clone())
+        .texture(get_texture("transparent"))
         .text("fps")
         .text_scale(0.75)
         .text_color(Rgb::new(0.5, 0.8, 0.2))
         .anchor_point(Vec2::one())
         .build_u();
 
-    let mut game_state = GameState::build()
+    let game_state = GameState::build()
         .map(get_map_from_mode(gamemode, map_path, atlas)?)
         .add_ui(UIHandle::FPS, UIType::Label(Box::new(fps_label)))
         .gamemode(gamemode)
@@ -204,8 +200,6 @@ fn context_and_state(
         .add_controller_mode(Main, BACTERIA_ID, || create_bacteria(bacteria_texture))
         .add_controller_mode(Editor, DIRECTOR_ID, || create_director())
         .build(font_map, game_context.input.window_size);
-
-    game_state.map.props.push(test_prop);
 
     Ok((game_context, game_state))
 }
@@ -221,71 +215,145 @@ pub struct Args {
     pub map: Option<String>,
 }
 
-fn load_text(game_state: &mut GameState, game_context: &GameContext, gamemode: GameMode) {
+macro_rules! add_ui {
+    ($game_state:expr, $handle:expr, $ui:expr) => {
+        $game_state.gui.interfaces.insert($handle, $ui);
+    };
+}
+
+fn load_light_text(editor_root: &TextboxBuilder, game_state: &mut GameState) {
     use UIType::Textbox as TBox;
 
+    let mut paint_red = editor_root
+        .clone()
+        .text_color(Rgb::new(1.0, 0.0, 0.0))
+        .placeholder_text("red")
+        .build_u();
+    paint_red.set_visibility(false);
+    let mut paint_green = editor_root
+        .clone()
+        .text_color(Rgb::new(0.0, 1.0, 0.0))
+        .placeholder_text("green")
+        .pos(UDim2::from_offset(0, 40))
+        .build_u();
+    paint_green.set_visibility(false);
+    let mut paint_blue = editor_root
+        .clone()
+        .text_color(Rgb::new(0.0, 0.0, 1.0))
+        .placeholder_text("blue")
+        .pos(UDim2::from_offset(0, 80))
+        .build_u();
+    paint_blue.set_visibility(false);
+
+    let mut light_range = editor_root
+        .clone()
+        .text_color(Rgb::new(1.0, 1.0, 1.0))
+        .placeholder_text("range")
+        .pos(UDim2::from_offset(0, 120))
+        .build_u();
+    light_range.set_visibility(false);
+    let mut light_intensity = editor_root
+        .clone()
+        .text_color(Rgb::new(1.0, 1.0, 1.0))
+        .placeholder_text("intensity")
+        .pos(UDim2::from_offset(0, 160))
+        .build_u();
+    light_intensity.set_visibility(false);
+
+    add_ui!(game_state, UIHandle::LightRed, TBox(Box::new(paint_red)));
+    add_ui!(
+        game_state,
+        UIHandle::LightGreen,
+        TBox(Box::new(paint_green))
+    );
+    add_ui!(game_state, UIHandle::LightBlue, TBox(Box::new(paint_blue)));
+    add_ui!(
+        game_state,
+        UIHandle::LightRange,
+        TBox(Box::new(light_range))
+    );
+    add_ui!(
+        game_state,
+        UIHandle::LightIntensity,
+        TBox(Box::new(light_intensity))
+    );
+}
+
+fn load_prop_text(editor_root: &TextboxBuilder, game_state: &mut GameState) {
+    use UIType::Textbox as TBox;
+
+    let mut prop_texture = editor_root
+        .clone()
+        .text_color(Rgb::new(1.0, 1.0, 1.0))
+        .placeholder_text("texture")
+        .build_u();
+    prop_texture.set_visibility(false);
+    let mut prop_x = editor_root
+        .clone()
+        .text_color(Rgb::new(1.0, 1.0, 1.0))
+        .placeholder_text("scale x")
+        .pos(UDim2::from_offset(0, 40))
+        .build_u();
+    prop_x.set_visibility(false);
+    let mut prop_y = editor_root
+        .clone()
+        .text_color(Rgb::new(1.0, 1.0, 1.0))
+        .placeholder_text("scale y")
+        .pos(UDim2::from_offset(0, 80))
+        .build_u();
+    prop_y.set_visibility(false);
+    let mut prop_rotation = editor_root
+        .clone()
+        .text_color(Rgb::new(1.0, 1.0, 1.0))
+        .placeholder_text("rotation")
+        .pos(UDim2::from_offset(0, 120))
+        .build_u();
+    prop_rotation.set_visibility(false);
+    let mut prop_zindex = editor_root
+        .clone()
+        .text_color(Rgb::new(1.0, 1.0, 1.0))
+        .placeholder_text("z-index")
+        .pos(UDim2::from_offset(0, 160))
+        .build_u();
+    prop_zindex.set_visibility(false);
+    let mut prop_frame = editor_root
+        .clone()
+        .text_color(Rgb::new(1.0, 1.0, 1.0))
+        .placeholder_text("frame")
+        .pos(UDim2::from_offset(0, 200))
+        .build_u();
+    prop_frame.set_visibility(false);
+
+    add_ui!(
+        game_state,
+        UIHandle::PropTexture,
+        TBox(Box::new(prop_texture))
+    );
+    add_ui!(game_state, UIHandle::PropScaleX, TBox(Box::new(prop_x)));
+    add_ui!(game_state, UIHandle::PropScaleY, TBox(Box::new(prop_y)));
+    add_ui!(
+        game_state,
+        UIHandle::PropRotation,
+        TBox(Box::new(prop_rotation))
+    );
+    add_ui!(
+        game_state,
+        UIHandle::PropZIndex,
+        TBox(Box::new(prop_zindex))
+    );
+    add_ui!(game_state, UIHandle::PropFrame, TBox(Box::new(prop_frame)));
+}
+
+fn load_text(game_state: &mut GameState, gamemode: GameMode) {
     if gamemode == GameMode::Editor {
-        let paint_root = Textbox::builder()
+        let editor_root = Textbox::builder()
             .size(UDim2::from_offset(100, 30))
             .text_scale(0.75)
-            .texture(game_context.textures["transparent"].clone())
+            .texture(get_texture("transparent"))
             .z_index(0.0);
 
-        let mut paint_red = paint_root
-            .clone()
-            .text_color(Rgb::new(1.0, 0.0, 0.0))
-            .placeholder_text("red")
-            .build_u();
-        paint_red.set_visibility(false);
-        let mut paint_green = paint_root
-            .clone()
-            .text_color(Rgb::new(0.0, 1.0, 0.0))
-            .placeholder_text("green")
-            .pos(UDim2::from_offset(0, 40))
-            .build_u();
-        paint_green.set_visibility(false);
-        let mut paint_blue = paint_root
-            .clone()
-            .text_color(Rgb::new(0.0, 0.0, 1.0))
-            .placeholder_text("blue")
-            .pos(UDim2::from_offset(0, 80))
-            .build_u();
-        paint_blue.set_visibility(false);
-
-        let mut light_range = paint_root
-            .clone()
-            .text_color(Rgb::new(1.0, 1.0, 1.0))
-            .placeholder_text("range")
-            .pos(UDim2::from_offset(0, 120))
-            .build_u();
-        light_range.set_visibility(false);
-        let mut light_intensity = paint_root
-            .text_color(Rgb::new(1.0, 1.0, 1.0))
-            .placeholder_text("intensity")
-            .pos(UDim2::from_offset(0, 160))
-            .build_u();
-        light_intensity.set_visibility(false);
-
-        game_state
-            .gui
-            .interfaces
-            .insert(UIHandle::LightRed, TBox(Box::new(paint_red)));
-        game_state
-            .gui
-            .interfaces
-            .insert(UIHandle::LightGreen, TBox(Box::new(paint_green)));
-        game_state
-            .gui
-            .interfaces
-            .insert(UIHandle::LightBlue, TBox(Box::new(paint_blue)));
-        game_state
-            .gui
-            .interfaces
-            .insert(UIHandle::LightRange, TBox(Box::new(light_range)));
-        game_state
-            .gui
-            .interfaces
-            .insert(UIHandle::LightIntensity, TBox(Box::new(light_intensity)));
+        load_light_text(&editor_root, game_state);
+        load_prop_text(&editor_root, game_state);
 
         TextBuilder::new()
             .text("Brush ID: 0".to_owned())
@@ -347,7 +415,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
-    load_text(&mut game_state, &game_context, gamemode);
+    load_text(&mut game_state, gamemode);
     game_state.map.update_lighting(false);
 
     let GameShader {
@@ -388,14 +456,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             game_context.input.ui_subtract(textbox_focus);
         }
 
-        draw_tiles(&tilemap_shader, &sprite_shader, &mut game_state);
-
         sprite_shader.use_prog();
         let state_ptr = &raw mut game_state;
         for controller in game_state.get_controllers_mut() {
             controller.update(&game_context, borrow_dodge!(state_ptr)); // Don't worry it's safe
             controller.draw(&sprite_shader, ());
         }
+
+        draw_tiles(&tilemap_shader, &sprite_shader, &mut game_state);
 
         let fps = 1.0 / game_context.delta as f32;
         game_state

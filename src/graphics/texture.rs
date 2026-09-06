@@ -1,4 +1,10 @@
 //! A safe `TEXTURE_2D` for OpenGL.
+use std::{
+    collections::HashMap,
+    sync::{Arc, OnceLock},
+};
+
+use bacteria_derive::load_textures_macro;
 use imagine::{Bitmap, ImagineError};
 use ultraviolet::IVec2;
 
@@ -91,4 +97,36 @@ impl Drop for Texture {
             gl::DeleteTextures(1, &raw const self.0);
         }
     }
+}
+
+/// A [`HashMap`] of [`Texture`]s that load when the game starts.
+pub type TextureCollection = HashMap<&'static str, Arc<Texture>>;
+
+load_textures_macro!("../resources/textures");
+
+/// Gets all of the textures loaded when the game starts.
+pub fn get_textures() -> &'static TextureCollection {
+    static TEXTURES: OnceLock<TextureCollection> = OnceLock::new();
+
+    TEXTURES.get_or_init(|| {
+        println!("loading textures");
+        load_textures()
+    })
+}
+
+/// Gets the texture `name` from [`get_textures`].
+#[must_use]
+pub fn get_texture(name: &str) -> Arc<Texture> {
+    let textures = get_textures();
+
+    textures[name].clone()
+}
+
+/// Gets the texture `name` from [`get_textures`] and if there are no textures named `name` then
+/// return [`None`].
+#[must_use]
+pub fn get_texture_none(name: &str) -> Option<Arc<Texture>> {
+    let textures = get_textures();
+
+    textures.get(name).cloned()
 }

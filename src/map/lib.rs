@@ -7,7 +7,7 @@ use crate::{
     controller::ControllerID,
     graphics::{Drawable, Shader},
     light::Light,
-    sprite::Sprite,
+    map::Prop,
     tile::{
         atlas::{Atlas, TILEMESH_AREA},
         def::METAL_FLOOR,
@@ -30,7 +30,7 @@ pub struct Map {
     /// Controls where [`crate::controller::Controller`]s spawn at when the game starts.
     pub spawnpoints: Spawnpoints,
     /// Miscellaneous images used used to decorate the map.
-    pub props: Vec<Sprite>,
+    pub props: Vec<Prop>,
 }
 
 impl self::Map {

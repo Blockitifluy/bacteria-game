@@ -3,6 +3,8 @@
 use prisma::Rgb;
 use ultraviolet::Vec2;
 
+use crate::sprite::Positional;
+
 /// A light in the scene.
 #[derive(Debug, PartialEq)]
 pub struct Light {
@@ -41,5 +43,15 @@ impl Default for Light {
             radius: 1.0,
             intensity: 0.5,
         }
+    }
+}
+
+impl Positional for Light {
+    fn position(&self) -> Vec2 {
+        self.position
+    }
+
+    fn set_position(&mut self, pos: Vec2) {
+        self.position = pos;
     }
 }

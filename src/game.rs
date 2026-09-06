@@ -19,7 +19,7 @@ use crate::{
     Args, Camera,
     controller::{Controller, ControllerID},
     graphics::{
-        Shader, Texture,
+        Shader,
         shader::{
             compile_sprite_shader, compile_text_shader, compile_tilemap_shader, compile_ui_shader,
         },
@@ -85,8 +85,6 @@ pub struct GameContext {
     pub sound_data: HashMap<&'static str, StaticSoundData>,
     /// Font Map
     pub font_map: Arc<FontMap>,
-    /// All the texture created when the game opens
-    pub textures: HashMap<&'static str, Arc<Texture>>,
 }
 
 impl GameContext {

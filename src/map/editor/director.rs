@@ -14,15 +14,16 @@ use crate::{
     Camera,
     controller::{Controller, ControllerID, HealthController, SpeedCont},
     game::{GameContext, GameState},
-    graphics::{Drawable, Texture, text::TextHandle},
+    graphics::{Drawable, Texture, text::TextHandle, texture::get_texture},
     light::Light,
-    sprite::{Sprite, SpriteTexture},
+    map::Prop,
+    sprite::{Positional, Sprite, SpriteTexture},
     tile::{
         self,
         atlas::{TILEMESH_AREA, TileID},
         def::METAL_FLOOR,
         manager::TileManager,
-        util::{global_coord_minor_major, global_to_global_coord},
+        util::{SCALE_LENGTH_RATIO, global_coord_minor_major, global_to_global_coord},
     },
     ui::{
         Interact, Textbox, Visibility,
@@ -46,7 +47,7 @@ pub fn create_director() -> Box<Director> {
         current_speed: 0.0,
         lights_debugs: Vec::with_capacity(4),
         light_added: true,
-        editing_light: None,
+        editing_object: None,
     })
 }
 
@@ -71,6 +72,12 @@ pub enum DirectorMode {
     LightRemove,
     /// Modify Light
     LightModify,
+    /// Add Prop
+    PropAdd,
+    /// Remove Prop
+    PropRemove,
+    /// Modify Prop
+    PropModify,
 }
 
 impl fmt::Display for DirectorMode {
@@ -83,6 +90,9 @@ impl fmt::Display for DirectorMode {
             Self::LightAdd => write!(f, "Light Add"),
             Self::LightRemove => write!(f, "Light Remove"),
             Self::LightModify => write!(f, "Light Modify"),
+            Self::PropAdd => write!(f, "Prop Add"),
+            Self::PropRemove => write!(f, "Prop Remove"),
+            Self::PropModify => write!(f, "Prop Modify"),
         }
     }
 }
@@ -94,6 +104,52 @@ enum LightField {
     Blue,
     Range,
     Intensity,
+}
+
+#[derive(PartialEq, Eq, Clone, Copy)]
+enum PropField {
+    Texture,
+    ScaleX,
+    ScaleY,
+    Rotation,
+    Frame,
+    ZIndex,
+}
+
+fn nearest_object(
+    context: &GameContext,
+    camera: &Camera,
+    objects: &[impl Positional],
+) -> Option<usize> {
+    const MARGIN: f32 = 0.075 * 0.075;
+    let pos = context
+        .input
+        .mouse_pos_to_world(camera.projection(), camera.view());
+
+    let mut nearest_object = None;
+    let mut nearest_distance = f32::MAX;
+    for (i, light) in objects.iter().enumerate() {
+        let distance = (light.position() - pos).mag_sq();
+
+        if distance < nearest_distance {
+            nearest_object = Some(i);
+            nearest_distance = distance;
+        }
+    }
+
+    let i = nearest_object?;
+    if nearest_distance < MARGIN {
+        Some(i)
+    } else {
+        None
+    }
+}
+
+fn snap_to_grid(p: Vec2, grid: f32) -> Vec2 {
+    Vec2::new(
+        (p.x / grid).round_ties_even(),
+        (p.y / grid).round_ties_even(),
+    ) * grid
 }
 
 /// An editing player
@@ -110,12 +166,22 @@ pub struct Director {
 
     lights_debugs: Vec<Sprite>,
     light_added: bool,
-    editing_light: Option<usize>,
+    editing_object: Option<usize>,
 
     brush_id: TileID,
     current_speed: f32,
 }
 
+macro_rules! enable_ui {
+    ($gui:expr, $handle:expr, $text:expr) => {
+        let ui = $gui.get_as_mut::<Textbox>(&$handle).unwrap();
+        ui.input_text = $text;
+        ui.enable(true);
+        ui.set_visibility(true);
+    };
+}
+
+// Lights
 impl Director {
     fn create_light_sprite(light: &Light, texture: Arc<Texture>) -> Sprite {
         let sprite_texture = SpriteTexture {
@@ -127,7 +193,7 @@ impl Director {
     }
 
     fn light_field_end(&self, state: &mut GameState) {
-        let Some(light_index) = self.editing_light else {
+        let Some(light_index) = self.editing_object else {
             return;
         };
 
@@ -140,16 +206,12 @@ impl Director {
         };
 
         let field = match editing {
-            UIHandle::LightRed => Some(LightField::Red),
-            UIHandle::LightGreen => Some(LightField::Green),
-            UIHandle::LightBlue => Some(LightField::Blue),
-            UIHandle::LightRange => Some(LightField::Range),
-            UIHandle::LightIntensity => Some(LightField::Intensity),
-            _ => None,
-        };
-
-        let Some(field) = field else {
-            return;
+            UIHandle::LightRed => LightField::Red,
+            UIHandle::LightGreen => LightField::Green,
+            UIHandle::LightBlue => LightField::Blue,
+            UIHandle::LightRange => LightField::Range,
+            UIHandle::LightIntensity => LightField::Intensity,
+            _ => return,
         };
 
         let textbox: &Textbox = state.gui.get_as(editing).unwrap();
@@ -169,33 +231,8 @@ impl Director {
         state.map.update_lighting(true);
     }
 
-    fn nearest_light(context: &GameContext, state: &GameState) -> Option<usize> {
-        const DELETE_DISTANCE_MARGIN: f32 = 0.075;
-        let pos = context
-            .input
-            .mouse_pos_to_world(state.camera.projection(), state.camera.view());
-
-        let mut nearest_light = None;
-        let mut nearest_distance = f32::MAX;
-        for (i, light) in state.map.lights.iter().enumerate() {
-            let distance = (light.position - pos).mag_sq();
-
-            if distance < nearest_distance {
-                nearest_light = Some(i);
-                nearest_distance = distance;
-            }
-        }
-
-        let light_index = nearest_light?;
-        if nearest_distance < DELETE_DISTANCE_MARGIN.powi(2) {
-            Some(light_index)
-        } else {
-            None
-        }
-    }
-
-    fn update_lights(&mut self, context: &GameContext, state: &GameState) {
-        let light_texture = context.textures["light"].clone();
+    fn update_lights(&mut self, state: &GameState) {
+        let light_texture = get_texture("light");
 
         self.lights_debugs = state
             .map
@@ -215,7 +252,7 @@ impl Director {
             ..Default::default()
         };
 
-        let light_texture = context.textures["light"].clone();
+        let light_texture = get_texture("light");
 
         let sprite = Self::create_light_sprite(&light, light_texture);
         self.lights_debugs.push(sprite);
@@ -223,85 +260,138 @@ impl Director {
         state.map.update_lighting(true);
     }
 
-    fn rm_light(&mut self, context: &GameContext, state: &mut GameState) {
-        let Some(light_index) = Self::nearest_light(context, state) else {
-            return;
-        };
-
-        state.map.lights.swap_remove(light_index);
-        self.light_added = true;
-        state.map.update_lighting(true);
-    }
-
-    fn hide_light_editing(gui: &mut GUI) {
-        let red = gui.get_as_mut::<Textbox>(&UIHandle::LightRed).unwrap();
-        red.enable(false);
-        red.set_visibility(false);
-        let green = gui.get_as_mut::<Textbox>(&UIHandle::LightGreen).unwrap();
-        green.enable(false);
-        green.set_visibility(false);
-        let blue = gui.get_as_mut::<Textbox>(&UIHandle::LightBlue).unwrap();
-        blue.enable(false);
-        blue.set_visibility(false);
-        let range = gui.get_as_mut::<Textbox>(&UIHandle::LightRange).unwrap();
-        range.enable(false);
-        range.set_visibility(false);
-        let intensity = gui
-            .get_as_mut::<Textbox>(&UIHandle::LightIntensity)
-            .unwrap();
-        intensity.enable(false);
-        intensity.set_visibility(false);
-    }
-
     fn show_light_editing(gui: &mut GUI, light: &Light) {
-        let red = gui.get_as_mut::<Textbox>(&UIHandle::LightRed).unwrap();
-        red.input_text = light.color.red().to_string();
-        red.enable(true);
-        red.set_visibility(true);
-        let green = gui.get_as_mut::<Textbox>(&UIHandle::LightGreen).unwrap();
-        green.input_text = light.color.green().to_string();
-        green.enable(true);
-        green.set_visibility(true);
-        let blue = gui.get_as_mut::<Textbox>(&UIHandle::LightBlue).unwrap();
-        blue.input_text = light.color.blue().to_string();
-        blue.enable(true);
-        blue.set_visibility(true);
-        let range = gui.get_as_mut::<Textbox>(&UIHandle::LightRange).unwrap();
-        range.input_text = light.radius.to_string();
-        range.enable(true);
-        range.set_visibility(true);
-        let intensity = gui
-            .get_as_mut::<Textbox>(&UIHandle::LightIntensity)
-            .unwrap();
-        intensity.input_text = light.intensity.to_string();
-        intensity.enable(true);
-        intensity.set_visibility(true);
+        enable_ui!(gui, UIHandle::LightRed, light.color.red().to_string());
+        enable_ui!(gui, UIHandle::LightGreen, light.color.green().to_string());
+        enable_ui!(gui, UIHandle::LightBlue, light.color.blue().to_string());
+        enable_ui!(gui, UIHandle::LightRange, light.radius.to_string());
+        enable_ui!(gui, UIHandle::LightIntensity, light.intensity.to_string());
     }
 
     fn modify_light(&mut self, context: &GameContext, state: &mut GameState) {
-        let Some(light_index) = Self::nearest_light(context, state) else {
-            self.editing_light = None;
-            Self::hide_light_editing(&mut state.gui);
+        let Some(light_index) = nearest_object(context, &state.camera, &state.map.lights) else {
+            self.editing_object = None;
+            Self::hide_editing(&mut state.gui);
             return;
         };
 
         let light = &state.map.lights[light_index];
 
         Self::show_light_editing(&mut state.gui, light);
-        self.editing_light = Some(light_index);
+        self.editing_object = Some(light_index);
     }
 }
 
+// Props
 impl Director {
-    fn move_director(&mut self, dir: Vec2, delta: f32) {
-        self.accelerate(dir, delta);
-        if dir != Vec2::zero() {
-            let move_dir = dir * self.current_speed * delta;
+    fn prop_field_end(&self, state: &mut GameState) {
+        let Some(prop_index) = self.editing_object else {
+            return;
+        };
 
-            self.position += move_dir;
+        let Some(prop) = state.map.props.get_mut(prop_index) else {
+            return;
+        };
+
+        let Some(editing) = &state.gui.last_focus_textbox else {
+            return;
+        };
+
+        let field = match editing {
+            UIHandle::PropTexture => PropField::Texture,
+            UIHandle::PropScaleX => PropField::ScaleX,
+            UIHandle::PropScaleY => PropField::ScaleY,
+            UIHandle::PropRotation => PropField::Rotation,
+            UIHandle::PropZIndex => PropField::ZIndex,
+            UIHandle::PropFrame => PropField::Frame,
+            _ => return,
+        };
+
+        let textbox: &Textbox = state.gui.get_as(editing).unwrap();
+
+        macro_rules! get_num {
+            ($ty:ty) => {{
+                let Ok(field_num) = textbox.input_text.parse::<$ty>() else {
+                    eprintln!("couldn't parse {}", textbox.input_text);
+                    return;
+                };
+                field_num
+            }};
+        }
+        match field {
+            PropField::Texture => {
+                prop.set_texture_name(&textbox.input_text);
+            }
+            PropField::ScaleX => {
+                let field_num = get_num!(f32);
+                prop.inner.scale.x = field_num;
+            }
+            PropField::ScaleY => {
+                let field_num = get_num!(f32);
+                prop.inner.scale.y = field_num;
+            }
+            PropField::Rotation => {
+                let field_num = get_num!(f32);
+                prop.inner.rotation = field_num.to_radians();
+            }
+            PropField::ZIndex => {
+                let field_num = get_num!(i32);
+                prop.inner.z_index = field_num;
+            }
+            PropField::Frame => {
+                let field_num = get_num!(u32);
+                prop.inner.frame = field_num;
+            }
         }
     }
 
+    fn show_prop_editing(gui: &mut GUI, prop: &Prop) {
+        enable_ui!(
+            gui,
+            UIHandle::PropTexture,
+            prop.get_texture_name().to_owned()
+        );
+        enable_ui!(gui, UIHandle::PropScaleX, prop.inner.scale.x.to_string());
+        enable_ui!(gui, UIHandle::PropScaleY, prop.inner.scale.y.to_string());
+        enable_ui!(gui, UIHandle::PropZIndex, prop.inner.z_index.to_string());
+        enable_ui!(
+            gui,
+            UIHandle::PropRotation,
+            prop.inner.rotation.to_degrees().to_string()
+        );
+        enable_ui!(gui, UIHandle::PropFrame, prop.inner.frame.to_string());
+    }
+
+    fn add_prop(context: &GameContext, state: &mut GameState) {
+        const DEFAULT_PROP_NAME: &str = "filing_cabinet";
+        let position = context
+            .input
+            .mouse_pos_to_world(state.camera.projection(), state.camera.view());
+
+        let mut prop = Prop::from_name(DEFAULT_PROP_NAME).unwrap();
+        prop.inner.position = snap_to_grid(position, SCALE_LENGTH_RATIO / 2.0);
+        prop.inner.z_index = 3;
+        prop.inner.scale = Vec2::one() * SCALE_LENGTH_RATIO;
+
+        state.map.props.push(prop);
+    }
+
+    fn modify_prop(&mut self, context: &GameContext, state: &mut GameState) {
+        let Some(prop_index) = nearest_object(context, &state.camera, &state.map.props) else {
+            self.editing_object = None;
+            Self::hide_editing(&mut state.gui);
+            return;
+        };
+
+        let prop = &state.map.props[prop_index];
+
+        Self::show_prop_editing(&mut state.gui, prop);
+        self.editing_object = Some(prop_index);
+    }
+}
+
+// Tiles
+impl Director {
     fn bucket_tile(&self, context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
         let pos = context
             .input
@@ -341,7 +431,7 @@ impl Director {
         tile_manager.update_all_tile_render();
     }
 
-    fn modify_tile(&self, context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
+    fn brush_tile(&self, context: &GameContext, tile_manager: &mut TileManager, camera: &Camera) {
         let pos = context
             .input
             .mouse_pos_to_world(camera.projection(), camera.view());
@@ -376,40 +466,23 @@ impl Director {
 
         tile_manager.remove_mesh(major);
     }
-
-    fn handle_click(&mut self, context: &GameContext, state: &mut GameState) {
-        match self.mode {
-            DirectorMode::Brush => {
-                self.modify_tile(context, &mut state.map.tile_manager, &state.camera);
-            }
-            DirectorMode::Bucket => {
-                self.bucket_tile(context, &mut state.map.tile_manager, &state.camera);
-            }
-            DirectorMode::MeshRemove => {
-                Self::rm_tile(context, &mut state.map.tile_manager, &state.camera);
-            }
-            DirectorMode::MeshAdd => {
-                Self::add_tile(context, &mut state.map.tile_manager, &state.camera);
-            }
-            DirectorMode::LightAdd => {
-                self.add_light(context, state);
-            }
-            DirectorMode::LightRemove => {
-                self.rm_light(context, state);
-            }
-            DirectorMode::LightModify => {
-                self.modify_light(context, state);
-            }
-        }
-    }
 }
 
-impl Controller for Director {
-    fn update(&mut self, context: &GameContext, state: &mut GameState) {
-        let move_dir = context
-            .input
-            .key_direction_normalised(Key::A, Key::D, Key::S, Key::W);
+// General
+impl Director {
+    fn rm_obj_near_mouse(
+        context: &GameContext,
+        camera: &Camera,
+        objects: &mut Vec<impl Positional>,
+    ) {
+        let Some(index) = nearest_object(context, &camera, &objects) else {
+            return;
+        };
 
+        objects.swap_remove(index);
+    }
+
+    fn handle_input(&mut self, context: &GameContext, state: &mut GameState) {
         if context.input.key_pressed(Key::Minus) {
             self.brush_id = self.brush_id.saturating_sub(1);
             state.text_handler.set_text(
@@ -440,7 +513,7 @@ impl Controller for Director {
             self.handle_click(context, state);
         }
 
-        if context.input.key_pressed(Key::P) {
+        if context.input.key_pressed(Key::F) {
             state.flatlight = !state.flatlight;
         }
 
@@ -460,6 +533,8 @@ impl Controller for Director {
             }
             Some(modifiers) if modifiers.contains(Modifiers::Alt) => {
                 self.mode = DirectorMode::LightModify;
+                self.editing_object = None;
+                Self::hide_editing(&mut state.gui);
             }
             Some(modifiers) if modifiers.is_empty() => {
                 self.mode = DirectorMode::LightAdd;
@@ -467,19 +542,114 @@ impl Controller for Director {
             _ => (),
         }
 
+        match context.input.key_pressed_modifier(Key::P) {
+            Some(modifiers) if modifiers.contains(Modifiers::Shift) => {
+                self.mode = DirectorMode::PropRemove;
+            }
+            Some(modifiers) if modifiers.contains(Modifiers::Alt) => {
+                self.mode = DirectorMode::PropModify;
+                self.editing_object = None;
+                Self::hide_editing(&mut state.gui);
+            }
+            Some(modifiers) if modifiers.is_empty() => self.mode = DirectorMode::PropAdd,
+            _ => (),
+        }
+    }
+
+    fn move_director(&mut self, dir: Vec2, delta: f32) {
+        self.accelerate(dir, delta);
+        if dir != Vec2::zero() {
+            let move_dir = dir * self.current_speed * delta;
+
+            self.position += move_dir;
+        }
+    }
+
+    fn handle_click(&mut self, context: &GameContext, state: &mut GameState) {
+        match self.mode {
+            DirectorMode::Brush => {
+                self.brush_tile(context, &mut state.map.tile_manager, &state.camera);
+            }
+            DirectorMode::Bucket => {
+                self.bucket_tile(context, &mut state.map.tile_manager, &state.camera);
+            }
+            DirectorMode::MeshRemove => {
+                Self::rm_tile(context, &mut state.map.tile_manager, &state.camera);
+            }
+            DirectorMode::MeshAdd => {
+                Self::add_tile(context, &mut state.map.tile_manager, &state.camera);
+            }
+            DirectorMode::LightAdd => {
+                self.add_light(context, state);
+            }
+            DirectorMode::LightRemove => {
+                Self::rm_obj_near_mouse(context, &state.camera, &mut state.map.lights);
+                self.light_added = true;
+                state.map.update_lighting(true);
+            }
+            DirectorMode::LightModify => {
+                self.modify_light(context, state);
+            }
+            DirectorMode::PropAdd => {
+                Self::add_prop(context, state);
+            }
+            DirectorMode::PropRemove => {
+                Self::rm_obj_near_mouse(context, &state.camera, &mut state.map.props);
+            }
+            DirectorMode::PropModify => {
+                self.modify_prop(context, state);
+            }
+        }
+    }
+
+    fn hide_editing(gui: &mut GUI) {
+        macro_rules! disable_ui {
+            ($handle:expr) => {
+                let ui = gui.get_as_mut::<Textbox>(&$handle).unwrap();
+                ui.enable(false);
+                ui.set_visibility(false);
+            };
+        }
+
+        disable_ui!(UIHandle::LightRed);
+        disable_ui!(UIHandle::LightGreen);
+        disable_ui!(UIHandle::LightBlue);
+        disable_ui!(UIHandle::LightRange);
+        disable_ui!(UIHandle::LightIntensity);
+
+        disable_ui!(UIHandle::PropTexture);
+        disable_ui!(UIHandle::PropScaleX);
+        disable_ui!(UIHandle::PropScaleY);
+        disable_ui!(UIHandle::PropRotation);
+        disable_ui!(UIHandle::PropZIndex);
+        disable_ui!(UIHandle::PropFrame);
+    }
+}
+
+impl Controller for Director {
+    fn update(&mut self, context: &GameContext, state: &mut GameState) {
+        let move_dir = context
+            .input
+            .key_direction_normalised(Key::A, Key::D, Key::S, Key::W);
+
+        self.handle_input(context, state);
         state
             .text_handler
             .set_text(&TextHandle::DirectorMode, &format!("Mode: {}", self.mode));
 
         if self.light_added {
-            self.update_lights(context, state);
+            self.update_lights(state);
             self.light_added = false;
         }
 
-        if self.mode == DirectorMode::LightModify {
-            self.light_field_end(state);
-        } else {
-            Self::hide_light_editing(&mut state.gui);
+        match self.mode {
+            DirectorMode::LightModify => {
+                self.light_field_end(state);
+            }
+            DirectorMode::PropModify => {
+                self.prop_field_end(state);
+            }
+            _ => (),
         }
 
         self.move_director(move_dir, context.delta as f32);

@@ -112,12 +112,15 @@ The map editor is an alternative gamemode bundled with the game using the `--edi
 - `-` and `+` - increment and decrement brush id,
 - `B` - tile Brush,
   - shift for bucket tool
-- `P` - Preview Lights
+- `F` - Preview Lights
 - `T` - Add Tile Mesh
   - shift to remove
 - `L` - Add Light
   - shift to remove
   - alt to modify range, color and intensity
+- `P` - Add prop
+  - shift to remove
+  - alt to modify sprite, scale and frame
 
 ## Format
 
@@ -130,8 +133,7 @@ This map file is in the `xml` file format. An example of the format:
   <!--all the tiles in the map.
   x and y is the 2D position of the tile-->
   <tiles>
-    <li x="0" y="0">
-      <tdata>
+    <li x="0" y="0"> <tdata>
         <!--binary data for tiles in unsigned 16 bit big endian hexdecimal like this-->
         0001000100010001000100010001000100010002000100010001000100010001000100010001000200010001000100010001000100010001000100020001000100010001000100010001000100010002000100010001000100010001000100010001000200010001000100010001000100010001000100020001000100010001000100010001000100010002000100010001000100010001000100010001000200010001000100010001000100010001000100020002000200020002000200020002000200020002
       </tdata>
@@ -163,5 +165,17 @@ This map file is in the `xml` file format. An example of the format:
       <intensity>0.5</intensity>
     </light>
   </lights>
+
+  <!--Decorative sprites-->
+  <props>
+    <prop x="0" y="0" z="1">
+      <!--Rotation in radians-->
+      <rotation>0</rotation>
+      <scale-x>0.2</scale-x>
+      <scale-y>0.2</scale-y>
+      <texture>filing_cabinet</texture>
+      <frame>2</frame>
+    </prop>
+  </props>
 </map>
 ```

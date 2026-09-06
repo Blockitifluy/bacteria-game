@@ -27,6 +27,19 @@ pub enum UIHandle {
     /// Light Intensity
     LightIntensity,
 
+    /// Prop Texture
+    PropTexture,
+    /// Prop Scale X
+    PropScaleX,
+    /// Prop Scale Y
+    PropScaleY,
+    /// Prop Rotation
+    PropRotation,
+    /// Prop Z-Index
+    PropZIndex,
+    /// Prop Frame
+    PropFrame,
+
     /// Other type of UI.
     Other(Arc<str>),
 }

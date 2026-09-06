@@ -10,7 +10,7 @@ use crate::{
         drawable::{Drawable, Mesh},
         texture::Texture,
     },
-    map,
+    map::{self, Prop},
 };
 
 /// Trait used for getting the directional values of a rotation.
@@ -28,6 +28,14 @@ pub trait Directional {
     fn left(&self) -> Vec2 {
         -self.right()
     }
+}
+
+/// 2D position for [`self`].
+pub trait Positional {
+    /// Gets the position.
+    fn position(&self) -> Vec2;
+    /// Sets the position to `pos`.
+    fn set_position(&mut self, pos: Vec2);
 }
 
 /// A special texture used for [`Sprite`]s.
@@ -178,5 +186,21 @@ impl Drawable for Sprite {
             gl::BindVertexArray(self.mesh.vao);
             gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, ptr::null());
         }
+    }
+}
+
+impl Positional for Sprite {
+    fn position(&self) -> Vec2 {
+        self.position
+    }
+
+    fn set_position(&mut self, pos: Vec2) {
+        self.position = pos;
+    }
+}
+
+impl From<Prop> for Sprite {
+    fn from(value: Prop) -> Self {
+        value.inner
     }
 }
