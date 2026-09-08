@@ -15,6 +15,16 @@ Returns a [`HashMap`], with the keys `&str` and values [`Texture`]."
     )
 }
 
+fn filp_based_on_name(file_name: Option<&OsStr>) -> bool {
+    const DONT_FILP: [&str; 2] = ["ship_atlas.png", "ship_atlas_transparency.png"];
+
+    let Some(file_name) = file_name.and_then(|x| x.to_str()) else {
+        return false;
+    };
+
+    DONT_FILP.iter().any(|x| *x == file_name)
+}
+
 fn gen_texture_pair(path: &PathBuf) -> proc_macro2::TokenStream {
     let name = path
         .file_stem()
@@ -26,11 +36,7 @@ fn gen_texture_pair(path: &PathBuf) -> proc_macro2::TokenStream {
     let mut f = fs::File::open(path).expect("couldn't open file");
     f.read_to_end(&mut b).expect("couldn't read file");
 
-    let flip = if path.file_name() == Some(OsStr::new("ship_atlas.png")) {
-        LitBool::new(true, Span2::call_site())
-    } else {
-        LitBool::new(false, Span2::call_site())
-    };
+    let flip = LitBool::new(filp_based_on_name(path.file_name()), Span2::call_site());
 
     let byte_lit: LitByteStr = LitByteStr::new(&b, Span2::call_site());
 

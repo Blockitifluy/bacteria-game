@@ -475,7 +475,7 @@ impl Director {
         camera: &Camera,
         objects: &mut Vec<impl Positional>,
     ) {
-        let Some(index) = nearest_object(context, &camera, &objects) else {
+        let Some(index) = nearest_object(context, camera, objects) else {
             return;
         };
 
@@ -699,9 +699,9 @@ impl HealthController for Director {
 }
 
 impl Drawable for Director {
-    fn draw(&self, shader: &crate::graphics::Shader, (): ()) {
+    fn draw(&self, (): ()) {
         for light in &self.lights_debugs {
-            light.draw(shader, ());
+            light.draw(());
         }
     }
 }

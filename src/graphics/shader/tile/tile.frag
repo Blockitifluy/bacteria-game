@@ -1,14 +1,19 @@
 #version 330 core
+// layout(location = 0) out vec3 gPosition;
+// layout(location = 1) out float gTransparency;
+// layout(location = 2) out vec3 gColor;
+
 out vec4 FragColor;
 
 uniform sampler2D atlas;
-uniform sampler2D lighting;
+uniform sampler2D transparency;
 uniform isamplerBuffer tilemap;
 uniform bool flat_light;
 
 uniform int tile_length;
 
 in vec2 coord;
+in vec3 frag_pos;
 
 const int MAP_SIZE = 32;
 
@@ -57,11 +62,8 @@ void main()
 
   vec4 atlas_sample = texture(atlas, uv);
 
-  if (flat_light) {
-    FragColor = atlas_sample;
-  } else {
-    vec4 light = texture(lighting, coord);
-
-    FragColor = atlas_sample * light;
-  }
+  FragColor = atlas_sample;
+  // gPosition = frag_pos;
+  // gColor = atlas_sample.xyz;
+  // gTransparency = texture(transparency, uv).r;
 }

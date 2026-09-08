@@ -1,6 +1,6 @@
 //! A UI image.TextButton
 use crate::{
-    graphics::{Drawable, Shader, Texture, drawable::Mesh},
+    graphics::{Drawable, Texture, drawable::Mesh, shader::ui_shader},
     ui::{Texture as UITexture, Transform, UDim2, Visibility, button::ImageButtonBuilder},
 };
 use std::{ptr, sync::Arc};
@@ -39,12 +39,14 @@ impl Visibility for Image {
 }
 
 impl Drawable<Vec2> for Image {
-    fn draw(&self, shader: &Shader, screen_size: Vec2) {
+    fn draw(&self, screen_size: Vec2) {
         if !self.visable() {
             return;
         }
-        shader.use_prog();
-        shader.set_uniform(c"z_index", &self.z_index);
+        let ui_shader = ui_shader();
+
+        ui_shader.use_prog();
+        ui_shader.set_uniform(c"z_index", &self.z_index);
 
         let abs_size = self.absolute_size(screen_size);
         let abs_pos = self.absolute_position(screen_size);
@@ -193,19 +195,15 @@ impl ImageBuilder {
     /// The [`Image`], returns [`None`] when `texture` isn't set.
     #[must_use]
     pub fn build(&self) -> Option<Image> {
-        self.texture.as_ref().map(|texture| {
-            
+        self.texture.as_ref().map(|texture| Image {
+            position: self.position,
+            size: self.size,
+            texture: texture.clone(),
+            z_index: self.z_index,
+            anchor_point: self.anchor_point,
+            visible: true,
 
-            Image {
-                position: self.position,
-                size: self.size,
-                texture: texture.clone(),
-                z_index: self.z_index,
-                anchor_point: self.anchor_point,
-                visible: true,
-
-                mesh: Mesh::create_ui(),
-            }
+            mesh: Mesh::create_ui(),
         })
     }
 

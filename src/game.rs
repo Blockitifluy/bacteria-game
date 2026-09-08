@@ -18,13 +18,7 @@ use ultraviolet::Vec2;
 use crate::{
     Args, Camera,
     controller::{Controller, ControllerID},
-    graphics::{
-        Shader,
-        shader::{
-            compile_sprite_shader, compile_text_shader, compile_tilemap_shader, compile_ui_shader,
-        },
-        text::{FontMap, TextHandler},
-    },
+    graphics::text::{FontMap, TextHandler},
     input::InputManager,
     map,
     ui::{
@@ -330,47 +324,5 @@ impl GameStateBuilder {
             text_handler: TextHandler::new(font_map),
             for_deletion: Vec::default(),
         }
-    }
-}
-
-/// Shader programs used for the game.
-pub struct GameShader {
-    /// Shader used to draw sprites.
-    pub sprite: Shader,
-    /// Shader used to draw tilemaps.
-    pub tilemap: Shader,
-    /// Shader used to draw text.
-    pub text: Shader,
-    /// Shader used to draw user interfaces.
-    pub ui: Shader,
-}
-
-impl GameShader {
-    /// Creates a new shader.
-    /// # Errors
-    /// GLSL compile error
-    /// # Returns
-    /// `self`
-    pub fn new() -> Result<Self, String> {
-        println!("compiling shaders");
-        println!("\n sprite shader:");
-        let sprite = compile_sprite_shader()?;
-
-        // Tilemap
-        println!("\n tilemap shader:");
-        let tilemap = compile_tilemap_shader()?;
-
-        println!("\n text shader:");
-        let text = compile_text_shader()?;
-
-        println!("\n ui shader:");
-        let ui = compile_ui_shader()?;
-
-        Ok(Self {
-            sprite,
-            tilemap,
-            text,
-            ui,
-        })
     }
 }

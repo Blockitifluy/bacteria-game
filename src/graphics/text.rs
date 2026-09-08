@@ -7,7 +7,7 @@ use std::{
 use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2, Vec4};
 
-use crate::graphics::{Drawable, Shader, Texture, drawable::Mesh};
+use crate::graphics::{Drawable, Texture, drawable::Mesh, shader::text_shader};
 
 /// A character glyph
 #[derive(Debug)]
@@ -184,16 +184,10 @@ impl Text {
 /// - `prop`: the propetries of text,
 /// - `font_map`,
 /// - `mesh`: the mesh of the text
-pub fn render_text(
-    shader: &Shader,
-    text: &str,
-    pos: Vec2,
-    prop: &TextProp,
-    font_map: &FontMap,
-    mesh: &Mesh,
-) {
-    shader.use_prog();
-    shader.set_uniform(c"text_color", &prop.color);
+pub fn render_text(text: &str, pos: Vec2, prop: &TextProp, font_map: &FontMap, mesh: &Mesh) {
+    let text_shader = text_shader();
+    text_shader.use_prog();
+    text_shader.set_uniform(c"text_color", &prop.color);
 
     let mut x = pos.x;
     unsafe {
@@ -358,11 +352,9 @@ impl TextHandler {
 }
 
 impl Drawable for TextHandler {
-    fn draw(&self, shader: &Shader, (): ()) {
-        shader.use_prog();
+    fn draw(&self, (): ()) {
         for text in self.texts.values() {
             render_text(
-                shader,
                 &text.text,
                 text.pos,
                 &text.text_prop,

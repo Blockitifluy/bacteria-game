@@ -4,7 +4,7 @@ use std::{collections::HashMap, sync::OnceLock};
 use ultraviolet::Vec2;
 
 use crate::{
-    graphics::{Drawable, Shader, texture::get_texture_none},
+    graphics::{Drawable, texture::get_texture_none},
     sprite::{Directional, Positional, Sprite, SpriteTexture},
 };
 
@@ -117,8 +117,8 @@ impl Positional for Prop {
 }
 
 impl Drawable for Prop {
-    fn draw(&self, shader: &Shader, p: ()) {
-        self.inner.draw(shader, p);
+    fn draw(&self, (): ()) {
+        self.inner.draw(());
     }
 }
 

@@ -7,7 +7,7 @@ use ultraviolet::Vec2;
 
 use crate::{
     game::GameContext,
-    graphics::{Drawable, Shader},
+    graphics::Drawable,
     ui::UIType,
 };
 
@@ -179,10 +179,10 @@ impl GUI {
     }
 }
 
-impl Drawable<(&GameContext, &Shader)> for GUI {
-    fn draw(&self, shader: &Shader, (game_context, text_shader): (&GameContext, &Shader)) {
+impl Drawable<&GameContext> for GUI {
+    fn draw(&self, game_context: &GameContext) {
         for ui in self.interfaces.values() {
-            ui.draw(shader, (game_context, text_shader));
+            ui.draw(game_context);
         }
     }
 }

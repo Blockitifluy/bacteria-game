@@ -12,9 +12,12 @@ layout(std140) uniform Camera {
 };
 
 out vec2 coord;
+out vec3 frag_pos;
 
 void main()
 {
+  vec4 pos = proj * view * vec4(aPosition + vec2(grid_pos) * scale, 0.0, 1.0);
   coord = aCoord;
-  gl_Position = proj * view * vec4(aPosition + vec2(grid_pos) * scale, 0.0, 1.0);
+  frag_pos = pos.xyz;
+  gl_Position = pos;
 }

@@ -5,7 +5,7 @@ use ultraviolet::{IVec2, Vec2};
 
 use crate::{
     controller::ControllerID,
-    graphics::{Drawable, Shader},
+    graphics::Drawable,
     light::Light,
     map::Prop,
     tile::{
@@ -85,11 +85,11 @@ impl self::Map {
     }
 }
 
-impl Drawable<&Shader> for self::Map {
-    fn draw(&self, shader: &Shader, sprite_shader: &Shader) {
-        self.tile_manager.draw(shader, ());
+impl Drawable for self::Map {
+    fn draw(&self, (): ()) {
+        self.tile_manager.draw(());
         for prop in &self.props {
-            prop.draw(sprite_shader, ());
+            prop.draw(());
         }
     }
 }

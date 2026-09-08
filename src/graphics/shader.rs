@@ -2,6 +2,7 @@
 use std::{
     ffi::{CStr, CString},
     ptr,
+    sync::OnceLock,
 };
 
 use gl::types;
@@ -17,7 +18,7 @@ use crate::tile::{atlas::TILEMESH_LENGTH, mesh::TILEMESH_SCALE};
 /// Returns errors about compiling GLSL shaders.
 /// # Returns
 /// The compiled shader program
-pub fn compile_sprite_shader() -> Result<Shader, String> {
+fn compile_sprite_shader() -> Result<Shader, String> {
     let frag_source = CString::new(include_str!("shader/sprite/sprite.frag"))
         .expect("sprite frag shader failed to compile");
     let vert_source = CString::new(include_str!("shader/sprite/sprite.vert"))
@@ -37,7 +38,7 @@ pub fn compile_sprite_shader() -> Result<Shader, String> {
 /// Returns errors about compiling GLSL shaders.
 /// # Returns
 /// The compiled shader program
-pub fn compile_tilemap_shader() -> Result<Shader, String> {
+fn compile_tilemap_shader() -> Result<Shader, String> {
     let frag_source = CString::new(include_str!("shader/tile/tile.frag"))
         .expect("tile frag shader failed to compile");
     let vert_source = CString::new(include_str!("shader/tile/tile.vert"))
@@ -46,8 +47,8 @@ pub fn compile_tilemap_shader() -> Result<Shader, String> {
     let shader = Shader::new(&frag_source, &vert_source)?;
     shader.use_prog();
     shader.set_uniform(c"atlas", &0);
-    shader.set_uniform(c"tilemap", &1);
-    shader.set_uniform(c"lighting", &2);
+    shader.set_uniform(c"transparency", &1);
+    shader.set_uniform(c"tilemap", &2);
     shader.set_uniform(c"tile_length", &TILEMESH_LENGTH);
     shader.set_uniform(c"scale", &TILEMESH_SCALE);
     shader.set_uniform(c"flat_light", &false);
@@ -62,7 +63,7 @@ pub fn compile_tilemap_shader() -> Result<Shader, String> {
 /// Returns errors about compiling GLSL shaders.
 /// # Returns
 /// The compiled shader program
-pub fn compile_text_shader() -> Result<Shader, String> {
+fn compile_text_shader() -> Result<Shader, String> {
     let frag_source = CString::new(include_str!("shader/text/text.frag"))
         .expect("text frag shader failed to compile");
     let vert_source = CString::new(include_str!("shader/text/text.vert"))
@@ -82,7 +83,7 @@ pub fn compile_text_shader() -> Result<Shader, String> {
 /// Returns errors about compiling GLSL shaders.
 /// # Returns
 /// The compiled shader program
-pub fn compile_ui_shader() -> Result<Shader, String> {
+fn compile_ui_shader() -> Result<Shader, String> {
     let frag_source =
         CString::new(include_str!("shader/ui/ui.frag")).expect("ui frag shader failed to compile");
     let vert_source =
@@ -96,6 +97,7 @@ pub fn compile_ui_shader() -> Result<Shader, String> {
 }
 
 /// A shader; A program used to draw pixels from a mesh.
+#[derive(Debug)]
 pub struct Shader(pub u32);
 
 impl Shader {
@@ -304,4 +306,72 @@ impl ShaderUniform for Rgb<f32> {
             gl::Uniform3f(location, self.red(), self.green(), self.blue());
         }
     }
+}
+
+/// Shader programs used for the game.
+pub struct Shaders {
+    /// Shader used to draw sprites.
+    pub sprite: Shader,
+    /// Shader used to draw tilemaps.
+    pub tilemap: Shader,
+    /// Shader used to draw text.
+    pub text: Shader,
+    /// Shader used to draw user interfaces.
+    pub ui: Shader,
+}
+
+impl Shaders {
+    /// Creates a new shader.
+    /// # Errors
+    /// GLSL compile error
+    /// # Returns
+    /// `self`
+    fn new() -> Result<Self, String> {
+        println!("compiling shaders");
+        println!("\n sprite shader:");
+        let sprite = compile_sprite_shader()?;
+
+        // Tilemap
+        println!("\n tilemap shader:");
+        let tilemap = compile_tilemap_shader()?;
+
+        println!("\n text shader:");
+        let text = compile_text_shader()?;
+
+        println!("\n ui shader:");
+        let ui = compile_ui_shader()?;
+
+        Ok(Self {
+            sprite,
+            tilemap,
+            text,
+            ui,
+        })
+    }
+}
+
+pub fn get_shaders() -> &'static Shaders {
+    static SHADERS: OnceLock<Shaders> = OnceLock::new();
+
+    SHADERS.get_or_init(|| Shaders::new().unwrap())
+}
+
+#[must_use]
+pub fn sprite_shader() -> &'static Shader {
+    &get_shaders().sprite
+}
+
+#[must_use]
+pub fn tilemap_shader() -> &'static Shader {
+    &get_shaders().tilemap
+}
+
+#[must_use]
+pub fn text_shader() -> &'static Shader {
+    &get_shaders().text
+}
+
+#[must_use]
+pub fn ui_shader() -> &'static Shader {
+    &get_shaders().ui
 }

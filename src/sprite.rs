@@ -6,8 +6,8 @@ use ultraviolet::{Mat4, Vec2, Vec3};
 
 use crate::{
     graphics::{
-        Shader,
         drawable::{Drawable, Mesh},
+        shader::sprite_shader,
         texture::Texture,
     },
     map::{self, Prop},
@@ -166,18 +166,20 @@ impl Directional for Sprite {
 }
 
 impl Drawable for Sprite {
-    fn draw(&self, shader: &Shader, (): ()) {
-        shader.use_prog();
-        shader.set_uniform(c"z_index", &self.z_index);
+    fn draw(&self, (): ()) {
+        let sprite_shader = sprite_shader();
+
+        sprite_shader.use_prog();
+        sprite_shader.set_uniform(c"z_index", &self.z_index);
 
         let scale = Vec3::new(self.scale.x, self.scale.y, 1.0);
         let transformation = Mat4::from_translation(self.position.xyz())
             * Mat4::from_rotation_z(self.rotation)
             * Mat4::from_nonuniform_scale(scale);
-        shader.set_uniform(c"model", &transformation);
-        shader.set_uniform(c"light_color", &self.light_color);
-        shader.set_uniform(c"frame.width", &self.texture.frame_width);
-        shader.set_uniform(c"frame.current", &self.frame);
+        sprite_shader.set_uniform(c"model", &transformation);
+        sprite_shader.set_uniform(c"light_color", &self.light_color);
+        sprite_shader.set_uniform(c"frame.width", &self.texture.frame_width);
+        sprite_shader.set_uniform(c"frame.current", &self.frame);
 
         unsafe {
             gl::ActiveTexture(gl::TEXTURE0);

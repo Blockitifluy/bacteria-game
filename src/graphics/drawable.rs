@@ -3,7 +3,6 @@
 //! In addition, has utility functions to create a VAO for a quad [`create_quad_vao`].
 use std::{mem::offset_of, ptr};
 
-use crate::graphics::Shader;
 use ultraviolet::{Vec2, Vec4};
 
 /// Vertices of a square mesh.
@@ -244,5 +243,5 @@ pub trait Drawable<P = ()> {
     /// Draws `self` using the provided [`Shader`].
     /// # Parameters
     /// - `shader`: the shader program
-    fn draw(&self, shader: &Shader, p: P);
+    fn draw(&self, p: P);
 }

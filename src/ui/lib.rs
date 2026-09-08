@@ -4,7 +4,7 @@ use ultraviolet::Vec2;
 
 use crate::{
     game::GameContext,
-    graphics::{Drawable, Shader, texture},
+    graphics::{Drawable, texture},
     hitbox::Hitbox,
     ui::{ImageButton, TextButton, Textbox, UDim2, button::Button, image::Image, label::Label},
 };
@@ -293,23 +293,23 @@ impl UIType {
     }
 }
 
-impl Drawable<(&GameContext, &Shader)> for UIType {
-    fn draw(&self, shader: &Shader, (game_context, text_shader): (&GameContext, &Shader)) {
+impl Drawable<&GameContext> for UIType {
+    fn draw(&self, game_context: &GameContext) {
         match self {
             Self::Label(l) => {
-                l.draw(shader, (game_context, text_shader));
+                l.draw(game_context);
             }
             Self::Image(i) => {
-                i.draw(shader, game_context.input.window_size);
+                i.draw(game_context.input.window_size);
             }
             Self::TextButton(t) => {
-                t.draw(shader, (game_context, text_shader));
+                t.draw(game_context);
             }
             Self::ImageButton(i) => {
-                i.draw(shader, game_context.input.window_size);
+                i.draw(game_context.input.window_size);
             }
             Self::Textbox(t) => {
-                t.draw(shader, (game_context, text_shader));
+                t.draw(game_context);
             }
         }
     }

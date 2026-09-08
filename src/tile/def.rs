@@ -75,12 +75,12 @@ macro_rules! add_defs {
         /// # Returns
         /// The atlas texture
         #[must_use]
-        pub fn load_atlas(atlas_texture: Arc<Texture>) -> Atlas {
+        pub fn load_atlas(atlas_texture: Arc<Texture>, transparency: Arc<Texture>) -> Atlas {
             let defs = HashMap::from([
                 $(($key, TileDef { atlas_index: $id, name: stringify!($name), $($prop: $value,)* ..Default::default() }),)*
             ]);
 
-            Atlas::new(atlas_texture, defs)
+            Atlas::new(atlas_texture, transparency, defs)
         }
 
         $(

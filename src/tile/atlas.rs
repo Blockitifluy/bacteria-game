@@ -29,6 +29,7 @@ pub const TILEMESH_AREA: i32 = TILEMESH_LENGTH * TILEMESH_LENGTH;
 pub struct Atlas {
     /// The texture
     pub texture: Arc<Texture>,
+    pub transparency_texture: Arc<Texture>,
     /// The definitions to all tiles.
     pub defs: DefMap,
 }
@@ -42,8 +43,16 @@ impl Atlas {
     /// # Returns
     /// `Self`
     #[must_use]
-    pub const fn new(texture: Arc<Texture>, defs: DefMap) -> Self {
-        Self { texture, defs }
+    pub const fn new(
+        texture: Arc<Texture>,
+        transparency_texture: Arc<Texture>,
+        defs: DefMap,
+    ) -> Self {
+        Self {
+            texture,
+            transparency_texture,
+            defs,
+        }
     }
 
     /// Gets the pixel dimensions of a tile.

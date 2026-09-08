@@ -14,7 +14,7 @@ pub struct UDim {
     /// UI scaled on the viewport. A value usually between [0,1].
     pub scale: f32,
     /// The pixels offset.
-    pub offset: i32,
+    pub offset: f32,
 }
 
 impl UDim {
@@ -25,7 +25,7 @@ impl UDim {
     /// # Returns
     /// `self`
     #[must_use]
-    pub const fn new(scale: f32, offset: i32) -> Self {
+    pub const fn new(scale: f32, offset: f32) -> Self {
         Self { scale, offset }
     }
 
@@ -36,7 +36,7 @@ impl UDim {
     /// `self`
     #[must_use]
     pub const fn from_scale(scale: f32) -> Self {
-        Self { scale, offset: 0 }
+        Self { scale, offset: 0.0 }
     }
 
     /// Creates a new [`UDim`] with an `offset`.
@@ -45,20 +45,20 @@ impl UDim {
     /// # Returns
     /// `self`
     #[must_use]
-    pub const fn from_offset(offset: i32) -> Self {
+    pub const fn from_offset(offset: f32) -> Self {
         Self { scale: 0.0, offset }
     }
 
     /// `self` scaled on the screen.
     #[must_use]
     pub const fn absolute_axis(&self, screen_axis: f32) -> f32 {
-        screen_axis * self.scale + self.offset as f32
+        screen_axis * self.scale + self.offset
     }
 
     /// `self` scaled on the viewport.
     #[must_use]
     pub const fn absolute_axis_viewport(&self, screen_axis: f32) -> f32 {
-        self.scale + self.offset as f32 / screen_axis
+        self.scale + self.offset / screen_axis
     }
 }
 
@@ -120,7 +120,7 @@ impl UDim2 {
     /// # Returns
     /// `self`
     #[must_use]
-    pub const fn new(x_scale: f32, x_offset: i32, y_scale: f32, y_offset: i32) -> Self {
+    pub const fn new(x_scale: f32, x_offset: f32, y_scale: f32, y_offset: f32) -> Self {
         Self {
             x: UDim::new(x_scale, x_offset),
             y: UDim::new(y_scale, y_offset),
@@ -148,7 +148,7 @@ impl UDim2 {
     /// # Returns
     /// `self`
     #[must_use]
-    pub const fn from_offset(x: i32, y: i32) -> Self {
+    pub const fn from_offset(x: f32, y: f32) -> Self {
         Self {
             x: UDim::from_offset(x),
             y: UDim::from_offset(y),

@@ -7,7 +7,7 @@ use ultraviolet::Vec2;
 use crate::{
     game::GameContext,
     graphics::{
-        self, Drawable, Shader,
+        self, Drawable,
         drawable::Mesh,
         text::{TextProp, render_text},
     },
@@ -95,18 +95,17 @@ impl Texture for Textbox {
     }
 }
 
-impl Drawable<(&GameContext, &Shader)> for Textbox {
-    fn draw(&self, shader: &Shader, (game_context, text_shader): (&GameContext, &Shader)) {
+impl Drawable<&GameContext> for Textbox {
+    fn draw(&self, game_context: &GameContext) {
         if !self.visable() {
             return;
         }
-        self.frame.draw(shader, game_context.input.window_size);
+        self.frame.draw(game_context.input.window_size);
 
         let pos: Vec2 = self.absolute_position(game_context.input.window_size);
         let display_text = self.get_displayed_text();
 
         render_text(
-            text_shader,
             display_text,
             pos,
             &self.text_prop,
@@ -251,7 +250,6 @@ impl TextboxBuilder {
                 mesh: Mesh::create_ui(),
             };
 
-            
             Textbox {
                 frame,
                 placeholder_text: self.placeholder_text.clone(),

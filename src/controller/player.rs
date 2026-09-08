@@ -176,7 +176,7 @@ impl HealthController for PlayerController {
 }
 
 impl Drawable for PlayerController {
-    fn draw(&self, shader: &crate::graphics::Shader, (): ()) {
-        self.sprite.draw(shader, ());
+    fn draw(&self, (): ()) {
+        self.sprite.draw(());
     }
 }

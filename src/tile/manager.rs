@@ -11,7 +11,7 @@ use smallvec::SmallVec;
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
-    graphics::{Drawable, drawable::Mesh},
+    graphics::{Drawable, drawable::Mesh, shader::tilemap_shader},
     hitbox::Hitbox,
     light::Light,
     raycast::{Ray, raycast_does_hit_tile},
@@ -599,22 +599,24 @@ impl TileManager {
 }
 
 impl Drawable for TileManager {
-    fn draw(&self, shader: &crate::graphics::Shader, (): ()) {
-        shader.use_prog();
+    fn draw(&self, (): ()) {
+        let tilemap_shader = tilemap_shader();
+        tilemap_shader.use_prog();
 
         unsafe {
             // Atlas Texture
             gl::ActiveTexture(gl::TEXTURE0);
             gl::BindTexture(gl::TEXTURE_2D, self.atlas.texture.0);
+            // Transparency Texture
+            gl::ActiveTexture(gl::TEXTURE1);
+            gl::BindTexture(gl::TEXTURE_2D, self.atlas.transparency_texture.0);
 
             gl::BindVertexArray(self.tile_mesh.vao);
             for tile in self.tiles.values() {
-                gl::ActiveTexture(gl::TEXTURE1);
-                gl::BindTexture(gl::TEXTURE_BUFFER, tile.tile_texture);
                 gl::ActiveTexture(gl::TEXTURE2);
-                gl::BindTexture(gl::TEXTURE_2D, tile.light_texture);
+                gl::BindTexture(gl::TEXTURE_BUFFER, tile.tile_texture);
 
-                shader.set_uniform(c"grid_pos", &tile.position);
+                tilemap_shader.set_uniform(c"grid_pos", &tile.position);
 
                 gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, ptr::null());
             }

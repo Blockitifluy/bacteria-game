@@ -7,7 +7,7 @@ use ultraviolet::Vec2;
 use crate::{
     game::GameContext,
     graphics::{
-        Drawable, Shader, Texture,
+        Drawable, Texture,
         drawable::Mesh,
         text::{TextProp, render_text},
     },
@@ -48,17 +48,17 @@ impl Visibility for Label {
     }
 }
 
-impl Drawable<(&GameContext, &Shader)> for Label {
-    fn draw(&self, shader: &Shader, (game_context, text_shader): (&GameContext, &Shader)) {
+impl Drawable<&GameContext> for Label {
+    fn draw(&self, game_context: &GameContext) {
         if !self.visable() {
             return;
         }
-        self.frame.draw(shader, game_context.input.window_size);
+
+        self.frame.draw(game_context.input.window_size);
 
         let pos: Vec2 = self.absolute_position(game_context.input.window_size);
 
         render_text(
-            text_shader,
             &self.text,
             pos,
             &self.text_prop,
@@ -237,7 +237,6 @@ impl LabelBuilder {
                 mesh: Mesh::create_ui(),
             };
 
-            
             Label {
                 frame,
                 text: self.text.clone(),

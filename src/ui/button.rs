@@ -5,7 +5,7 @@ use ultraviolet::Vec2;
 
 use crate::{
     game::GameContext,
-    graphics::{Drawable, Shader},
+    graphics::Drawable,
     ui::{
         Image, Interact, Label, Text, Texture, Transform, Visibility, image::ImageBuilder,
         label::LabelBuilder,
@@ -72,12 +72,12 @@ impl Texture for TextButton {
     }
 }
 
-impl Drawable<(&GameContext, &Shader)> for TextButton {
-    fn draw(&self, shader: &Shader, p: (&GameContext, &Shader)) {
+impl Drawable<&GameContext> for TextButton {
+    fn draw(&self, context: &GameContext) {
         if !self.visable() {
             return;
         }
-        self.label.draw(shader, p);
+        self.label.draw(context);
     }
 }
 
@@ -194,11 +194,11 @@ impl Texture for ImageButton {
 }
 
 impl Drawable<Vec2> for ImageButton {
-    fn draw(&self, shader: &Shader, window_size: Vec2) {
+    fn draw(&self, window_size: Vec2) {
         if !self.visable() {
             return;
         }
-        self.image.draw(shader, window_size);
+        self.image.draw(window_size);
     }
 }
 
