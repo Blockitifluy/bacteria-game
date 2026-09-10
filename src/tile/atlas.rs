@@ -29,6 +29,7 @@ pub const TILEMESH_AREA: i32 = TILEMESH_LENGTH * TILEMESH_LENGTH;
 pub struct Atlas {
     /// The texture
     pub texture: Arc<Texture>,
+    /// The transparency texture
     pub transparency_texture: Arc<Texture>,
     /// The definitions to all tiles.
     pub defs: DefMap,

@@ -19,6 +19,7 @@ fn filp_based_on_name(file_name: Option<&OsStr>) -> bool {
     const DONT_FILP: [&str; 2] = ["ship_atlas.png", "ship_atlas_transparency.png"];
 
     let Some(file_name) = file_name.and_then(|x| x.to_str()) else {
+        eprintln!("no name");
         return false;
     };
 

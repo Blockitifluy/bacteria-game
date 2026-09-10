@@ -88,8 +88,9 @@ impl self::Map {
 impl Drawable for self::Map {
     fn draw(&self, (): ()) {
         self.tile_manager.draw(());
-        for prop in &self.props {
-            prop.draw(());
-        }
+        // TODO: Re-enable
+        // for prop in &self.props {
+        //     prop.draw(());
+        // }
     }
 }

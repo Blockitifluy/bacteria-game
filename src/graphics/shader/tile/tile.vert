@@ -16,8 +16,8 @@ out vec3 frag_pos;
 
 void main()
 {
-  vec4 pos = proj * view * vec4(aPosition + vec2(grid_pos) * scale, 0.0, 1.0);
+  vec4 world_pos = vec4(aPosition + vec2(grid_pos) * scale, 0.0, 1.0);
   coord = aCoord;
-  frag_pos = pos.xyz;
-  gl_Position = pos;
+  frag_pos = world_pos.xyz;
+  gl_Position = proj * view * world_pos;
 }

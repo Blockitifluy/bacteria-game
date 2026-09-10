@@ -27,6 +27,7 @@ use std::{
     error::Error,
     fs,
     io::{Cursor, Write},
+    ptr,
     sync::Arc,
 };
 
@@ -41,6 +42,7 @@ use crate::{
     game::{GameContext, GameMode, GameState},
     graphics::{
         Drawable,
+        drawable::Mesh,
         gbuffer::GBuffer,
         shader::{get_shaders, ui_shader},
         texture::{Texture, get_texture},
@@ -265,9 +267,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     load_text(&mut game_state, gamemode);
     game_state.map.update_lighting(false);
 
-    // let g_buffer = GBuffer::new(WINDOW_SIZE);
+    let g_buffer = GBuffer::new(WINDOW_SIZE);
 
     let shaders = get_shaders();
+    let render_quad = Mesh::create_quad(Vec2::one() * 2.0);
 
     game_state.camera.bind_to_shader(&shaders.tilemap);
     game_state.camera.bind_to_shader(&shaders.sprite);
@@ -278,11 +281,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         game_context.current_time = glfw.get_time();
         game_context.delta = game_context.current_time - last_time;
 
-        reset_buffers(&mut window);
-
-        game_state.map.draw(());
-        // g_buffer.bind_fbo();
-
         handle_inputs(
             &mut glfw,
             &events,
@@ -291,21 +289,30 @@ fn main() -> Result<(), Box<dyn Error>> {
             &mut game_context,
         );
 
-        // GBuffer::unbind_fbo();
-        // g_buffer.bind_textures();
+        // FIXME: Error start
+        g_buffer.bind_fbo();
+        clear_buffer();
+        game_state.map.draw(());
+        GBuffer::unbind_fbo();
+        // FIXME: Error end
 
-        shaders.sprite.use_prog();
-        let state_ptr = &raw mut game_state;
-        for controller in game_state.get_controllers_mut() {
-            controller.update(&game_context, borrow_dodge!(state_ptr)); // Don't worry it's safe
-            controller.draw(());
+        g_buffer.bind_textures();
+        shaders.lighting.use_prog();
+        unsafe {
+            gl::BindVertexArray(render_quad.vao);
+            gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, ptr::null());
+            gl::BindVertexArray(0);
         }
+
+        update_controllers(&game_context, &mut game_state);
 
         update_fps_counter(game_context.delta as f32, &mut game_state.gui);
         draw_ui(&game_state, &game_context);
 
         last_time = game_context.current_time;
         game_state.clear_deletions();
+
+        reset_buffers(&mut window);
     }
 
     game_close(gamemode, &game_state)?;
@@ -314,11 +321,26 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 
 fn update_fps_counter(delta: f32, gui: &mut GUI) {
-    let fps = 1.0 / delta as f32;
+    let fps = 1.0 / delta;
     gui.get_as_mut::<Label>(&UIHandle::FPS).unwrap().text = format!("FPS: {}", fps.floor());
 }
 
+fn update_controllers(context: &GameContext, state: &mut GameState) {
+    let state_ptr = ptr::from_mut(state);
+    for controller in state.get_controllers_mut() {
+        controller.update(context, borrow_dodge!(state_ptr)); // Don't worry it's safe
+        controller.draw(());
+    }
+}
+
 // Rendering
+
+fn clear_buffer() {
+    unsafe {
+        // gl::ClearColor(1.0, 0.0, 0.0, 1.0);
+        gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
+    }
+}
 
 fn handle_inputs(
     glfw: &mut Glfw,
@@ -329,12 +351,12 @@ fn handle_inputs(
 ) {
     context
         .input
-        .handle_events(glfw, &events, &mut state.camera);
+        .handle_events(glfw, events, &mut state.camera);
     if context.input.key_held(Key::Escape) {
         window.set_should_close(true);
     }
 
-    state.gui.update(&context);
+    state.gui.update(context);
     let textbox_focus = state.gui.focus_textbox.is_some();
     if textbox_focus || state.gui.focus_button.is_some() {
         context.input.ui_subtract(textbox_focus);

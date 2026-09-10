@@ -5,11 +5,11 @@ use std::{
     sync::OnceLock,
 };
 
+use crate::tile::{atlas::TILEMESH_LENGTH, mesh::TILEMESH_SCALE};
 use gl::types;
 use prisma::Rgb;
 use ultraviolet::{IVec2, Mat3, Mat4, Vec2};
-
-use crate::tile::{atlas::TILEMESH_LENGTH, mesh::TILEMESH_SCALE};
+use with_builtin_macros::with_eager_expansions;
 
 /// Compiles the sprite [`Shader`].
 /// # Panics
@@ -92,6 +92,20 @@ fn compile_ui_shader() -> Result<Shader, String> {
     let shader = Shader::new(&frag_source, &vert_source)?;
     shader.use_prog();
     shader.set_uniform(c"texture0", &0);
+
+    Ok(shader)
+}
+
+fn compile_lighting_shader() -> Result<Shader, String> {
+    let frag_source = CString::new(include_str!("shader/defered_lighting/lighting.frag"))
+        .expect("lighting frag shader failed to compile");
+    let vert_source = CString::new(include_str!("shader/defered_lighting/lighting.vert"))
+        .expect("lighting vert shader failed to compile");
+
+    let shader = Shader::new(&frag_source, &vert_source)?;
+    shader.use_prog();
+    shader.set_uniform(c"gPosition", &0);
+    shader.set_uniform(c"gColor", &1);
 
     Ok(shader)
 }
@@ -308,70 +322,49 @@ impl ShaderUniform for Rgb<f32> {
     }
 }
 
-/// Shader programs used for the game.
-pub struct Shaders {
-    /// Shader used to draw sprites.
-    pub sprite: Shader,
-    /// Shader used to draw tilemaps.
-    pub tilemap: Shader,
-    /// Shader used to draw text.
-    pub text: Shader,
-    /// Shader used to draw user interfaces.
-    pub ui: Shader,
+macro_rules! shaders {
+    ($($shader:ident, $compiler:ident);*) => {
+        /// Shader programs used in game.
+        pub struct Shaders {
+            $(
+                #[allow(missing_docs)]
+                pub $shader: Shader
+            ),*
+        }
+
+        impl Shaders {
+            fn new() -> Result<Self, String> {
+                println!("compiling shaders");
+                $(
+                    println!("\n {} shader:", stringify!($shader));
+                    let $shader = $compiler()?;
+                )*
+
+                Ok(Self {$($shader),*})
+            }
+        }
+
+        /// Gets a the loaded [`Shaders`].
+        #[must_use]
+        pub fn get_shaders() -> &'static Shaders {
+            static SHADERS: OnceLock<Shaders> = OnceLock::new();
+
+            SHADERS.get_or_init(|| Shaders::new().unwrap())
+        }
+
+        $(
+            with_eager_expansions! {
+                #[allow(missing_docs)]
+                pub fn #{ concat_idents!($shader, _shader)} () -> &'static Shader { &get_shaders().$shader }
+            }
+        )*
+   };
 }
 
-impl Shaders {
-    /// Creates a new shader.
-    /// # Errors
-    /// GLSL compile error
-    /// # Returns
-    /// `self`
-    fn new() -> Result<Self, String> {
-        println!("compiling shaders");
-        println!("\n sprite shader:");
-        let sprite = compile_sprite_shader()?;
-
-        // Tilemap
-        println!("\n tilemap shader:");
-        let tilemap = compile_tilemap_shader()?;
-
-        println!("\n text shader:");
-        let text = compile_text_shader()?;
-
-        println!("\n ui shader:");
-        let ui = compile_ui_shader()?;
-
-        Ok(Self {
-            sprite,
-            tilemap,
-            text,
-            ui,
-        })
-    }
-}
-
-pub fn get_shaders() -> &'static Shaders {
-    static SHADERS: OnceLock<Shaders> = OnceLock::new();
-
-    SHADERS.get_or_init(|| Shaders::new().unwrap())
-}
-
-#[must_use]
-pub fn sprite_shader() -> &'static Shader {
-    &get_shaders().sprite
-}
-
-#[must_use]
-pub fn tilemap_shader() -> &'static Shader {
-    &get_shaders().tilemap
-}
-
-#[must_use]
-pub fn text_shader() -> &'static Shader {
-    &get_shaders().text
-}
-
-#[must_use]
-pub fn ui_shader() -> &'static Shader {
-    &get_shaders().ui
-}
+shaders!(
+    sprite, compile_sprite_shader;
+    tilemap, compile_tilemap_shader;
+    text, compile_text_shader;
+    ui, compile_ui_shader;
+    lighting, compile_lighting_shader
+);

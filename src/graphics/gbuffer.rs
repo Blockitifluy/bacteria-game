@@ -1,22 +1,25 @@
+//! `GBuffer` for Tile Meshes
 use std::ptr;
 
 use ultraviolet::IVec2;
 
-/// The GBuffer for TileMeshes
+/// The `GBuffer` for Tile Meshes
 #[derive(Debug)]
 pub struct GBuffer {
     /// Framebuffer
     pub buffer: u32,
     /// Position Texture, location 0
     pub position: u32,
-    /// Transparency Texture, location 1
-    pub transparency: u32,
-    /// Color Texture, location 2
+    /// Color + Transparency Texture, location 2, transparency is in the alpha channel
     pub color: u32,
+    /// The depth stencil
+    pub depth_stencil: u32,
 }
 
 impl GBuffer {
     /// Creates a new [`self`].
+    /// # Panics
+    /// Panics when frame buffer is incomplete
     /// # Parameters
     /// - `screen_size`: the inital screen size
     #[must_use]
@@ -24,116 +27,93 @@ impl GBuffer {
         let mut buffer = Self {
             buffer: 0,
             position: 0,
-            transparency: 0,
             color: 0,
+            depth_stencil: 0,
         };
 
         unsafe {
             gl::GenFramebuffers(1, &raw mut buffer.buffer);
+            assert_ne!(buffer.buffer, 0);
             gl::BindFramebuffer(gl::FRAMEBUFFER, buffer.buffer);
 
-            // Position color buffer
-            gl::GenTextures(1, &raw mut buffer.position);
-            gl::BindTexture(gl::TEXTURE_2D, buffer.position);
-            gl::TexImage2D(
-                gl::TEXTURE_2D,
-                0,
+            buffer.position = Self::gen_texture(
+                screen_size,
+                gl::RGBA32F.cast_signed(),
+                gl::FLOAT,
+                gl::COLOR_ATTACHMENT0,
+            );
+            buffer.color = Self::gen_texture(
+                screen_size,
                 gl::RGBA16F.cast_signed(),
-                screen_size.x,
-                screen_size.y,
-                0,
-                gl::RGBA,
-                gl::FLOAT,
-                ptr::null(),
-            );
-            gl::TexParameteri(
-                gl::TEXTURE_2D,
-                gl::TEXTURE_MIN_FILTER,
-                gl::NEAREST.cast_signed(),
-            );
-            gl::TexParameteri(
-                gl::TEXTURE_2D,
-                gl::TEXTURE_MAG_FILTER,
-                gl::NEAREST.cast_signed(),
-            );
-            gl::FramebufferTexture2D(
-                gl::FRAMEBUFFER,
-                gl::COLOR_ATTACHMENT0,
-                gl::TEXTURE_2D,
-                buffer.position,
-                0,
-            );
-
-            // Transparency color buffer
-            gl::GenTextures(1, &raw mut buffer.transparency);
-            gl::BindTexture(gl::TEXTURE_2D, buffer.transparency);
-            gl::TexImage2D(
-                gl::TEXTURE_2D,
-                0,
-                gl::RED.cast_signed(),
-                screen_size.x,
-                screen_size.y,
-                0,
-                gl::RED,
-                gl::FLOAT,
-                ptr::null(),
-            );
-            gl::TexParameteri(
-                gl::TEXTURE_2D,
-                gl::TEXTURE_MIN_FILTER,
-                gl::NEAREST.cast_signed(),
-            );
-            gl::TexParameteri(
-                gl::TEXTURE_2D,
-                gl::TEXTURE_MAG_FILTER,
-                gl::NEAREST.cast_signed(),
-            );
-            gl::FramebufferTexture2D(
-                gl::FRAMEBUFFER,
-                gl::COLOR_ATTACHMENT0,
-                gl::TEXTURE_2D,
-                buffer.transparency,
-                0,
-            );
-
-            // Color color buffer
-            gl::GenTextures(1, &raw mut buffer.color);
-            gl::BindTexture(gl::TEXTURE_2D, buffer.color);
-            gl::TexImage2D(
-                gl::TEXTURE_2D,
-                0,
-                gl::RGBA.cast_signed(),
-                screen_size.x,
-                screen_size.y,
-                0,
-                gl::RGBA,
                 gl::UNSIGNED_BYTE,
-                ptr::null(),
-            );
-            gl::TexParameteri(
-                gl::TEXTURE_2D,
-                gl::TEXTURE_MIN_FILTER,
-                gl::NEAREST.cast_signed(),
-            );
-            gl::TexParameteri(
-                gl::TEXTURE_2D,
-                gl::TEXTURE_MAG_FILTER,
-                gl::NEAREST.cast_signed(),
-            );
-            gl::FramebufferTexture2D(
-                gl::FRAMEBUFFER,
-                gl::COLOR_ATTACHMENT0,
-                gl::TEXTURE_2D,
-                buffer.position,
-                0,
+                gl::COLOR_ATTACHMENT1,
             );
 
-            gl::DrawBuffers(
-                3,
-                [buffer.position, buffer.transparency, buffer.color].as_ptr(),
+            gl::GenRenderbuffers(1, &raw mut buffer.depth_stencil);
+            assert_ne!(buffer.depth_stencil, 0);
+            gl::BindRenderbuffer(gl::RENDERBUFFER, buffer.depth_stencil);
+            gl::RenderbufferStorage(
+                gl::RENDERBUFFER,
+                gl::DEPTH24_STENCIL8,
+                screen_size.x,
+                screen_size.y,
             );
+            gl::FramebufferRenderbuffer(
+                gl::FRAMEBUFFER,
+                gl::DEPTH_STENCIL_ATTACHMENT,
+                gl::RENDERBUFFER,
+                buffer.depth_stencil,
+            );
+
+            let attachments = [gl::COLOR_ATTACHMENT0, gl::COLOR_ATTACHMENT1];
+
+            gl::DrawBuffers(2, attachments.as_ptr());
+
+            let status = gl::CheckFramebufferStatus(gl::FRAMEBUFFER);
+            assert!(
+                status == gl::FRAMEBUFFER_COMPLETE,
+                "framebuffer incomplete {status}"
+            );
+
+            gl::BindFramebuffer(gl::FRAMEBUFFER, 0);
+            gl::BindRenderbuffer(gl::RENDERBUFFER, 0);
+            gl::BindTexture(gl::TEXTURE_2D, 0);
 
             buffer
+        }
+    }
+
+    fn gen_texture(screen_size: IVec2, format: i32, type_: u32, attachment: u32) -> u32 {
+        unsafe {
+            let mut texture = 0;
+
+            gl::GenTextures(1, &raw mut texture);
+            assert_ne!(texture, 0);
+            gl::BindTexture(gl::TEXTURE_2D, texture);
+            gl::TexImage2D(
+                gl::TEXTURE_2D,
+                0,
+                format,
+                screen_size.x,
+                screen_size.y,
+                0,
+                gl::RGBA,
+                type_,
+                ptr::null(),
+            );
+            gl::TexParameteri(
+                gl::TEXTURE_2D,
+                gl::TEXTURE_MIN_FILTER,
+                gl::NEAREST.cast_signed(),
+            );
+            gl::TexParameteri(
+                gl::TEXTURE_2D,
+                gl::TEXTURE_MAG_FILTER,
+                gl::NEAREST.cast_signed(),
+            );
+            gl::FramebufferTexture2D(gl::FRAMEBUFFER, attachment, gl::TEXTURE_2D, texture, 0);
+
+            texture
         }
     }
 
@@ -150,8 +130,6 @@ impl GBuffer {
             gl::ActiveTexture(gl::TEXTURE0);
             gl::BindTexture(gl::TEXTURE_2D, self.position);
             gl::ActiveTexture(gl::TEXTURE1);
-            gl::BindTexture(gl::TEXTURE_2D, self.transparency);
-            gl::ActiveTexture(gl::TEXTURE2);
             gl::BindTexture(gl::TEXTURE_2D, self.color);
         }
     }
@@ -168,7 +146,8 @@ impl Drop for GBuffer {
     fn drop(&mut self) {
         unsafe {
             gl::DeleteFramebuffers(1, &raw const self.buffer);
-            gl::DeleteTextures(3, [self.position, self.transparency, self.color].as_ptr());
+            gl::DeleteRenderbuffers(1, &raw const self.depth_stencil);
+            gl::DeleteTextures(2, [self.position, self.color].as_ptr());
         }
     }
 }
