@@ -25,8 +25,9 @@ extern crate prisma;
 use std::{
     collections::HashMap,
     error::Error,
+    fmt::Write,
     fs,
-    io::{Cursor, Write},
+    io::{Cursor, Write as IOWrite},
     ptr,
     sync::Arc,
 };
@@ -272,10 +273,14 @@ fn main() -> Result<(), Box<dyn Error>> {
     let shaders = get_shaders();
     let render_quad = Mesh::create_quad(Vec2::one() * 2.0);
 
+    game_state.camera.bind_to_shader(&shaders.lighting);
     game_state.camera.bind_to_shader(&shaders.tilemap);
     game_state.camera.bind_to_shader(&shaders.sprite);
     game_state.camera.bind_to_shader(&shaders.text);
     game_state.camera.bind_to_shader(&shaders.ui);
+
+    shaders.lighting.use_prog();
+    game_state.map.load_lights_to_uniform(&shaders.lighting);
 
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
@@ -287,14 +292,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             &mut window,
             &mut game_state,
             &mut game_context,
+            &g_buffer,
         );
 
-        // FIXME: Error start
         g_buffer.bind_fbo();
         clear_buffer();
         game_state.map.draw(());
         GBuffer::unbind_fbo();
-        // FIXME: Error end
 
         g_buffer.bind_textures();
         shaders.lighting.use_prog();
@@ -322,7 +326,10 @@ fn main() -> Result<(), Box<dyn Error>> {
 
 fn update_fps_counter(delta: f32, gui: &mut GUI) {
     let fps = 1.0 / delta;
-    gui.get_as_mut::<Label>(&UIHandle::FPS).unwrap().text = format!("FPS: {}", fps.floor());
+
+    let fps_counter = gui.get_as_mut::<Label>(&UIHandle::FPS).unwrap();
+    fps_counter.text.clear();
+    let _ = write!(&mut fps_counter.text, "FPS: {}", fps.floor());
 }
 
 fn update_controllers(context: &GameContext, state: &mut GameState) {
@@ -337,7 +344,7 @@ fn update_controllers(context: &GameContext, state: &mut GameState) {
 
 fn clear_buffer() {
     unsafe {
-        // gl::ClearColor(1.0, 0.0, 0.0, 1.0);
+        gl::ClearColor(0.0, 0.0, 0.0, 1.0);
         gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
     }
 }
@@ -348,10 +355,11 @@ fn handle_inputs(
     window: &mut Window,
     state: &mut GameState,
     context: &mut GameContext,
+    gbuffer: &GBuffer,
 ) {
     context
         .input
-        .handle_events(glfw, events, &mut state.camera);
+        .handle_events(glfw, events, &mut state.camera, gbuffer);
     if context.input.key_held(Key::Escape) {
         window.set_should_close(true);
     }

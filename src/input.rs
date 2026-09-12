@@ -3,9 +3,9 @@
 use std::collections::HashMap;
 
 use glfw::{Action, Glfw, GlfwReceiver, Key, Modifiers, MouseButton, WindowEvent};
-use ultraviolet::{Mat4, Vec2, Vec4};
+use ultraviolet::{IVec2, Mat4, Vec2, Vec4};
 
-use crate::Camera;
+use crate::{Camera, graphics::gbuffer::GBuffer};
 
 #[doc(hidden)]
 #[derive(Debug, Hash, PartialEq, PartialOrd, Eq, Clone, Copy)]
@@ -83,6 +83,7 @@ impl InputManager {
         glfw: &mut Glfw,
         events: &GlfwReceiver<(f64, WindowEvent)>,
         camera: &mut Camera,
+        gbuffer: &GBuffer,
     ) {
         self.input_char = None;
         self.raw_keys.clear();
@@ -104,6 +105,7 @@ impl InputManager {
                     gl::Viewport(0, 0, *x, *y);
                     self.window_size = Vec2::new(*x as f32, *y as f32);
                     camera.update_projection(self.window_size);
+                    gbuffer.on_window_resize(IVec2::new(*x, *y));
                 },
                 WindowEvent::Char(char) => {
                     self.input_char = Some(*char);

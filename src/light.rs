@@ -1,9 +1,12 @@
 //! Lights that update in realtime.
 //! Used for lighting Sprites and Tiles.
+
+use std::{ffi::CStr, fmt::Write};
+
 use prisma::Rgb;
 use ultraviolet::Vec2;
 
-use crate::sprite::Positional;
+use crate::{graphics::Shader, sprite::Positional};
 
 /// A light in the scene.
 #[derive(Debug, PartialEq)]
@@ -31,6 +34,42 @@ impl Light {
             color,
             radius,
             intensity,
+        }
+    }
+
+    /// Loads [`self`] into the uniform `uniform_base`.
+    /// # Parameters
+    /// - `shader`: the shader with the uniform,
+    /// - `uniform_base`: the name of the uniform
+    /// # Safety
+    /// Uses unsafe [`CStr`] operations such as [`CStr::from_bytes_with_nul_unchecked`], however
+    /// safety won't vary between calls.
+    pub fn load_to_uniform(&self, shader: &Shader, uniform_base: &str) {
+        let mut uniform_name = format!("{uniform_base}.position\0");
+
+        unsafe {
+            shader.set_uniform(
+                CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
+                &self.position,
+            );
+            uniform_name.clear();
+            let _ = write!(&mut uniform_name, "{uniform_base}.color\0");
+            shader.set_uniform(
+                CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
+                &self.color,
+            );
+            uniform_name.clear();
+            let _ = write!(&mut uniform_name, "{uniform_base}.radius\0");
+            shader.set_uniform(
+                CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
+                &self.radius,
+            );
+            uniform_name.clear();
+            let _ = write!(&mut uniform_name, "{uniform_base}.intensity\0");
+            shader.set_uniform(
+                CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
+                &self.intensity,
+            );
         }
     }
 }

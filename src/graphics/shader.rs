@@ -106,6 +106,7 @@ fn compile_lighting_shader() -> Result<Shader, String> {
     shader.use_prog();
     shader.set_uniform(c"gPosition", &0);
     shader.set_uniform(c"gColor", &1);
+    shader.set_uniform(c"gTransparency", &2);
 
     Ok(shader)
 }

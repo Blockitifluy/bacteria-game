@@ -10,8 +10,10 @@ pub struct GBuffer {
     pub buffer: u32,
     /// Position Texture, location 0
     pub position: u32,
-    /// Color + Transparency Texture, location 2, transparency is in the alpha channel
+    /// Color Texture, location 1
     pub color: u32,
+    /// Transparency Texture, location 2
+    pub transparency: u32,
     /// The depth stencil
     pub depth_stencil: u32,
 }
@@ -28,6 +30,7 @@ impl GBuffer {
             buffer: 0,
             position: 0,
             color: 0,
+            transparency: 0,
             depth_stencil: 0,
         };
 
@@ -41,12 +44,21 @@ impl GBuffer {
                 gl::RGBA32F.cast_signed(),
                 gl::FLOAT,
                 gl::COLOR_ATTACHMENT0,
+                gl::RGBA,
             );
             buffer.color = Self::gen_texture(
                 screen_size,
-                gl::RGBA16F.cast_signed(),
+                gl::RGB16F.cast_signed(),
                 gl::UNSIGNED_BYTE,
                 gl::COLOR_ATTACHMENT1,
+                gl::RGB,
+            );
+            buffer.transparency = Self::gen_texture(
+                screen_size,
+                gl::R16F.cast_signed(),
+                gl::UNSIGNED_BYTE,
+                gl::COLOR_ATTACHMENT2,
+                gl::RED,
             );
 
             gl::GenRenderbuffers(1, &raw mut buffer.depth_stencil);
@@ -65,9 +77,13 @@ impl GBuffer {
                 buffer.depth_stencil,
             );
 
-            let attachments = [gl::COLOR_ATTACHMENT0, gl::COLOR_ATTACHMENT1];
+            let attachments = [
+                gl::COLOR_ATTACHMENT0,
+                gl::COLOR_ATTACHMENT1,
+                gl::COLOR_ATTACHMENT2,
+            ];
 
-            gl::DrawBuffers(2, attachments.as_ptr());
+            gl::DrawBuffers(3, attachments.as_ptr());
 
             let status = gl::CheckFramebufferStatus(gl::FRAMEBUFFER);
             assert!(
@@ -83,7 +99,13 @@ impl GBuffer {
         }
     }
 
-    fn gen_texture(screen_size: IVec2, format: i32, type_: u32, attachment: u32) -> u32 {
+    fn gen_texture(
+        screen_size: IVec2,
+        format: i32,
+        type_: u32,
+        attachment: u32,
+        interal_format: u32,
+    ) -> u32 {
         unsafe {
             let mut texture = 0;
 
@@ -97,7 +119,7 @@ impl GBuffer {
                 screen_size.x,
                 screen_size.y,
                 0,
-                gl::RGBA,
+                interal_format,
                 type_,
                 ptr::null(),
             );
@@ -117,6 +139,56 @@ impl GBuffer {
         }
     }
 
+    /// Resizes the [`self`]'s textures based on the resized window size.
+    /// # Parameters
+    /// - `new_size`: the new window size
+    /// # Safety
+    /// Opengl calls
+    pub fn on_window_resize(&self, new_size: IVec2) {
+        unsafe {
+            gl::BindFramebuffer(gl::FRAMEBUFFER, self.buffer);
+            gl::Viewport(0, 0, new_size.x, new_size.y);
+
+            gl::BindTexture(gl::TEXTURE_2D, self.position);
+            gl::TexImage2D(
+                gl::TEXTURE_2D,
+                0,
+                gl::RGBA32F.cast_signed(),
+                new_size.x,
+                new_size.y,
+                0,
+                gl::RGBA,
+                gl::FLOAT,
+                ptr::null(),
+            );
+            gl::BindTexture(gl::TEXTURE_2D, self.color);
+            gl::TexImage2D(
+                gl::TEXTURE_2D,
+                0,
+                gl::RGB16F.cast_signed(),
+                new_size.x,
+                new_size.y,
+                0,
+                gl::RGB,
+                gl::UNSIGNED_BYTE,
+                ptr::null(),
+            );
+            gl::BindTexture(gl::TEXTURE_2D, self.transparency);
+            gl::TexImage2D(
+                gl::TEXTURE_2D,
+                0,
+                gl::R16F.cast_signed(),
+                new_size.x,
+                new_size.y,
+                0,
+                gl::RED,
+                gl::UNSIGNED_BYTE,
+                ptr::null(),
+            );
+            gl::BindTexture(gl::TEXTURE_2D, 0);
+        }
+    }
+
     /// Binds the framebuffer object.
     pub fn bind_fbo(&self) {
         unsafe {
@@ -131,6 +203,8 @@ impl GBuffer {
             gl::BindTexture(gl::TEXTURE_2D, self.position);
             gl::ActiveTexture(gl::TEXTURE1);
             gl::BindTexture(gl::TEXTURE_2D, self.color);
+            gl::ActiveTexture(gl::TEXTURE2);
+            gl::BindTexture(gl::TEXTURE_2D, self.transparency);
         }
     }
 
