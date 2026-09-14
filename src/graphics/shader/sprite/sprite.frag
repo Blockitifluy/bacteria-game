@@ -1,10 +1,12 @@
 #version 330 core
-out vec4 FragColor;
+layout(location = 0) out vec4 gPosition;
+layout(location = 1) out vec4 gColor;
+layout(location = 2) out vec4 gTransparency;
 
 in vec2 tex_coord;
+in vec2 frag_pos;
 
 uniform sampler2D texture0;
-uniform vec3 light_color;
 
 struct FrameData {
   int width;
@@ -40,5 +42,7 @@ void main()
     discard;
   }
 
-  FragColor = color * vec4(light_color, 1.0);
+  gPosition = vec4(frag_pos, 0.0, 1.0);
+  gColor = color;
+  gTransparency = vec4(1.0, 0.0, 0.0, 1.0);
 }

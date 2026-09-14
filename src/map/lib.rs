@@ -1,4 +1,4 @@
-use std::{collections::HashMap, ffi::CStr, fmt::Write, ptr, sync::Arc};
+use std::{collections::HashMap, ffi::CStr, fmt::Write, sync::Arc};
 
 use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2};
@@ -34,18 +34,6 @@ pub struct Map {
 }
 
 impl self::Map {
-    /// Updates the lighting to the map.
-    /// # Parameters
-    /// - `force`: force light update for all tiles, no matter if the tile data has updated.
-    pub fn update_lighting(&mut self, force: bool) {
-        self.tile_manager.update_lighting(&self.lights, force);
-
-        let ptr = borrow_dodge!(ptr::from_mut::<Self>(self));
-        for prop in &mut self.props {
-            prop.update_brightness(ptr);
-        }
-    }
-
     /// Creates one floor only tile, an single light.
     ///
     /// Used for editing mode.
@@ -135,9 +123,8 @@ impl self::Map {
 impl Drawable for self::Map {
     fn draw(&self, (): ()) {
         self.tile_manager.draw(());
-        // TODO: Re-enable
-        // for prop in &self.props {
-        //     prop.draw(());
-        // }
+        for prop in &self.props {
+            prop.draw(());
+        }
     }
 }

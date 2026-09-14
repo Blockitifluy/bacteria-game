@@ -1,7 +1,6 @@
 //! A sprite used for rendering objects that can act with the use of [`crate::controller::Controller`]s.
 use std::{ptr, sync::Arc};
 
-use prisma::{Rgb, Rgba};
 use ultraviolet::{Mat4, Vec2, Vec3};
 
 use crate::{
@@ -10,7 +9,7 @@ use crate::{
         shader::sprite_shader,
         texture::Texture,
     },
-    map::{self, Prop},
+    map::Prop,
 };
 
 /// Trait used for getting the directional values of a rotation.
@@ -64,8 +63,6 @@ impl SpriteTexture {
 pub struct Sprite {
     mesh: Mesh,
 
-    light_color: Rgb<f32>,
-
     /// The texture.
     pub texture: SpriteTexture,
     /// The rotation (in radians).
@@ -111,7 +108,6 @@ impl Sprite {
             scale,
             frame: 0,
             texture,
-            light_color: Rgb::new(1.0, 1.0, 1.0),
             mesh,
         }
     }
@@ -130,23 +126,6 @@ impl Sprite {
             texture,
         };
         Self::new(Vec2::zero(), 0.0, Vec2::one(), 1, s_texture)
-    }
-
-    /// Updates brightness for the sprite.
-    /// # Parameters
-    /// - `map`: game map
-    pub fn update_brightness(&mut self, map: &map::Map) {
-        let light_color: Rgba<f32> = map
-            .tile_manager
-            .get_color_from_light(self.position, &map.lights);
-
-        let final_color = Rgb::new(
-            light_color.red() * light_color.alpha(),
-            light_color.green() * light_color.alpha(),
-            light_color.blue() * light_color.alpha(),
-        );
-
-        self.light_color = final_color;
     }
 }
 
@@ -177,7 +156,6 @@ impl Drawable for Sprite {
             * Mat4::from_rotation_z(self.rotation)
             * Mat4::from_nonuniform_scale(scale);
         sprite_shader.set_uniform(c"model", &transformation);
-        sprite_shader.set_uniform(c"light_color", &self.light_color);
         sprite_shader.set_uniform(c"frame.width", &self.texture.frame_width);
         sprite_shader.set_uniform(c"frame.current", &self.frame);
 

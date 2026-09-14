@@ -7,6 +7,8 @@ uniform sampler2D gPosition;
 uniform sampler2D gColor;
 uniform sampler2D gTransparency;
 
+uniform bool flatlight;
+
 in vec2 TexCoords;
 
 struct Light {
@@ -30,7 +32,11 @@ vec2 world_to_coord(vec2 world) {
 
   vec3 ndc = clip_pos.xyz / clip_pos.w;
 
-  return ndc.xy * vec2(0.5) + vec2(0.5);
+  return ndc.xy * 0.5 + 0.5;
+}
+
+bool coord_in_screen(vec2 coord) {
+  return 0 < coord.x && coord.x < 1 && 0 < coord.y && coord.y < 1;
 }
 
 float get_transparency_factor(vec2 from, vec2 to) {
@@ -42,6 +48,7 @@ float get_transparency_factor(vec2 from, vec2 to) {
   } else {
     step = abs(delta.y);
   }
+  step *= 200.0;
 
   delta /= step;
 
@@ -51,7 +58,9 @@ float get_transparency_factor(vec2 from, vec2 to) {
 
   while (i <= step) {
     vec2 coord = world_to_coord(current);
-    transparency *= texture(gTransparency, coord).r;
+    if (coord_in_screen(coord)) {
+      transparency *= texture(gTransparency, coord).r;
+    }
 
     current += delta;
     i += 1.0;
@@ -67,10 +76,25 @@ vec3 get_light_color(Light light, vec2 at) {
     return vec3(0.0);
   }
 
+  vec2 light_coord = world_to_coord(light.position);
+  if (!coord_in_screen(light_coord)) {
+    return vec3(0.0);
+  }
+
   float ratio = 1.0 - pow(distance / light.radius, light.intensity);
   float t_factor = get_transparency_factor(light.position, at);
 
   return light.color * ratio * t_factor;
+}
+
+vec3 light_influence(vec2 position) {
+  vec3 final_light = vec3(0.0);
+  for (int i = 0; i < active_lights; i++) {
+    Light light = lights[i];
+
+    final_light += get_light_color(light, position.xy);
+  }
+  return final_light;
 }
 
 void main()
@@ -79,12 +103,10 @@ void main()
   vec3 color = texture(gColor, TexCoords).rgb;
   float transparency = texture(gTransparency, TexCoords).r;
 
-  vec3 final_light = vec3(0.0);
-  for (int i = 0; i < active_lights; i++) {
-    Light light = lights[i];
-
-    final_light += get_light_color(light, position.xy);
+  if (flatlight) {
+    FragColor = vec4(color, 1.0);
+  } else {
+    vec3 light_color = light_influence(position.xy);
+    FragColor = vec4(color * light_color, 1.0);
   }
-
-  FragColor = vec4(color * final_light, 1.0);
 }

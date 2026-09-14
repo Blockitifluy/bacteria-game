@@ -18,13 +18,6 @@ pub struct Prop {
 }
 
 impl Prop {
-    /// Updates brightness for the sprite.
-    /// # Parameters
-    /// - `map`: game map
-    pub fn update_brightness(&mut self, map: &super::Map) {
-        self.inner.update_brightness(map);
-    }
-
     /// Creates a new [`Prop`] from a `texture_name`.
     /// # Parameters
     /// - `texture_name`: name of texture,

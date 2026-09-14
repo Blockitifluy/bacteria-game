@@ -227,8 +227,6 @@ impl Director {
             LightField::Range => light.radius = field_num,
             LightField::Intensity => light.intensity = field_num,
         }
-
-        state.map.update_lighting(true);
     }
 
     fn update_lights(&mut self, state: &GameState) {
@@ -257,7 +255,6 @@ impl Director {
         let sprite = Self::create_light_sprite(&light, light_texture);
         self.lights_debugs.push(sprite);
         state.map.lights.push(light);
-        state.map.update_lighting(true);
     }
 
     fn show_light_editing(gui: &mut GUI, light: &Light) {
@@ -585,7 +582,6 @@ impl Director {
             DirectorMode::LightRemove => {
                 Self::rm_obj_near_mouse(context, &state.camera, &mut state.map.lights);
                 self.light_added = true;
-                state.map.update_lighting(true);
             }
             DirectorMode::LightModify => {
                 self.modify_light(context, state);

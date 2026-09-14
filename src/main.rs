@@ -266,9 +266,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
     load_text(&mut game_state, gamemode);
-    game_state.map.update_lighting(false);
 
-    let g_buffer = GBuffer::new(WINDOW_SIZE);
+    let lighting = GBuffer::new(WINDOW_SIZE);
 
     let shaders = get_shaders();
     let render_quad = Mesh::create_quad(Vec2::one() * 2.0);
@@ -292,23 +291,27 @@ fn main() -> Result<(), Box<dyn Error>> {
             &mut window,
             &mut game_state,
             &mut game_context,
-            &g_buffer,
+            &lighting,
         );
 
-        g_buffer.bind_fbo();
+        lighting.bind_fbo();
         clear_buffer();
+
         game_state.map.draw(());
+        update_controllers(&game_context, &mut game_state);
+
         GBuffer::unbind_fbo();
 
-        g_buffer.bind_textures();
+        lighting.bind_textures();
         shaders.lighting.use_prog();
+        shaders
+            .lighting
+            .set_uniform(c"flatlight", &game_state.flatlight);
         unsafe {
             gl::BindVertexArray(render_quad.vao);
             gl::DrawElements(gl::TRIANGLES, 6, gl::UNSIGNED_INT, ptr::null());
             gl::BindVertexArray(0);
         }
-
-        update_controllers(&game_context, &mut game_state);
 
         update_fps_counter(game_context.delta as f32, &mut game_state.gui);
         draw_ui(&game_state, &game_context);

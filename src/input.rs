@@ -56,13 +56,13 @@ impl InputManager {
     }
 
     fn add_input(&mut self, input: InnerKey, action: Action, modifiers: Modifiers) {
-        if action == Action::Press {
-            self.inputs.insert(input, InputEvent { action, modifiers });
-        } else {
+        if action == Action::Release {
             let Some(input) = self.inputs.get_mut(&input) else {
                 return;
             };
             input.action = Action::Release;
+        } else {
+            self.inputs.insert(input, InputEvent { action, modifiers });
         }
     }
 
