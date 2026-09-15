@@ -97,16 +97,40 @@ vec3 light_influence(vec2 position) {
   return final_light;
 }
 
+vec3 extract_pos(mat4 model_view) {
+  mat4 model_view_t = transpose(model_view);
+
+  vec3 n1 = model_view_t[0].xyz;
+  vec3 n2 = model_view_t[1].xyz;
+  vec3 n3 = model_view_t[2].xyz;
+
+  float d1 = model_view_t[0].w;
+  float d2 = model_view_t[1].w;
+  float d3 = model_view_t[2].w;
+
+  vec3 n2n3 = cross(n2, n3);
+  vec3 n3n1 = cross(n3, n1);
+  vec3 n1n2 = cross(n1, n2);
+
+  vec3 top = (n2n3 * d1) + (n3n1 * d2) + (n1n2 * d3);
+  float denom = dot(n1, n2n3);
+
+  return top / -denom;
+}
+
 void main()
 {
   vec4 position = texture(gPosition, TexCoords);
   vec3 color = texture(gColor, TexCoords).rgb;
   float transparency = texture(gTransparency, TexCoords).r;
 
+  vec3 view_pos = extract_pos(view);
+
   if (flatlight) {
     FragColor = vec4(color, 1.0);
   } else {
     vec3 light_color = light_influence(position.xy);
-    FragColor = vec4(color * light_color, 1.0);
+    float visable = get_transparency_factor(view_pos.xy, position.xy);
+    FragColor = vec4(color * light_color * visable, 1.0);
   }
 }

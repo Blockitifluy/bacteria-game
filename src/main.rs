@@ -285,6 +285,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         game_context.current_time = glfw.get_time();
         game_context.delta = game_context.current_time - last_time;
 
+        // Inputs
         handle_inputs(
             &mut glfw,
             &events,
@@ -294,14 +295,16 @@ fn main() -> Result<(), Box<dyn Error>> {
             &lighting,
         );
 
+        // Lighting & controller updates / draws
         lighting.bind_fbo();
         clear_buffer();
 
-        game_state.map.draw(());
         update_controllers(&game_context, &mut game_state);
+        game_state.map.draw(());
 
         GBuffer::unbind_fbo();
 
+        // Rendering
         lighting.bind_textures();
         shaders.lighting.use_prog();
         shaders
@@ -313,6 +316,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             gl::BindVertexArray(0);
         }
 
+        // UI draw / updating
         update_fps_counter(game_context.delta as f32, &mut game_state.gui);
         draw_ui(&game_state, &game_context);
 
