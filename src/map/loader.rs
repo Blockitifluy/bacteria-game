@@ -222,7 +222,9 @@ pub fn load_map(data: &str, atlas: Arc<Atlas>) -> Result<map::Map, Box<dyn Error
         let grid_pos = tile.position();
 
         let tdata: Vec<TileID> = hex::decode(&tile.tile_hex)?
-            .as_chunks::<2>().0.iter()
+            .as_chunks::<2>()
+            .0
+            .iter()
             .map(|x| TileID::from_be_bytes([x[0], x[1]]))
             .collect();
         if tdata.len() != TILEMESH_AREA as usize {
@@ -239,12 +241,7 @@ pub fn load_map(data: &str, atlas: Arc<Atlas>) -> Result<map::Map, Box<dyn Error
         .filter_map(PropData::to_prop)
         .collect();
 
-    let game_map = map::Map {
-        tile_manager,
-        lights,
-        props,
-        spawnpoints: HashMap::default(),
-    };
+    let game_map = map::Map::new(tile_manager, lights, props, HashMap::default());
 
     Ok(game_map)
 }
@@ -308,7 +305,7 @@ pub fn export_map(map: &map::Map) -> Result<String, Box<dyn Error>> {
 
     let tiles_data = TilesData { tiles };
 
-    let lights: Vec<_> = map.lights.iter().map(LightData::from_light).collect();
+    let lights: Vec<_> = map.get_lights().iter().map(LightData::from_light).collect();
     let props: Vec<_> = map.props.iter().map(PropData::from_prop).collect();
 
     let map = MapData {

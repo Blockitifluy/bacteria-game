@@ -5,24 +5,17 @@ use std::{
     sync::Arc,
 };
 
-use prisma::{Rgb, Rgba};
-use rayon::iter::{IndexedParallelIterator, IntoParallelRefMutIterator, ParallelIterator};
 use smallvec::SmallVec;
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
     graphics::{Drawable, drawable::Mesh, shader::tilemap_shader},
     hitbox::Hitbox,
-    light::Light,
-    raycast::{Ray, raycast_does_hit_tile},
     tile::{
         atlas::{Atlas, TILEMESH_LENGTH, TileID},
         def::TileDef,
         mesh::{TILEMESH_SCALE, TileMesh},
-        util::{
-            SCALE_LENGTH_RATIO, TileCoordinate, TileError, global_coord_minor_major, i_to_vec,
-            xy_to_i,
-        },
+        util::{TileCoordinate, TileError, global_coord_minor_major, xy_to_i},
     },
 };
 
@@ -516,85 +509,6 @@ impl TileManager {
             }
         }
         false
-    }
-}
-
-// Lighting
-impl TileManager {
-    /// How many mini tile samples are used in lights.
-    /// The true amount of samples is the square of this value.
-    pub const LIGHT_QUALITY: i32 = 4;
-
-    /// Gets the final light color at `global` from a collection of `lights`.
-    /// # Parameters
-    /// - `global`: global position,
-    /// - `lights`: lights in the map
-    #[must_use]
-    pub fn get_color_from_light(&self, global: Vec2, lights: &[Light]) -> Rgba<f32> {
-        let mut samples: [f32; 4] = [0.0, 0.0, 0.0, 0.0];
-
-        for light in lights {
-            let vec = global - light.position;
-            let distance_sq = vec.mag_sq();
-
-            if distance_sq > light.radius.powi(2) {
-                continue;
-            }
-
-            let ray = Ray::new(light.position, vec);
-            if raycast_does_hit_tile(ray, self, |def, pos| {
-                !def.is_transparent && (pos - global).mag_sq() >= 0.1f32.powi(2)
-            }) {
-                continue;
-            }
-
-            let distance_ratio = 1.0 - (distance_sq.sqrt() / light.radius).powf(light.intensity);
-            samples = [
-                samples[0] + light.color.red(),
-                samples[1] + light.color.green(),
-                samples[2] + light.color.blue(),
-                samples[3] + distance_ratio,
-            ];
-        }
-
-        Rgba::new(Rgb::new(samples[0], samples[1], samples[2]), samples[3])
-    }
-
-    /// Updates lighting for all tiles.
-    /// # Safety
-    /// Safety is achieved because spliting the `for` into 2 (compute and assign) for raycasting,
-    /// would achieve the same result.
-    /// # Parameters
-    /// - `lights`: all the scene lights
-    pub fn update_lighting(&mut self, lights: &[Light], force: bool) {
-        let ptr = borrow_dodge!(std::ptr::from_mut::<Self>(self));
-
-        for tile in self.tiles.values_mut() {
-            if !(tile.updated_lighting || force) {
-                continue;
-            }
-            tile.updated_lighting = false;
-            let mut lighting = TileMesh::black_lighting();
-
-            if lights.is_empty() {
-                // No lights
-                tile.update_lighting(&lighting);
-                continue;
-            }
-
-            let tile_offset = TileMesh::size_of_mesh() * Vec2::from(tile.position)
-                - TileMesh::size_of_mesh() / 2.0;
-            lighting.par_iter_mut().enumerate().for_each(|(i, color)| {
-                let light_coord = i_to_vec(i, TILEMESH_LENGTH * Self::LIGHT_QUALITY);
-
-                let global = Vec2::from(light_coord) / Self::LIGHT_QUALITY as f32
-                    * SCALE_LENGTH_RATIO
-                    + tile_offset;
-                *color = ptr.get_color_from_light(global, lights);
-            });
-
-            tile.update_lighting(&lighting);
-        }
     }
 }
 

@@ -9,7 +9,7 @@ use ultraviolet::Vec2;
 use crate::{graphics::Shader, sprite::Positional};
 
 /// A light in the scene.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone, Copy)]
 pub struct Light {
     /// The global position of the light
     pub position: Vec2,

@@ -14,7 +14,9 @@ use crate::{
     Camera,
     controller::{Controller, ControllerID, HealthController, SpeedCont},
     game::{GameContext, GameState},
-    graphics::{Drawable, Texture, text::TextHandle, texture::get_texture},
+    graphics::{
+        Drawable, Texture, shader::lighting_shader, text::TextHandle, texture::get_texture,
+    },
     light::Light,
     map::Prop,
     sprite::{Positional, Sprite, SpriteTexture},
@@ -197,36 +199,34 @@ impl Director {
             return;
         };
 
-        let Some(light) = state.map.lights.get_mut(light_index) else {
-            return;
-        };
-
         let Some(editing) = &state.gui.last_focus_textbox else {
             return;
         };
 
-        let field = match editing {
-            UIHandle::LightRed => LightField::Red,
-            UIHandle::LightGreen => LightField::Green,
-            UIHandle::LightBlue => LightField::Blue,
-            UIHandle::LightRange => LightField::Range,
-            UIHandle::LightIntensity => LightField::Intensity,
-            _ => return,
-        };
+        state.map.edit_light(light_index, |light| {
+            let field = match editing {
+                UIHandle::LightRed => LightField::Red,
+                UIHandle::LightGreen => LightField::Green,
+                UIHandle::LightBlue => LightField::Blue,
+                UIHandle::LightRange => LightField::Range,
+                UIHandle::LightIntensity => LightField::Intensity,
+                _ => return,
+            };
 
-        let textbox: &Textbox = state.gui.get_as(editing).unwrap();
-        let Ok(field_num) = textbox.input_text.parse::<f32>() else {
-            eprintln!("couldn't parse {}", textbox.input_text);
-            return;
-        };
+            let textbox: &Textbox = state.gui.get_as(editing).unwrap();
+            let Ok(field_num) = textbox.input_text.parse::<f32>() else {
+                eprintln!("couldn't parse {}", textbox.input_text);
+                return;
+            };
 
-        match field {
-            LightField::Red => light.color.set_red(field_num),
-            LightField::Green => light.color.set_green(field_num),
-            LightField::Blue => light.color.set_blue(field_num),
-            LightField::Range => light.radius = field_num,
-            LightField::Intensity => light.intensity = field_num,
-        }
+            match field {
+                LightField::Red => light.color.set_red(field_num),
+                LightField::Green => light.color.set_green(field_num),
+                LightField::Blue => light.color.set_blue(field_num),
+                LightField::Range => light.radius = field_num,
+                LightField::Intensity => light.intensity = field_num,
+            }
+        });
     }
 
     fn update_lights(&mut self, state: &GameState) {
@@ -234,7 +234,7 @@ impl Director {
 
         self.lights_debugs = state
             .map
-            .lights
+            .get_lights()
             .iter()
             .map(|light| Self::create_light_sprite(light, light_texture.clone()))
             .collect();
@@ -254,7 +254,7 @@ impl Director {
 
         let sprite = Self::create_light_sprite(&light, light_texture);
         self.lights_debugs.push(sprite);
-        state.map.lights.push(light);
+        state.map.add_light(light);
     }
 
     fn show_light_editing(gui: &mut GUI, light: &Light) {
@@ -266,13 +266,14 @@ impl Director {
     }
 
     fn modify_light(&mut self, context: &GameContext, state: &mut GameState) {
-        let Some(light_index) = nearest_object(context, &state.camera, &state.map.lights) else {
+        let Some(light_index) = nearest_object(context, &state.camera, state.map.get_lights())
+        else {
             self.editing_object = None;
             Self::hide_editing(&mut state.gui);
             return;
         };
 
-        let light = &state.map.lights[light_index];
+        let light = state.map.get_light(light_index).unwrap();
 
         Self::show_light_editing(&mut state.gui, light);
         self.editing_object = Some(light_index);
@@ -580,7 +581,10 @@ impl Director {
                 self.add_light(context, state);
             }
             DirectorMode::LightRemove => {
-                Self::rm_obj_near_mouse(context, &state.camera, &mut state.map.lights);
+                unsafe {
+                    Self::rm_obj_near_mouse(context, &state.camera, state.map.light_access());
+                    state.map.load_lights_to_uniform(lighting_shader());
+                }
                 self.light_added = true;
             }
             DirectorMode::LightModify => {

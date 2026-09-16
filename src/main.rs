@@ -45,7 +45,7 @@ use crate::{
         Drawable,
         drawable::Mesh,
         gbuffer::GBuffer,
-        shader::{get_shaders, ui_shader},
+        shader::{Shaders, get_shaders, ui_shader},
         texture::{Texture, get_texture},
     },
     init::{init_freetype, init_glfw, load_text},
@@ -272,14 +272,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let shaders = get_shaders();
     let render_quad = Mesh::create_quad(Vec2::one() * 2.0);
 
-    game_state.camera.bind_to_shader(&shaders.lighting);
-    game_state.camera.bind_to_shader(&shaders.tilemap);
-    game_state.camera.bind_to_shader(&shaders.sprite);
-    game_state.camera.bind_to_shader(&shaders.text);
-    game_state.camera.bind_to_shader(&shaders.ui);
-
-    shaders.lighting.use_prog();
-    game_state.map.load_lights_to_uniform(&shaders.lighting);
+    prep_shaders(&game_state, shaders);
 
     while !window.should_close() {
         game_context.current_time = glfw.get_time();
@@ -345,6 +338,20 @@ fn update_controllers(context: &GameContext, state: &mut GameState) {
         controller.update(context, borrow_dodge!(state_ptr)); // Don't worry it's safe
         controller.draw(());
     }
+}
+
+fn prep_shaders(game_state: &GameState, shaders: &Shaders) {
+    game_state.camera.bind_to_shader(&shaders.lighting);
+    game_state.camera.bind_to_shader(&shaders.tilemap);
+    game_state.camera.bind_to_shader(&shaders.sprite);
+    game_state.camera.bind_to_shader(&shaders.text);
+    game_state.camera.bind_to_shader(&shaders.ui);
+
+    shaders.lighting.use_prog();
+    shaders
+        .lighting
+        .set_uniform(c"ambient.fog_of_war_color", &Rgb::new(0.1, 0.1, 0.1));
+    game_state.map.load_lights_to_uniform(&shaders.lighting);
 }
 
 // Rendering

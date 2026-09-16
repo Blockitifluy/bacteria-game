@@ -1,15 +1,13 @@
 //! The tilemesh. Used to render tiles.
 use std::sync::Arc;
 
-use prisma::{Rgb, Rgba};
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
     hitbox::Hitbox,
     tile::{
-        atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH, TILEMESH_LENGTH_F, TileID},
+        atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH_F, TileID},
         def::TileDef,
-        manager::TileManager,
         util::{TileCoordinate, TileError},
     },
 };
@@ -142,7 +140,7 @@ impl TileMesh {
 
     fn create_tilemap_texture(&mut self) {
         unsafe {
-            use gl::TEXTURE_2D;
+            
 
             // tile buffer
             gl::CreateBuffers(1, &raw mut self.tile_buffer);
@@ -164,45 +162,6 @@ impl TileMesh {
 
             gl::BindBuffer(gl::TEXTURE_BUFFER, 0);
             gl::BindTexture(gl::TEXTURE_BUFFER, 0);
-
-            // light texture
-            gl::GenTextures(1, &raw mut self.light_texture);
-            assert_ne!(self.light_texture, 0);
-            gl::BindTexture(TEXTURE_2D, self.light_texture);
-
-            gl::TexParameteri(
-                TEXTURE_2D,
-                gl::TEXTURE_WRAP_S,
-                gl::CLAMP_TO_EDGE.cast_signed(),
-            );
-            gl::TexParameteri(
-                TEXTURE_2D,
-                gl::TEXTURE_WRAP_T,
-                gl::CLAMP_TO_EDGE.cast_signed(),
-            );
-
-            gl::TexParameteri(
-                TEXTURE_2D,
-                gl::TEXTURE_MIN_FILTER,
-                gl::NEAREST.cast_signed(),
-            );
-            gl::TexParameteri(
-                TEXTURE_2D,
-                gl::TEXTURE_MAG_FILTER,
-                gl::NEAREST.cast_signed(),
-            );
-
-            gl::TexImage2D(
-                TEXTURE_2D,
-                0,
-                gl::RGBA.cast_signed(),
-                TILEMESH_LENGTH * TileManager::LIGHT_QUALITY,
-                TILEMESH_LENGTH * TileManager::LIGHT_QUALITY,
-                0,
-                gl::RGBA,
-                gl::FLOAT,
-                Self::black_lighting().as_ptr().cast(),
-            );
         }
     }
 
@@ -319,35 +278,6 @@ impl TileMesh {
     pub fn hitbox(&self) -> Hitbox {
         let pos = Self::grid_to_global(self.position);
         Hitbox::from_center(pos, Self::size_of_mesh())
-    }
-
-    pub(super) fn black_lighting() -> Vec<Rgba<f32>> {
-        vec![
-            Rgba::new(Rgb::new(0.0, 0.0, 0.0), 1.0f32);
-            (TILEMESH_LENGTH * TileManager::LIGHT_QUALITY).pow(2) as usize
-        ]
-    }
-
-    /// Updates the lighting for the tile.
-    /// # Parameters
-    /// - `lights`: the lights in the scene,
-    /// - `manager`: the tile manager,
-    pub fn update_lighting(&mut self, lighting: &[Rgba<f32>]) {
-        unsafe {
-            gl::BindTexture(gl::TEXTURE_2D, self.light_texture);
-            gl::TexSubImage2D(
-                gl::TEXTURE_2D,
-                0,
-                0,
-                0,
-                TILEMESH_LENGTH * TileManager::LIGHT_QUALITY,
-                TILEMESH_LENGTH * TileManager::LIGHT_QUALITY,
-                gl::RGBA,
-                gl::FLOAT,
-                lighting.as_ptr().cast(),
-            );
-            gl::BindTexture(gl::TEXTURE_2D, 0);
-        }
     }
 }
 

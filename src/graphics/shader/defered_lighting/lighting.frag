@@ -11,6 +11,10 @@ uniform bool flatlight;
 
 in vec2 TexCoords;
 
+struct Ambient {
+  vec3 fog_of_war_color;
+};
+
 struct Light {
   vec2 position;
   vec3 color;
@@ -24,6 +28,7 @@ layout(std140) uniform Camera {
   mat4 screen_proj;
 };
 
+uniform Ambient ambient;
 uniform Light lights[NUM_LIGHTS];
 uniform int active_lights;
 
@@ -66,7 +71,6 @@ float get_transparency_factor(vec2 from, vec2 to) {
     i += 1.0;
   }
 
-  // TODO: fix transparency
   return transparency;
 }
 
@@ -88,7 +92,7 @@ vec3 get_light_color(Light light, vec2 at) {
 }
 
 vec3 light_influence(vec2 position) {
-  vec3 final_light = vec3(0.0);
+  vec3 final_light = vec3(0.05);
   for (int i = 0; i < active_lights; i++) {
     Light light = lights[i];
 
@@ -118,6 +122,12 @@ vec3 extract_pos(mat4 model_view) {
   return top / -denom;
 }
 
+vec3 fog_of_war(vec2 view_pos, vec2 position) {
+  float is_visable = get_transparency_factor(view_pos, position);
+
+  return min(vec3(is_visable) + ambient.fog_of_war_color, 1.0);
+}
+
 void main()
 {
   vec4 position = texture(gPosition, TexCoords);
@@ -130,7 +140,6 @@ void main()
     FragColor = vec4(color, 1.0);
   } else {
     vec3 light_color = light_influence(position.xy);
-    float visable = get_transparency_factor(view_pos.xy, position.xy);
-    FragColor = vec4(color * light_color * visable, 1.0);
+    FragColor = vec4(color * light_color * fog_of_war(view_pos.xy, position.xy), 1.0);
   }
 }
