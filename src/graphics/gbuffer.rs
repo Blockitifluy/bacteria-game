@@ -170,7 +170,7 @@ impl GBuffer {
     /// Panics when a new fbo can't be assigned or framebuffer is incomplete.
     /// # Safety
     /// Opengl calls
-    pub fn on_window_resize(&self, new_size: IVec2) {
+    pub fn on_window_resize(&mut self, new_size: IVec2) {
         unsafe {
             let mut new_fbo = 0;
             gl::GenFramebuffers(1, &raw mut new_fbo);
@@ -234,6 +234,9 @@ impl GBuffer {
             gl::BindFramebuffer(gl::FRAMEBUFFER, 0);
             gl::BindRenderbuffer(gl::RENDERBUFFER, 0);
             gl::BindTexture(gl::TEXTURE_2D, 0);
+
+            gl::DeleteFramebuffers(1, &raw const self.buffer);
+            self.buffer = new_fbo;
         }
     }
 

@@ -13,6 +13,7 @@ in vec2 TexCoords;
 
 struct Ambient {
   vec3 fog_of_war_color;
+  vec3 light;
 };
 
 struct Light {
@@ -92,7 +93,7 @@ vec3 get_light_color(Light light, vec2 at) {
 }
 
 vec3 light_influence(vec2 position) {
-  vec3 final_light = vec3(0.05);
+  vec3 final_light = ambient.light;
   for (int i = 0; i < active_lights; i++) {
     Light light = lights[i];
 
@@ -140,6 +141,6 @@ void main()
     FragColor = vec4(color, 1.0);
   } else {
     vec3 light_color = light_influence(position.xy);
-    FragColor = vec4(color * light_color * fog_of_war(view_pos.xy, position.xy), 1.0);
+    FragColor = vec4(color * light_color * fog_of_war(view_pos.xy, position.xy), 2.2);
   }
 }

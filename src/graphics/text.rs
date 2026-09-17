@@ -113,6 +113,50 @@ impl Default for TextBuilder {
     }
 }
 
+/// The way that UI text is justified.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum TextJustify {
+    /// Aligned to the left
+    #[default]
+    Left,
+    /// Aligned to the center
+    Center,
+    /// Aligned to the right
+    Right,
+}
+
+impl TextJustify {
+    /// Gets the x offset of `text` justified on `container_width` and `text_width`.
+    /// # Parameters
+    /// - `container_width`: the width of the container
+    /// - `text_width`: the width of the text
+    /// # Returns
+    /// The offset for text
+    #[must_use]
+    pub fn get_text_pos(self, container_width: f32, text_width: f32) -> f32 {
+        match self {
+            Self::Left => 0.0,
+            Self::Center => (container_width - text_width) / 2.0,
+            Self::Right => container_width - text_width,
+        }
+    }
+}
+
+/// Gets the width of `text` based on text `prop`.
+/// # Parameters
+/// - `text`: the provided text
+/// - `prop`: the text propetries
+/// - `font_map`: the font map
+/// # Returns
+/// The width of the text
+#[must_use]
+pub fn get_text_width(text: &str, prop: &TextProp, font_map: &FontMap) -> f32 {
+    text.chars()
+        .filter_map(|c| font_map.get(&c))
+        .map(|ch| (ch.advance >> 6) as f32 * prop.scale)
+        .sum()
+}
+
 /// This declares the scale and color of the text.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct TextProp {
@@ -120,6 +164,8 @@ pub struct TextProp {
     pub scale: f32,
     /// Color
     pub color: Rgb<f32>,
+    /// How text is aligened to a container.
+    pub horizontal_justify: TextJustify,
 }
 
 impl Default for TextProp {
@@ -127,6 +173,7 @@ impl Default for TextProp {
         Self {
             scale: 1.0,
             color: Rgb::new(1.0, 1.0, 1.0),
+            horizontal_justify: TextJustify::default(),
         }
     }
 }
@@ -160,7 +207,11 @@ impl Text {
         Self {
             text,
             pos,
-            text_prop: TextProp { scale, color },
+            text_prop: TextProp {
+                scale,
+                color,
+                horizontal_justify: TextJustify::Left,
+            },
             mesh,
         }
     }
@@ -184,21 +235,28 @@ impl Text {
 /// - `prop`: the propetries of text,
 /// - `font_map`,
 /// - `mesh`: the mesh of the text
-pub fn render_text(text: &str, pos: Vec2, prop: &TextProp, font_map: &FontMap, mesh: &Mesh) {
+pub fn render_text(
+    text: &str,
+    pos: Vec2,
+    prop: &TextProp,
+    font_map: &FontMap,
+    mesh: &Mesh,
+    container_width: f32,
+) {
     let text_shader = text_shader();
     text_shader.use_prog();
     text_shader.set_uniform(c"text_color", &prop.color);
 
-    let mut x = pos.x;
+    let text_width = get_text_width(text, prop, font_map);
+    let offset = prop
+        .horizontal_justify
+        .get_text_pos(container_width, text_width);
+    let mut x = pos.x + offset;
     unsafe {
         gl::ActiveTexture(gl::TEXTURE0);
         gl::BindVertexArray(mesh.vao);
 
-        for c in text.chars() {
-            let Some(ch) = font_map.get(&c) else {
-                continue;
-            };
-
+        for ch in text.chars().filter_map(|c| font_map.get(&c)) {
             let x_pos = (ch.bearing.x as f32).mul_add(prop.scale, x);
             let y_pos = ((ch.size.y - ch.bearing.y) as f32).mul_add(-prop.scale, pos.y);
 
@@ -360,6 +418,7 @@ impl Drawable for TextHandler {
                 &text.text_prop,
                 &self.font_map,
                 &text.mesh,
+                0.0,
             );
         }
     }

@@ -46,6 +46,7 @@ use crate::{
         drawable::Mesh,
         gbuffer::GBuffer,
         shader::{Shaders, get_shaders, ui_shader},
+        text::TextJustify,
         texture::{Texture, get_texture},
     },
     init::{init_freetype, init_glfw, load_text},
@@ -194,12 +195,13 @@ fn context_and_state(
 
     let fps_label = Label::builder()
         .size(UDim2::from_offset(100.0, 25.0))
-        .pos(UDim2::from_scale(1.0, 1.0))
+        .pos(UDim2::new(1.0, -10.0, 1.0, 0.0))
         .texture(get_texture("transparent"))
         .text("fps")
         .text_scale(0.75)
         .text_color(Rgb::new(0.5, 0.8, 0.2))
         .anchor_point(Vec2::one())
+        .text_h_justify(TextJustify::Right)
         .build_u();
 
     let game_state = GameState::build()
@@ -267,7 +269,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     load_text(&mut game_state, gamemode);
 
-    let lighting = GBuffer::new(WINDOW_SIZE);
+    let mut lighting = GBuffer::new(WINDOW_SIZE);
 
     let shaders = get_shaders();
     let render_quad = Mesh::create_quad(Vec2::one() * 2.0);
@@ -285,7 +287,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             &mut window,
             &mut game_state,
             &mut game_context,
-            &lighting,
+            &mut lighting,
         );
 
         // Lighting & controller updates / draws
@@ -350,7 +352,10 @@ fn prep_shaders(game_state: &GameState, shaders: &Shaders) {
     shaders.lighting.use_prog();
     shaders
         .lighting
-        .set_uniform(c"ambient.fog_of_war_color", &Rgb::new(0.1, 0.1, 0.1));
+        .set_uniform(c"ambient.fog_of_war_color", &Rgb::new(0.02, 0.02, 0.02));
+    shaders
+        .lighting
+        .set_uniform(c"ambient.light", &Rgb::new(0.05, 0.05, 0.05));
     game_state.map.load_lights_to_uniform(&shaders.lighting);
 }
 
@@ -369,7 +374,7 @@ fn handle_inputs(
     window: &mut Window,
     state: &mut GameState,
     context: &mut GameContext,
-    gbuffer: &GBuffer,
+    gbuffer: &mut GBuffer,
 ) {
     context
         .input

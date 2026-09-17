@@ -83,7 +83,7 @@ impl InputManager {
         glfw: &mut Glfw,
         events: &GlfwReceiver<(f64, WindowEvent)>,
         camera: &mut Camera,
-        gbuffer: &GBuffer,
+        gbuffer: &mut GBuffer,
     ) {
         self.input_char = None;
         self.raw_keys.clear();

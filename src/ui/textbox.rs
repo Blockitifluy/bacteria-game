@@ -9,7 +9,7 @@ use crate::{
     graphics::{
         self, Drawable,
         drawable::Mesh,
-        text::{TextProp, render_text},
+        text::{TextJustify, TextProp, render_text},
     },
     ui::{Image, Interact, Text, Texture, Transform, UDim2, Visibility},
 };
@@ -111,6 +111,7 @@ impl Drawable<&GameContext> for Textbox {
             &self.text_prop,
             &game_context.font_map,
             &self.text_mesh,
+            self.absolute_size(game_context.input.window_size).x,
         );
     }
 }
@@ -150,6 +151,7 @@ pub struct TextboxBuilder {
 
     text_color: Rgb<f32>,
     text_scale: f32,
+    h_justify: TextJustify,
 }
 
 impl TextboxBuilder {
@@ -232,6 +234,14 @@ impl TextboxBuilder {
         self
     }
 
+    #[doc(hidden)]
+    #[must_use]
+    #[inline]
+    pub const fn text_h_justify(mut self, j: TextJustify) -> Self {
+        self.h_justify = j;
+        self
+    }
+
     /// Builds `self` to an [`Textbox`].
     /// # Returns
     /// The [`Textbox`], returns [`None`] when `texture` isn't set.
@@ -257,6 +267,7 @@ impl TextboxBuilder {
                 text_prop: TextProp {
                     scale: self.text_scale,
                     color: self.text_color,
+                    horizontal_justify: self.h_justify,
                 },
                 enabled: true,
                 text_mesh: Mesh::create_text(),
@@ -288,6 +299,7 @@ impl Default for TextboxBuilder {
             placeholder_text: String::new(),
             text_color: Rgb::new(1.0, 1.0, 1.0),
             text_scale: 1.0,
+            h_justify: TextJustify::Left,
         }
     }
 }

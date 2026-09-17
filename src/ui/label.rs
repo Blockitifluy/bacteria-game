@@ -9,7 +9,7 @@ use crate::{
     graphics::{
         Drawable, Texture,
         drawable::Mesh,
-        text::{TextProp, render_text},
+        text::{TextJustify, TextProp, render_text},
     },
     ui::{
         Text, Texture as UITexture, Transform, UDim2, Visibility, button::TextButtonBuilder,
@@ -64,6 +64,7 @@ impl Drawable<&GameContext> for Label {
             &self.text_prop,
             &game_context.font_map,
             &self.text_mesh,
+            self.absolute_size(game_context.input.window_size).x,
         );
     }
 }
@@ -130,6 +131,7 @@ pub struct LabelBuilder {
     text: String,
     text_color: Rgb<f32>,
     text_scale: f32,
+    h_justify: TextJustify,
 }
 
 impl LabelBuilder {
@@ -212,6 +214,14 @@ impl LabelBuilder {
         self
     }
 
+    #[doc(hidden)]
+    #[must_use]
+    #[inline]
+    pub const fn text_h_justify(mut self, j: TextJustify) -> Self {
+        self.h_justify = j;
+        self
+    }
+
     /// Instead of building into [`Label`], build as [`super::TextButton`].
     #[must_use]
     #[inline]
@@ -243,6 +253,7 @@ impl LabelBuilder {
                 text_prop: TextProp {
                     scale: self.text_scale,
                     color: self.text_color,
+                    horizontal_justify: self.h_justify,
                 },
                 text_mesh: Mesh::create_text(),
             }
@@ -273,6 +284,7 @@ impl Default for LabelBuilder {
             text: String::new(),
             text_color: Rgb::new(1.0, 1.0, 1.0),
             text_scale: 1.0,
+            h_justify: TextJustify::Left,
         }
     }
 }

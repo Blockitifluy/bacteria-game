@@ -87,6 +87,7 @@ For map props, each frame of the sprite is the orientation, in order of:
 - [x] Map loading
 - [x] Fonts
 - [x] Lights
+- [x] Lights on the GPU
 - [x] Audio
 - [ ] More Assets
 - [x] UI System
