@@ -326,6 +326,7 @@ impl ShaderUniform for Rgb<f32> {
 macro_rules! shaders {
     ($($shader:ident, $compiler:ident);*) => {
         /// Shader programs used in game.
+        #[derive(Debug)]
         pub struct Shaders {
             $(
                 #[allow(missing_docs)]

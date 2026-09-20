@@ -14,15 +14,30 @@ use crate::{
 
 /// Trait used for getting the directional values of a rotation.
 pub trait Directional {
+    /// Gets the rotation of `self` in radians.
+    fn rotation(&self) -> f32;
+
+    /// Sets the rotation to `rot` in radians.
+    fn set_rotation(&mut self, rot: f32);
+
     /// The forward direction
-    fn front(&self) -> Vec2;
+    fn front(&self) -> Vec2 {
+        let rot = self.rotation();
+
+        Vec2::new(rot.sin(), rot.cos())
+    }
     /// The backward direction
     fn back(&self) -> Vec2 {
         -self.front()
     }
 
     /// The right direction
-    fn right(&self) -> Vec2;
+    fn right(&self) -> Vec2 {
+        use std::f32::consts::PI;
+        let rot = self.rotation();
+
+        Vec2::new((rot + PI / 2.0).sin(), (rot + PI / 2.0).cos())
+    }
     /// The left direction
     fn left(&self) -> Vec2 {
         -self.right()
@@ -130,17 +145,12 @@ impl Sprite {
 }
 
 impl Directional for Sprite {
-    fn front(&self) -> Vec2 {
-        Vec2::new(self.rotation.sin(), self.rotation.cos())
+    fn rotation(&self) -> f32 {
+        self.rotation
     }
 
-    fn right(&self) -> Vec2 {
-        use std::f32::consts::PI;
-
-        Vec2::new(
-            (self.rotation + PI / 2.0).sin(),
-            (self.rotation + PI / 2.0).cos(),
-        )
+    fn set_rotation(&mut self, rot: f32) {
+        self.rotation = rot;
     }
 }
 

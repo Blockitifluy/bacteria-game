@@ -368,7 +368,7 @@ impl Director {
 
         let mut prop = Prop::from_name(DEFAULT_PROP_NAME).unwrap();
         prop.inner.position = snap_to_grid(position, SCALE_LENGTH_RATIO / 2.0);
-        prop.inner.z_index = 3;
+        prop.inner.z_index = 1;
         prop.inner.scale = Vec2::one() * SCALE_LENGTH_RATIO;
 
         state.map.props.push(prop);

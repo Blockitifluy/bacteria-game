@@ -54,7 +54,7 @@ float get_transparency_factor(vec2 from, vec2 to) {
   } else {
     step = abs(delta.y);
   }
-  step *= 200.0;
+  step *= 64.0;
 
   delta /= step;
 
@@ -65,7 +65,7 @@ float get_transparency_factor(vec2 from, vec2 to) {
   while (i <= step) {
     vec2 coord = world_to_coord(current);
     if (coord_in_screen(coord)) {
-      transparency *= texture(gTransparency, coord).r;
+      transparency = min(texture(gTransparency, coord).r, transparency);
     }
 
     current += delta;
@@ -141,6 +141,6 @@ void main()
     FragColor = vec4(color, 1.0);
   } else {
     vec3 light_color = light_influence(position.xy);
-    FragColor = vec4(color * light_color * fog_of_war(view_pos.xy, position.xy), 2.2);
+    FragColor = vec4(color * light_color * fog_of_war(view_pos.xy, position.xy), 1.0);
   }
 }

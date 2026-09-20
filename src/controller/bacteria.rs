@@ -28,7 +28,7 @@ pub fn create_bacteria(texture: Arc<Texture>) -> Box<BacteriaController> {
 
     let mut sprite = Sprite::new_from_texture(texture, 64);
     sprite.position = start_pos;
-    sprite.z_index = 1;
+    sprite.z_index = 3;
     sprite.scale = Vec2::new(0.3, 0.3);
 
     Box::new(BacteriaController {

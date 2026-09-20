@@ -148,6 +148,13 @@ where
         self.to_local() + mesh.world_position()
     }
 
+    /// Converts `self` into a global coordinate position.
+    /// # Returns
+    /// The global coordinate position
+    fn to_global_coord(self, mesh: &TileMesh) -> IVec2 {
+        self.to_coord() + mesh.position * TILEMESH_LENGTH
+    }
+
     /// Converts `self` into an index.
     /// # Returns
     /// The index, [`None`] if out of range

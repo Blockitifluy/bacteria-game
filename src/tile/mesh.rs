@@ -140,8 +140,6 @@ impl TileMesh {
 
     fn create_tilemap_texture(&mut self) {
         unsafe {
-            
-
             // tile buffer
             gl::CreateBuffers(1, &raw mut self.tile_buffer);
             assert_ne!(self.tile_buffer, 0);
@@ -151,7 +149,7 @@ impl TileMesh {
                 gl::TEXTURE_BUFFER,
                 TILEMESH_AREA as isize * size_of::<TileID>().cast_signed(),
                 std::ptr::null(),
-                gl::DYNAMIC_DRAW,
+                gl::DYNAMIC_READ,
             );
 
             // tile texture
@@ -249,6 +247,8 @@ impl TileMesh {
     }
 
     /// Converts a global space vector to grid space.
+    /// # Parameters
+    /// - `global`: global space vector
     /// # Parameters
     /// - `global`: global space vector
     /// # Returns

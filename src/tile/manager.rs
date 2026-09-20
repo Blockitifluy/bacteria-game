@@ -2,6 +2,7 @@
 use std::{
     collections::{HashMap, hash_map::Entry},
     ptr,
+    slice::from_raw_parts_mut,
     sync::Arc,
 };
 
@@ -12,7 +13,7 @@ use crate::{
     graphics::{Drawable, drawable::Mesh, shader::tilemap_shader},
     hitbox::Hitbox,
     tile::{
-        atlas::{Atlas, TILEMESH_LENGTH, TileID},
+        atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH, TileID},
         def::TileDef,
         mesh::{TILEMESH_SCALE, TileMesh},
         util::{TileCoordinate, TileError, global_coord_minor_major, xy_to_i},
@@ -210,17 +211,7 @@ impl TileManager {
     /// updates every tile, instead the once needing to be updated.
     pub fn update_all_tile_render(&self) {
         for mesh in self.tiles.values() {
-            let render = self.get_tile_buffer_data(mesh);
-            unsafe {
-                gl::BindBuffer(gl::TEXTURE_BUFFER, mesh.tile_buffer);
-                gl::BufferSubData(
-                    gl::TEXTURE_BUFFER,
-                    0,
-                    size_of_val(render.as_slice()).cast_signed(),
-                    render.as_ptr().cast(),
-                );
-                gl::BindBuffer(gl::TEXTURE_BUFFER, 0);
-            }
+            self.update_tile_buffer(mesh);
         }
     }
 
@@ -297,16 +288,26 @@ impl TileManager {
 
 // Tile modification
 impl TileManager {
-    #[must_use]
-    fn get_tile_buffer_data(&self, mesh: &TileMesh) -> Vec<u16> {
-        mesh.get_tile_data()
-            .iter()
-            .enumerate()
-            .map(|(i, _)| {
-                let global_coord = i.to_coord() + mesh.position * TILEMESH_LENGTH;
-                self.get_atlas_index_for_tile(global_coord)
-            })
-            .collect()
+    fn update_tile_buffer(&self, mesh: &TileMesh) {
+        unsafe {
+            gl::BindBuffer(gl::TEXTURE_BUFFER, mesh.tile_buffer);
+            let tile_data = gl::MapBuffer(gl::TEXTURE_BUFFER, gl::WRITE_ONLY);
+            assert!(!tile_data.is_null(), "couldn't map tile buffer");
+            let tile_slice: &mut [TileID] =
+                from_raw_parts_mut(tile_data.cast(), TILEMESH_AREA as usize);
+
+            tile_slice.iter_mut().enumerate().for_each(|(i, data)| {
+                let global_coord = i.to_global_coord(mesh);
+                *data = self.get_atlas_index_for_tile(global_coord);
+            });
+
+            let success = gl::UnmapBuffer(gl::TEXTURE_BUFFER);
+            if success == gl::FALSE {
+                eprintln!("failed to map");
+            }
+
+            gl::BindBuffer(gl::TEXTURE_BUFFER, 0);
+        }
     }
 
     /// Updates the [`TileMesh`]s around `at` for their tile connectivity.
@@ -317,24 +318,10 @@ impl TileManager {
     /// This function is prefered to used instead of [`Self::update_all_tile_render`], As it only
     /// update the tiles needed.
     pub fn update_render_meshs_around(&self, at: IVec2, force: bool) {
-        let mut update_neighbours = false;
-
-        if let Some(mesh) = self.get_mesh_at(&at) {
-            update_neighbours = mesh.updated_renders;
-
-            let render = self.get_tile_buffer_data(mesh);
-
-            unsafe {
-                gl::BindBuffer(gl::TEXTURE_BUFFER, mesh.tile_buffer);
-                gl::BufferSubData(
-                    gl::TEXTURE_BUFFER,
-                    0,
-                    size_of_val(render.as_slice()).cast_signed(),
-                    render.as_ptr().cast(),
-                );
-                gl::BindBuffer(gl::TEXTURE_BUFFER, 0);
-            }
-        }
+        let update_neighbours = self.get_mesh_at(&at).map_or(false, |mesh| {
+            self.update_tile_buffer(mesh);
+            mesh.updated_renders
+        });
 
         if !(update_neighbours && force) {
             return;

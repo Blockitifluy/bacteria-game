@@ -265,8 +265,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut last_time = glfw.get_time();
     let (mut game_context, mut game_state) = context_and_state(gamemode, args.map.as_deref())?;
 
-    glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
-
     load_text(&mut game_state, gamemode);
 
     let mut lighting = GBuffer::new(WINDOW_SIZE);
@@ -348,6 +346,7 @@ fn prep_shaders(game_state: &GameState, shaders: &Shaders) {
     game_state.camera.bind_to_shader(&shaders.sprite);
     game_state.camera.bind_to_shader(&shaders.text);
     game_state.camera.bind_to_shader(&shaders.ui);
+    eprintln!("{shaders:?}");
 
     shaders.lighting.use_prog();
     shaders

@@ -28,7 +28,7 @@ pub fn create_player(texture: Arc<Texture>) -> Box<PlayerController> {
 
     let mut sprite = Sprite::new_from_texture(texture, 64);
     sprite.scale = Vec2::new(0.2, 0.2);
-    sprite.z_index = 1;
+    sprite.z_index = 3;
     sprite.position = start_pos;
 
     Box::new(PlayerController {

@@ -90,12 +90,12 @@ impl Prop {
 }
 
 impl Directional for Prop {
-    fn front(&self) -> Vec2 {
-        self.inner.front()
+    fn rotation(&self) -> f32 {
+        self.inner.rotation()
     }
 
-    fn right(&self) -> Vec2 {
-        self.inner.right()
+    fn set_rotation(&mut self, rot: f32) {
+        self.inner.set_rotation(rot);
     }
 }
 
@@ -125,19 +125,25 @@ pub struct PropDef {
 
 macro_rules! add_defs {
     ($($name:literal, $texture:literal, $frame_width:literal);*)  => {
-impl PropDef {
-    /// Gets the loaded prop definitions.
-    /// # Returns
-    /// A hashmap of defs
-    pub fn get_prop_defs() -> &'static HashMap<&'static str, PropDef> {
-        static DEFS: OnceLock<HashMap<&str, PropDef>> = OnceLock::new();
+        impl PropDef {
+            /// Gets the loaded prop definitions.
+            /// # Returns
+            /// A hashmap of defs
+            pub fn get_prop_defs() -> &'static HashMap<&'static str, PropDef> {
+                static DEFS: OnceLock<HashMap<&str, PropDef>> = OnceLock::new();
 
-        DEFS.get_or_init(|| {
-            HashMap::from([$(($name, PropDef { texture_name: $texture, frame_width: $frame_width } )),*])
-        })
-    }
-}
+                DEFS.get_or_init(|| {
+                    HashMap::from([$(($name, PropDef { texture_name: $texture, frame_width: $frame_width } )),*])
+                })
+            }
+        }
     };
 }
 
-add_defs!("filing_cabinet", "filing_cabinet", 32; "test", "test", 64);
+add_defs!(
+    "filing_cabinet", "filing_cabinet", 32;
+    "test", "test", 64;
+    "metal_crate", "metal_crate", 32;
+    "paper_litter", "paper_litter", 32;
+    "wall_light", "wall_light", 32
+);
