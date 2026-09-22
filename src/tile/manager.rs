@@ -318,7 +318,7 @@ impl TileManager {
     /// This function is prefered to used instead of [`Self::update_all_tile_render`], As it only
     /// update the tiles needed.
     pub fn update_render_meshs_around(&self, at: IVec2, force: bool) {
-        let update_neighbours = self.get_mesh_at(&at).map_or(false, |mesh| {
+        let update_neighbours = self.get_mesh_at(&at).is_some_and(|mesh| {
             self.update_tile_buffer(mesh);
             mesh.updated_renders
         });

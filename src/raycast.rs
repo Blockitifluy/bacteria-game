@@ -119,36 +119,6 @@ impl RayTarget {
     }
 }
 
-/// Does the raycast hit a tile. Doesn't care about where it hits.
-#[must_use]
-pub fn raycast_does_hit_tile<HitCheck>(ray: Ray, manager: &TileManager, hit_check: HitCheck) -> bool
-where
-    HitCheck: Fn(&TileDef, Vec2) -> bool,
-{
-    let Ray { origin, dir, .. } = ray;
-
-    let step = dir.abs().component_max() * TILEMESH_LENGTH_F * 2.0;
-
-    let delta = Vec2::new(dir.x, dir.y) / step;
-
-    let mut current = origin;
-    let mut i = 0.0;
-    #[allow(clippy::while_float)]
-    while i <= step {
-        let t_coord = global_to_global_coord(current);
-        let tile_def = manager.get_tile_def_at_global(t_coord);
-
-        if tile_def.is_some_and(|h| hit_check(h, current)) {
-            return true;
-        }
-
-        current += delta;
-        i += 1.0;
-    }
-
-    false
-}
-
 /// Raycasting, but for only tiles.
 /// # Parameters
 /// - `ray`,
@@ -283,15 +253,15 @@ pub fn raycast_vec(ray: Ray, state: &GameState) -> Vec<RayResult> {
 pub fn raycast(ray: Ray, state: &GameState) -> Option<RayResult> {
     let results = raycast_vec_unsorted(ray, state);
 
-    let mut closest_index: Option<usize> = None;
+    let mut closest: Option<&RayResult> = None;
     let mut distance = f32::MAX;
-    for (i, res) in results.iter().enumerate() {
+    for res in &results {
         let current_distance = (res.hit - ray.origin).mag_sq();
         if current_distance < distance {
-            closest_index = Some(i);
+            closest = Some(res);
             distance = current_distance;
         }
     }
 
-    closest_index.map(|i| results[i].clone())
+    closest.cloned()
 }

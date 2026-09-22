@@ -51,6 +51,7 @@ use crate::{
     },
     init::{init_freetype, init_glfw, load_text},
     input::InputManager,
+    item::{DroppedItem, get_item_def},
     map::{
         editor::director::{DIRECTOR_ID, create_director},
         loader::{export_map, load_map, load_map_from_file},
@@ -79,74 +80,19 @@ pub use camera::Camera;
 pub use graphics::texture::TextureCollection;
 
 pub mod camera;
+pub mod controller;
 pub mod game;
+pub mod graphics;
 pub mod hitbox;
 mod init;
 pub mod input;
+pub mod item;
 pub mod light;
+pub mod map;
 pub mod raycast;
 pub mod sprite;
-/// User interface
-pub mod ui {
-    pub use lib::*;
-    pub use udim::*;
-
-    pub use button::{ImageButton, TextButton};
-    pub use image::Image;
-    pub use label::Label;
-    pub use textbox::Textbox;
-
-    pub mod button;
-    pub mod gui;
-    pub mod image;
-    pub mod label;
-    pub mod textbox;
-
-    mod lib;
-    mod udim;
-}
-/// Module related to rendering graphics.
-pub mod graphics {
-    pub use drawable::Drawable;
-    pub use shader::Shader;
-    pub use texture::Texture;
-
-    pub mod drawable;
-    pub mod gbuffer;
-    pub mod shader;
-    pub mod text;
-    pub mod texture;
-}
-/// Module relating controlling [`Sprite`]s
-pub mod controller {
-    pub use lib::*;
-
-    pub mod bacteria;
-    mod lib;
-    pub mod player;
-}
-/// Map handling
-pub mod map {
-    pub use lib::*;
-    pub use prop::Prop;
-
-    mod lib;
-    /// For editing maps
-    pub mod editor {
-        pub mod director;
-    }
-    pub mod loader;
-    pub mod prop;
-}
-/// Tile mesh related module
-pub mod tile {
-    pub mod atlas;
-    pub mod def;
-    pub mod manager;
-    pub mod mesh;
-    pub mod pathfind;
-    pub mod util;
-}
+pub mod tile;
+pub mod ui;
 
 load_sounds_macro!("resources/sounds");
 
@@ -262,8 +208,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let gamemode = GameMode::mode_from_args(&args);
 
+    let dropped_item = DroppedItem::new(get_item_def("pistol").unwrap());
+
     let mut last_time = glfw.get_time();
     let (mut game_context, mut game_state) = context_and_state(gamemode, args.map.as_deref())?;
+    let _ = game_state.add_controller(Box::new(dropped_item));
 
     load_text(&mut game_state, gamemode);
 
@@ -336,6 +285,9 @@ fn update_controllers(context: &GameContext, state: &mut GameState) {
     let state_ptr = ptr::from_mut(state);
     for controller in state.get_controllers_mut() {
         controller.update(context, borrow_dodge!(state_ptr)); // Don't worry it's safe
+    }
+
+    for controller in state.get_controllers() {
         controller.draw(());
     }
 }

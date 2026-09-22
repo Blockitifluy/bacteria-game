@@ -4,7 +4,10 @@
 //! # Game State
 //! The mutable state of the game such as: [`Controller`]s and playing audio.
 use std::{
-    collections::{HashMap, hash_map},
+    collections::{
+        HashMap,
+        hash_map::{self, Entry},
+    },
     io::{Write, stdout},
     sync::Arc,
 };
@@ -148,6 +151,41 @@ impl GameState {
     #[must_use]
     pub fn get_controllers(&self) -> hash_map::Values<'_, ControllerID, ControllerBox> {
         self.controllers.values()
+    }
+
+    /// Adds a `controller`.
+    /// # Parameters
+    /// - `controller`: the controller added
+    /// # Errors
+    /// Returns the controller, if the id is already inserted.
+    /// # Returns
+    /// `()`
+    pub fn add_controller(&mut self, controller: ControllerBox) -> Result<(), ControllerBox> {
+        if let Entry::Vacant(ent) = self.controllers.entry(controller.id()) {
+            ent.insert(controller);
+            Ok(())
+        } else {
+            Err(controller)
+        }
+    }
+
+    /// Adds a `controller`.
+    /// # Parameters
+    /// - `controller`: the controller added
+    /// # Errors
+    /// Returns the controller, if the id is already inserted.
+    /// # Returns
+    /// The same controller as the parameter as a mutable reference.
+    pub fn add_controller_mut(
+        &mut self,
+        controller: ControllerBox,
+    ) -> Result<&mut (dyn Controller + 'static), ControllerBox> {
+        if let Entry::Vacant(ent) = self.controllers.entry(controller.id()) {
+            let insert: &mut (dyn Controller + 'static) = ent.insert(controller).as_mut();
+            Ok(insert)
+        } else {
+            Err(controller)
+        }
     }
 
     /// Deletes the controller with the id.
