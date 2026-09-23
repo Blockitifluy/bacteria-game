@@ -83,6 +83,15 @@ pub trait HealthController {
         self.health().is_none()
     }
 
+    /// Damages `self` by `damage`.
+    fn damage(&mut self, damage: f32) {
+        let Some(health) = self.health() else {
+            return;
+        };
+
+        self.set_health(health - damage);
+    }
+
     /// Sets health with `new_h`.
     fn set_health(&mut self, new_h: f32);
 

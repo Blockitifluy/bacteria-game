@@ -6,6 +6,7 @@ use ultraviolet::Vec2;
 use crate::{
     controller::{Controller, ControllerID, HealthController},
     graphics::Drawable,
+    hitbox::Hitbox,
     item::ItemDef,
     sprite::Sprite,
 };
@@ -16,6 +17,7 @@ pub struct DroppedItem {
     pub def: &'static ItemDef,
     /// The attached [`Sprite`].
     pub sprite: Sprite,
+    hitbox: Hitbox,
     id: ControllerID,
 }
 
@@ -36,8 +38,14 @@ impl DroppedItem {
         );
 
         let id = INNER_ID.fetch_add(1, Ordering::Relaxed);
+        let hitbox = Hitbox::from_center(Vec2::zero(), Vec2::one() * 0.3);
 
-        Self { def, sprite, id }
+        Self {
+            def,
+            sprite,
+            id,
+            hitbox,
+        }
     }
 }
 
@@ -57,7 +65,7 @@ impl Controller for DroppedItem {
     }
 
     fn hitbox(&self) -> Option<&crate::hitbox::Hitbox> {
-        None
+        Some(&self.hitbox)
     }
 
     fn as_any(&self) -> &dyn std::any::Any {

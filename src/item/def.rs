@@ -6,6 +6,7 @@ use std::{
 
 use crate::{
     graphics::{Texture, texture::get_texture},
+    item::active::{ActiveItem, Weapon},
     sprite::SpriteTexture,
 };
 
@@ -26,6 +27,17 @@ impl ItemDef {
         SpriteTexture {
             texture: self.texture.clone(),
             frame_width: self.frame_width,
+        }
+    }
+
+    /// Creates a new [`ActiveItem`] from `self`.
+    pub fn new_active(&'static self) -> Option<Box<dyn ActiveItem>> {
+        match self.id {
+            "pistol" => Some(Box::new(Weapon {
+                def: self,
+                last_fire: 0.0,
+            })),
+            _ => None,
         }
     }
 }

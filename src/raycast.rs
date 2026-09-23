@@ -198,6 +198,7 @@ pub fn raycast_vec_unsorted(ray: Ray, state: &GameState) -> Vec<RayResult> {
 
     // Sprite hits
     if ray.hit_controllers {
+        let r_2 = ray.dir.mag_sq();
         for controller in state.get_controllers() {
             if Some(controller.id()) == ray.ignore {
                 continue;
@@ -210,6 +211,10 @@ pub fn raycast_vec_unsorted(ray: Ray, state: &GameState) -> Vec<RayResult> {
             let Some(hit) = hitbox.intersects_ray(ray) else {
                 continue;
             };
+
+            if (hit - ray.origin).mag_sq() > r_2 {
+                continue;
+            }
 
             results.push(RayResult {
                 target: RayTarget::Controller(controller.id()),

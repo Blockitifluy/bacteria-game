@@ -257,7 +257,15 @@ impl GameState {
     /// - `name`: the audio name
     /// # Returns
     /// A [`StaticSoundHandle`], can be [`None`].
-    pub fn play_audio(&mut self, context: &GameContext, name: &str) -> Option<StaticSoundHandle> {
+    pub fn play_audio<Edit>(
+        &mut self,
+        context: &GameContext,
+        name: &str,
+        edit: Edit,
+    ) -> Option<StaticSoundHandle>
+    where
+        Edit: FnOnce(&mut StaticSoundHandle),
+    {
         let sound = context.sound_data.get(name);
 
         let Some(sound_inner) = sound else {
@@ -265,10 +273,14 @@ impl GameState {
             return None;
         };
 
-        self.audio_manager
+        let mut audio = self
+            .audio_manager
             .play(sound_inner.clone())
             .inspect_err(|e| eprintln!("sound play error {e}"))
-            .ok()
+            .ok();
+        audio.as_mut().map(|a| edit(a));
+
+        audio
     }
 }
 

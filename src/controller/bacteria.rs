@@ -102,6 +102,10 @@ impl Controller for BacteriaController {
         }
 
         self.move_to_pathfind(context.delta as f32);
+
+        if self.health <= 0.0 {
+            state.delete_controller(self.id());
+        }
     }
 
     fn set_position(&mut self, new: Vec2) {

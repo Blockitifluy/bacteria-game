@@ -3,16 +3,17 @@ use std::{f32, sync::Arc};
 
 use crate::{
     GameContext,
-    controller::{Controller, HealthController, PLAYER_ID, SpeedCont},
+    controller::{Controller, ControllerID, HealthController, PLAYER_ID, SpeedCont},
     game::GameState,
     graphics::{Drawable, Texture},
     hitbox::Hitbox,
-    raycast::{Ray, RayTarget, raycast_tile},
+    item::{DroppedItem, active::ActiveItem},
+    raycast::{Ray, RayTarget, raycast_vec_unsorted},
     sprite::Sprite,
-    tile::{def::METAL_FLOOR, manager::TileManager},
+    tile::manager::TileManager,
 };
 use bacteria_derive::SpeedCont;
-use glfw::{Key, MouseButton};
+use glfw::Key;
 use ultraviolet::{Mat4, Vec2, Vec3};
 
 /// Creates a new player
@@ -23,7 +24,6 @@ use ultraviolet::{Mat4, Vec2, Vec3};
 #[must_use]
 pub fn create_player(texture: Arc<Texture>) -> Box<PlayerController> {
     let start_pos = Vec2::new(1.0, 0.5);
-
     let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.125);
 
     let mut sprite = Sprite::new_from_texture(texture, 64);
@@ -35,6 +35,7 @@ pub fn create_player(texture: Arc<Texture>) -> Box<PlayerController> {
         max_speed: 1.0,
         current_speed: 0.0,
         acceleration: 1.5,
+        equipped: None,
 
         health: 100.0,
         max_health: 100.0,
@@ -45,7 +46,7 @@ pub fn create_player(texture: Arc<Texture>) -> Box<PlayerController> {
 }
 
 /// Controls the player sprite.
-#[derive(SpeedCont, Debug)]
+#[derive(SpeedCont)]
 pub struct PlayerController {
     /// The maximum walk speed
     pub max_speed: f32,
@@ -54,6 +55,7 @@ pub struct PlayerController {
     /// The player sprite
     pub sprite: Sprite,
 
+    equipped: Option<Box<dyn ActiveItem>>,
     health: f32,
     max_health: f32,
 
@@ -77,22 +79,43 @@ impl PlayerController {
         self.sprite.rotation = angle;
     }
 
-    fn click_cast(&self, dir: Vec2, context: &GameContext, state: &mut GameState) {
-        let mut ray = Ray::new(self.position(), dir * 2.5);
-        ray.hit_controllers = false;
+    fn item_pickup(
+        &mut self,
+        context: &GameContext,
+        state: &mut GameState,
+        id: ControllerID,
+    ) -> bool {
+        let Some(cont) = state.get_controller_mut(&id) else {
+            return false;
+        };
+
+        let Some(item_drop) = cont.as_mut_any().downcast_mut::<DroppedItem>() else {
+            return false;
+        };
+
+        if let Some(equipped) = item_drop.def.new_active() {
+            self.equipped = Some(equipped);
+            self.equipped.as_mut().map(|x| x.on_equip(context, state));
+
+            state.delete_controller(id);
+            return true;
+        }
+
+        false
+    }
+    fn equip_dropped(&mut self, dir: Vec2, context: &GameContext, state: &mut GameState) {
+        let mut ray = Ray::new(self.position(), dir * 0.5);
+        ray.hit_tiles = false;
         ray.ignore = Some(self.id());
 
-        match raycast_tile(ray, &state.map.tile_manager, |def, _| def.is_collidable) {
-            Some(ray) if let RayTarget::Tile(tile) = ray.target => {
-                state.play_audio(context, "laugh");
-                state
-                    .map
-                    .tile_manager
-                    .modify_tile(tile, METAL_FLOOR, true)
-                    .unwrap();
+        for res in raycast_vec_unsorted(ray, state) {
+            let RayTarget::Controller(id) = res.target else {
+                continue;
+            };
+
+            if self.item_pickup(context, state, id) {
+                break;
             }
-            None => println!("ray hit nothing"),
-            _ => unreachable!(),
         }
     }
 }
@@ -108,8 +131,8 @@ impl Controller for PlayerController {
             .input
             .key_direction_normalised(Key::A, Key::D, Key::S, Key::W);
 
-        if context.input.key_pressed(MouseButton::Left) {
-            self.click_cast(mouse_dir, context, state);
+        if context.input.key_pressed(Key::Q) {
+            self.equip_dropped(mouse_dir, context, state);
         }
 
         self.move_player(context.delta as f32, move_dir, &state.map.tile_manager);
@@ -120,6 +143,11 @@ impl Controller for PlayerController {
         state
             .camera
             .set_view(Mat4::identity().translated(&camera_pos));
+
+        let id = self.id();
+        if let Some(ref mut equipped) = self.equipped {
+            equipped.on_update(id, context, state);
+        }
     }
 
     fn set_position(&mut self, new: Vec2) {
