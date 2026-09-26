@@ -6,3 +6,5 @@ pub use dropped::*;
 pub mod active;
 pub mod def;
 pub mod dropped;
+
+pub mod weapon;

@@ -6,8 +6,7 @@ use ultraviolet::Vec2;
 use crate::{
     GameContext,
     controller::{
-        BACTERIA_ID, Controller, HealthController, PLAYER_ID, PathData, PathfindController,
-        SpeedCont,
+        Controller, ControllerID, HealthController, PathData, PathfindController, SpeedCont,
     },
     game::GameState,
     graphics::{Drawable, Texture},
@@ -92,7 +91,7 @@ impl PathfindController for BacteriaController {
 
 impl Controller for BacteriaController {
     fn update(&mut self, context: &GameContext, state: &mut GameState) {
-        if let Some(player_con) = state.get_controller(&PLAYER_ID) {
+        if let Some(player_con) = state.get_controller(&ControllerID::Player) {
             let pos = player_con.position();
 
             if context.current_time - self.since_last_pathfind >= Self::PATHFIND_COOLDOWN {
@@ -118,7 +117,7 @@ impl Controller for BacteriaController {
     }
 
     fn id(&self) -> super::ControllerID {
-        BACTERIA_ID
+        ControllerID::Bacteria
     }
 
     fn hitbox(&self) -> Option<&Hitbox> {

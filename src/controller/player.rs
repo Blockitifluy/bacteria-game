@@ -1,15 +1,18 @@
 //! The player's controller
-use std::{f32, sync::Arc};
+use std::{
+    f32::{self, consts::PI},
+    sync::Arc,
+};
 
 use crate::{
     GameContext,
-    controller::{Controller, ControllerID, HealthController, PLAYER_ID, SpeedCont},
+    controller::{Controller, ControllerID, HealthController, SpeedCont},
     game::GameState,
     graphics::{Drawable, Texture},
     hitbox::Hitbox,
     item::{DroppedItem, active::ActiveItem},
-    raycast::{Ray, RayTarget, raycast_vec_unsorted},
-    sprite::Sprite,
+    raycast::{Ray, RayTarget, raycast_vec},
+    sprite::{Directional, Sprite},
     tile::manager::TileManager,
 };
 use bacteria_derive::SpeedCont;
@@ -95,7 +98,7 @@ impl PlayerController {
 
         if let Some(equipped) = item_drop.def.new_active() {
             self.equipped = Some(equipped);
-            self.equipped.as_mut().map(|x| x.on_equip(context, state));
+            if let Some(x) = self.equipped.as_mut() { x.on_equip(context, state) }
 
             state.delete_controller(id);
             return true;
@@ -103,20 +106,36 @@ impl PlayerController {
 
         false
     }
+
     fn equip_dropped(&mut self, dir: Vec2, context: &GameContext, state: &mut GameState) {
         let mut ray = Ray::new(self.position(), dir * 0.5);
         ray.hit_tiles = false;
         ray.ignore = Some(self.id());
 
-        for res in raycast_vec_unsorted(ray, state) {
+        for res in raycast_vec(ray, state) {
             let RayTarget::Controller(id) = res.target else {
-                continue;
+                break;
             };
 
             if self.item_pickup(context, state, id) {
                 break;
             }
         }
+    }
+
+    fn drop_item(&mut self, state: &mut GameState) {
+        let Some(ref mut equipped) = self.equipped else {
+            return;
+        };
+
+        let mut dropped = DroppedItem::new(equipped.get_def());
+        dropped.set_position(self.position());
+        dropped.apply_force(self.sprite.front().normalized());
+        dropped.set_rotation(rand::random_range(-PI..PI));
+
+        let _ = state.add_controller(Box::new(dropped));
+
+        self.equipped = None;
     }
 }
 
@@ -132,7 +151,11 @@ impl Controller for PlayerController {
             .key_direction_normalised(Key::A, Key::D, Key::S, Key::W);
 
         if context.input.key_pressed(Key::Q) {
-            self.equip_dropped(mouse_dir, context, state);
+            if self.equipped.is_none() {
+                self.equip_dropped(mouse_dir, context, state);
+            } else {
+                self.drop_item(state);
+            }
         }
 
         self.move_player(context.delta as f32, move_dir, &state.map.tile_manager);
@@ -162,7 +185,7 @@ impl Controller for PlayerController {
 
     #[inline]
     fn id(&self) -> super::ControllerID {
-        PLAYER_ID
+        ControllerID::Player
     }
 
     #[inline]

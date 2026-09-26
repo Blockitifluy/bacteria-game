@@ -278,7 +278,7 @@ impl GameState {
             .play(sound_inner.clone())
             .inspect_err(|e| eprintln!("sound play error {e}"))
             .ok();
-        audio.as_mut().map(|a| edit(a));
+        audio.as_mut().map(edit);
 
         audio
     }

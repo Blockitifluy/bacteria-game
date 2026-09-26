@@ -54,8 +54,6 @@ pub fn create_director() -> Box<Director> {
 }
 
 /// Director ID
-pub const DIRECTOR_ID: ControllerID = 3;
-
 /// The mode that the director is in.
 #[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
 pub enum DirectorMode {
@@ -668,7 +666,7 @@ impl Controller for Director {
     }
 
     fn id(&self) -> ControllerID {
-        DIRECTOR_ID
+        ControllerID::Director
     }
 
     fn hitbox(&self) -> Option<&crate::hitbox::Hitbox> {

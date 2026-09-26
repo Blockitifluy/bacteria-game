@@ -24,7 +24,7 @@ pub trait Directional {
     fn front(&self) -> Vec2 {
         let rot = self.rotation();
 
-        Vec2::new(rot.sin(), rot.cos())
+        Vec2::new(rot.sin(), -rot.cos())
     }
     /// The backward direction
     fn back(&self) -> Vec2 {
@@ -36,7 +36,7 @@ pub trait Directional {
         use std::f32::consts::PI;
         let rot = self.rotation();
 
-        Vec2::new((rot + PI / 2.0).sin(), (rot + PI / 2.0).cos())
+        Vec2::new((rot + PI / 2.0).sin(), -(rot + PI / 2.0).cos())
     }
     /// The left direction
     fn left(&self) -> Vec2 {

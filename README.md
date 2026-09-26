@@ -94,6 +94,10 @@ For map props, each frame of the sprite is the orientation, in order of:
 - [x] Map Editor
   - [x] Light Placement
   - [ ] Create Map
+- [x] Items
+- [ ] Windows Compilation
+- [ ] Use XML files for defs
+- [ ] Particle system
 
 ## Credits
 

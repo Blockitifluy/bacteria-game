@@ -39,7 +39,7 @@ use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
-    controller::{BACTERIA_ID, PLAYER_ID, bacteria::create_bacteria, player::create_player},
+    controller::{ControllerID, bacteria::create_bacteria, player::create_player},
     game::{GameContext, GameMode, GameState},
     graphics::{
         Drawable,
@@ -53,7 +53,7 @@ use crate::{
     input::InputManager,
     item::{DroppedItem, get_item_def},
     map::{
-        editor::director::{DIRECTOR_ID, create_director},
+        editor::director::create_director,
         loader::{export_map, load_map, load_map_from_file},
     },
     tile::{atlas::Atlas, def::load_atlas},
@@ -154,9 +154,11 @@ fn context_and_state(
         .map(get_map_from_mode(gamemode, map_path, atlas)?)
         .add_ui(UIHandle::FPS, UIType::Label(Box::new(fps_label)))
         .gamemode(gamemode)
-        .add_controller_mode(Main, PLAYER_ID, || create_player(test_texture))
-        .add_controller_mode(Main, BACTERIA_ID, || create_bacteria(bacteria_texture))
-        .add_controller_mode(Editor, DIRECTOR_ID, || create_director())
+        .add_controller_mode(Main, ControllerID::Player, || create_player(test_texture))
+        .add_controller_mode(Main, ControllerID::Bacteria, || {
+            create_bacteria(bacteria_texture)
+        })
+        .add_controller_mode(Editor, ControllerID::Director, || create_director())
         .build(font_map, game_context.input.window_size);
 
     Ok((game_context, game_state))
@@ -208,10 +210,13 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let gamemode = GameMode::mode_from_args(&args);
 
-    let dropped_item = DroppedItem::new(get_item_def("pistol").unwrap());
-
     let mut last_time = glfw.get_time();
     let (mut game_context, mut game_state) = context_and_state(gamemode, args.map.as_deref())?;
+
+    let dropped_item = DroppedItem::new(get_item_def("pistol").unwrap());
+    let _ = game_state.add_controller(Box::new(dropped_item));
+
+    let dropped_item = DroppedItem::new(get_item_def("ar").unwrap());
     let _ = game_state.add_controller(Box::new(dropped_item));
 
     load_text(&mut game_state, gamemode);

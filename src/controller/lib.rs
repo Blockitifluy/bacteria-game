@@ -1,4 +1,4 @@
-use std::any::Any;
+use std::{any::Any, fmt};
 
 use ultraviolet::Vec2;
 
@@ -11,12 +11,54 @@ use crate::{
 };
 
 /// The ID of a [`Controller`].
-pub type ControllerID = u32;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ControllerID {
+    /// The controller key for the [`super::player::PlayerController`].
+    Player,
+    /// The controller key for the [`super::bacteria::BacteriaController`].
+    Bacteria,
+    /// The controller key for the [`crate::map::editor::director::Director`].
+    Director,
+    /// The controller key for a [`crate::item::DroppedItem`] with an inner id.
+    DroppedItem(u32),
+}
 
-/// The controller key for the Player Controller.
-pub const PLAYER_ID: ControllerID = 0;
-/// The controller key for the Bacteria Controller.
-pub const BACTERIA_ID: ControllerID = 1;
+impl ControllerID {
+    /// Is `self` a [`Self::Player`].
+    #[must_use]
+    pub const fn is_player(self) -> bool {
+        matches!(self, Self::Player)
+    }
+
+    /// Is `self` a [`Self::Bacteria`].
+    #[must_use]
+    pub const fn is_bacteria(self) -> bool {
+        matches!(self, Self::Bacteria)
+    }
+
+    /// Is `self` a [`Self::Director`].
+    #[must_use]
+    pub const fn is_director(self) -> bool {
+        matches!(self, Self::Director)
+    }
+
+    /// Is `self` a [`Self::DroppedItem`].
+    #[must_use]
+    pub const fn is_dropped_item(self) -> bool {
+        matches!(self, Self::DroppedItem(_))
+    }
+}
+
+impl fmt::Display for ControllerID {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Player => write!(f, "player"),
+            Self::Bacteria => write!(f, "bacteria"),
+            Self::Director => write!(f, "director"),
+            Self::DroppedItem(inner) => write!(f, "dropped item {inner}"),
+        }
+    }
+}
 
 /// A controller that updates every frame.
 pub trait Controller
