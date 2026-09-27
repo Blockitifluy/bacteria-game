@@ -6,6 +6,7 @@ use std::{ffi::CStr, os::raw::c_void, ptr, rc::Rc};
 use freetype::{Face, FtResult, Library, face::LoadFlag};
 use glfw::{Context, Glfw, GlfwReceiver, PWindow, WindowEvent};
 use prisma::Rgb;
+use rfd::MessageDialog;
 use ultraviolet::IVec2;
 
 use crate::{
@@ -24,10 +25,12 @@ use crate::{
 /// # Returns
 /// (`GLFW` struct, Window and event handler)
 pub fn init_glfw(window_size: IVec2) -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
-    use glfw::fail_on_errors;
+    use glfw::{WindowHint, fail_on_errors};
     let mut glfw = glfw::init(fail_on_errors!()).unwrap();
-    glfw.window_hint(glfw::WindowHint::ContextVersion(3, 3));
-    glfw.window_hint(glfw::WindowHint::Samples(Some(4)));
+    glfw.window_hint(WindowHint::ContextVersion(4, 0));
+    glfw.window_hint(WindowHint::Samples(Some(4)));
+    glfw.window_hint(WindowHint::OpenGlProfile(glfw::OpenGlProfileHint::Core));
+    glfw.window_hint(WindowHint::OpenGlForwardCompat(true));
 
     let (mut window, events) = glfw
         .create_window(
@@ -45,7 +48,7 @@ pub fn init_glfw(window_size: IVec2) -> (Glfw, PWindow, GlfwReceiver<(f64, Windo
     window.set_size_polling(true);
     window.set_scroll_polling(true);
     window.set_char_polling(true);
-    gl::load_with(|s| glfw.get_proc_address_raw(s).unwrap() as *const std::os::raw::c_void);
+    gl::load_with(|s| load_proc(&glfw, s));
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
@@ -65,6 +68,21 @@ pub fn init_glfw(window_size: IVec2) -> (Glfw, PWindow, GlfwReceiver<(f64, Windo
     (glfw, window, events)
 }
 
+fn load_proc(glfw: &Glfw, s: &'static str) -> *const c_void {
+    let ptr = glfw.get_proc_address_raw(s);
+
+    let Some(ptr) = ptr else {
+        MessageDialog::new()
+            .set_title("GLFW error!")
+            .set_level(rfd::MessageLevel::Error)
+            .set_buttons(rfd::MessageButtons::Ok)
+            .set_description(format!("Couldn't load {s}"))
+            .show();
+        panic!("glfw: couldn't load {s}");
+    };
+
+    ptr as *const c_void
+}
 fn load_characters(face: &Face) -> FtResult<FontMap> {
     let mut font_map = FontMap::with_capacity(128);
 

@@ -140,7 +140,7 @@ add_defs!(
     });
     "ar", "ar", frame_width: 128, drop_scale: 1.5, inner_def: InnerDef::Weapon(WeaponDef {
         damage: 10.0,
-        rpm: 750.0,
+        rpm: 500.0,
         range: 2.5,
         break_glass: true
     });

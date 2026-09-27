@@ -97,7 +97,8 @@ For map props, each frame of the sprite is the orientation, in order of:
 - [x] Items
 - [ ] Windows Compilation
 - [ ] Use XML files for defs
-- [ ] Particle system
+- [ ] Particle Emittion
+- [ ] Scene System
 
 ## Credits
 
