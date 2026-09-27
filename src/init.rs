@@ -26,20 +26,36 @@ use crate::{
 /// (`GLFW` struct, Window and event handler)
 pub fn init_glfw(window_size: IVec2) -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
     use glfw::{WindowHint, fail_on_errors};
-    let mut glfw = glfw::init(fail_on_errors!()).unwrap();
-    glfw.window_hint(WindowHint::ContextVersion(4, 0));
+    let mut glfw = match glfw::init(fail_on_errors!()) {
+        Ok(glfw) => glfw,
+        Err(e) => {
+            rfd::MessageDialog::new()
+                .set_title("GLFW error!")
+                .set_buttons(rfd::MessageButtons::Ok)
+                .set_level(rfd::MessageLevel::Error)
+                .set_description(format!("Couldn't initalise glfw: {e:?}"))
+                .show();
+            panic!("glfw init error: {e:?}");
+        }
+    };
+    glfw.window_hint(WindowHint::ContextVersion(3, 3));
     glfw.window_hint(WindowHint::Samples(Some(4)));
-    glfw.window_hint(WindowHint::OpenGlProfile(glfw::OpenGlProfileHint::Core));
-    glfw.window_hint(WindowHint::OpenGlForwardCompat(true));
+    glfw.window_hint(WindowHint::OpenGlProfile(glfw::OpenGlProfileHint::Compat));
 
-    let (mut window, events) = glfw
-        .create_window(
-            window_size.x as u32,
-            window_size.y as u32,
-            "Bacteria",
-            glfw::WindowMode::Windowed,
-        )
-        .expect("failed to create GLFW window");
+    let Some((mut window, events)) = glfw.create_window(
+        window_size.x as u32,
+        window_size.y as u32,
+        "Bacteria",
+        glfw::WindowMode::Windowed,
+    ) else {
+        rfd::MessageDialog::new()
+            .set_title("GLFW error!")
+            .set_buttons(rfd::MessageButtons::Ok)
+            .set_level(rfd::MessageLevel::Error)
+            .set_description(format!("Couldn't create window"))
+            .show();
+        panic!("glfw couldn't create window");
+    };
 
     window.make_current();
     window.set_key_polling(true);
@@ -68,10 +84,8 @@ pub fn init_glfw(window_size: IVec2) -> (Glfw, PWindow, GlfwReceiver<(f64, Windo
     (glfw, window, events)
 }
 
-fn load_proc(glfw: &Glfw, s: &'static str) -> *const c_void {
-    let ptr = glfw.get_proc_address_raw(s);
-
-    let Some(ptr) = ptr else {
+fn load_proc(glfw: &Glfw, s: &str) -> *const c_void {
+    let Some(ptr) = glfw.get_proc_address_raw(s) else {
         MessageDialog::new()
             .set_title("GLFW error!")
             .set_level(rfd::MessageLevel::Error)
