@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<defs>
+  <item id="test">
+    <texture>test</texture>
+    <frame_width>64</frame_width>
+    <drop_scale>1</drop_scale>
+    <none />
+  </item>
+
+  <item id="pistol">
+    <texture>pistol</texture>
+    <frame_width>64</frame_width>
+    <drop_scale>0.75</drop_scale>
+    <weapon>
+      <damage>15</damage>
+      <rpm>120</rpm>
+      <range>2.5</range>
+      <break_glass>false</break_glass>
+    </weapon>
+  </item>
+
+  <item id="ar">
+    <texture>ar</texture>
+    <frame_width>128</frame_width>
+    <drop_scale>1.5</drop_scale>
+    <weapon>
+      <damage>10</damage>
+      <rpm>600</rpm>
+      <range>2.5</range>
+      <break_glass>true</break_glass>
+    </weapon>
+  </item>
+</defs>

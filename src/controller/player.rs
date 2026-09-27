@@ -98,7 +98,9 @@ impl PlayerController {
 
         if let Some(equipped) = item_drop.def.new_active() {
             self.equipped = Some(equipped);
-            if let Some(x) = self.equipped.as_mut() { x.on_equip(context, state) }
+            if let Some(x) = self.equipped.as_mut() {
+                x.on_equip(context, state)
+            }
 
             state.delete_controller(id);
             return true;
@@ -109,7 +111,6 @@ impl PlayerController {
 
     fn equip_dropped(&mut self, dir: Vec2, context: &GameContext, state: &mut GameState) {
         let mut ray = Ray::new(self.position(), dir * 0.5);
-        ray.hit_tiles = false;
         ray.ignore = Some(self.id());
 
         for res in raycast_vec(ray, state) {

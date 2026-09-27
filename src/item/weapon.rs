@@ -1,6 +1,7 @@
 //! An [`ActiveItem`] of any type of weapon, melee or short/long ranged.
 use glfw::MouseButton;
 use kira::Tween;
+use serde::Deserialize;
 
 use crate::{
     controller::ControllerID,
@@ -11,7 +12,7 @@ use crate::{
 };
 
 /// The definition for [`Weapon`].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct WeaponDef {
     /// The damage applied to the target of the weapon.
     pub damage: f32,

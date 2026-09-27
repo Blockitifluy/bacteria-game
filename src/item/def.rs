@@ -12,13 +12,14 @@ use crate::{
     },
     sprite::SpriteTexture,
 };
+use serde::Deserialize;
 use with_builtin_macros::with_eager_expansions;
 
 /// The definition for the tile.
 #[derive(Debug)]
 pub struct ItemDef {
     /// The item identifier
-    pub id: &'static str,
+    pub id: Box<str>,
     /// The texture
     pub texture: Arc<Texture>,
     /// The width of frame
@@ -52,7 +53,7 @@ impl ItemDef {
 impl Default for ItemDef {
     fn default() -> Self {
         Self {
-            id: "no-name",
+            id: "no-name".into(),
             frame_width: 32,
             drop_scale: 1.0,
             texture: get_texture("test"),
@@ -61,8 +62,21 @@ impl Default for ItemDef {
     }
 }
 
+impl From<ItemDefMeta> for ItemDef {
+    fn from(value: ItemDefMeta) -> Self {
+        Self {
+            id: value.id,
+            texture: get_texture(&value.texture),
+            frame_width: value.frame_width,
+            drop_scale: value.drop_scale,
+            inner_def: value.inner_def,
+        }
+    }
+}
+
 /// The more specific details about an item.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename = "#content", rename_all = "kebab-case")]
 #[non_exhaustive]
 pub enum InnerDef {
     /// Nothing special about the item
@@ -105,49 +119,28 @@ impl InnerDef {
     inner_def_var!(weapon, Weapon, "weapon", WeaponDef);
 }
 
-/// A macro defining all tiles.
-/// # Example
-/// ```rust norun
-/// add_defs!(
-/// // ..
-/// // Name, unique ID, description, parameters;
-/// "test", "test", /* for parameters, look at `TileDef` */;
-/// )
-/// ```
-macro_rules! add_defs {
-    ($($id:literal, $tex_name:literal, $($prop:ident: $value:expr),*);*;) => {
-        /// Loads items definitions.
-        /// # Parameters
-        /// - `textures`: a texture map
-        /// # Returns
-        /// The def map
-                #[allow(clippy::needless_update)]
-        fn load_item_defs() -> DefCollection {
-            DefCollection::from([
-                $(($id, ItemDef { id: $id, texture: get_texture($tex_name), $($prop: $value,)* ..Default::default() }),)*
-            ])
-        }
-    };
+// META
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+struct DefsMeta {
+    #[serde(rename = "item")]
+    defs: Vec<ItemDefMeta>,
 }
 
-add_defs!(
-    "test", "test",;
-    "pistol", "pistol", frame_width: 64, drop_scale: 0.75, inner_def: InnerDef::Weapon(WeaponDef {
-        damage: 15.0,
-        rpm: 120.0,
-        range: 2.5,
-        break_glass: false
-    });
-    "ar", "ar", frame_width: 128, drop_scale: 1.5, inner_def: InnerDef::Weapon(WeaponDef {
-        damage: 10.0,
-        rpm: 750.0,
-        range: 2.5,
-        break_glass: true
-    });
-);
+#[derive(Debug, Deserialize)]
+struct ItemDefMeta {
+    #[serde(rename = "@id")]
+    id: Box<str>,
+    texture: Box<str>,
+    frame_width: i32,
+    drop_scale: f32,
+    #[serde(rename = "#content")]
+    inner_def: InnerDef,
+}
 
 /// A [`HashMap`] of [`ItemDef`]s that load when the game starts.
-pub type DefCollection = HashMap<&'static str, ItemDef>;
+pub type DefCollection = HashMap<Box<str>, ItemDef>;
 
 /// Gets all of the [`ItemDef`] loaded when the game starts.
 #[must_use]
@@ -155,8 +148,14 @@ pub fn get_item_defs() -> &'static DefCollection {
     static DEFS: OnceLock<DefCollection> = OnceLock::new();
 
     DEFS.get_or_init(|| {
-        println!("loading item defs");
-        load_item_defs()
+        let defs_loaded: DefsMeta =
+            serde_xml_rs::from_str(include_str!("../resources/items.xml")).unwrap();
+        let texture_transform: HashMap<_, _> = defs_loaded
+            .defs
+            .into_iter()
+            .map(|d| (d.id.clone(), ItemDef::from(d)))
+            .collect();
+        texture_transform
     })
 }
 
