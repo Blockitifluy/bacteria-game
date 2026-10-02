@@ -2,10 +2,15 @@
 use glfw::MouseButton;
 use kira::Tween;
 use serde::Deserialize;
+use ultraviolet::Vec2;
 
 use crate::{
     controller::ControllerID,
     game::{GameContext, GameState},
+    graphics::{
+        particle::{Emitter, EmitterProperties},
+        texture::get_texture,
+    },
     item::{InnerDef, ItemDef, active::ActiveItem},
     raycast::{Ray, RayResult, RayTarget, raycast},
     tile::def::{GLASS, METAL_FLOOR},
@@ -32,6 +37,7 @@ pub struct Weapon {
     pub(super) inner_def: WeaponDef,
 }
 
+// Main
 impl Weapon {
     fn on_shoot(&mut self, id: ControllerID, context: &GameContext, state: &mut GameState) {
         if context.current_time - self.last_fire < 60.0 / f64::from(self.inner_def.rpm) {
@@ -63,11 +69,11 @@ impl Weapon {
         ray.ignore = Some(id);
 
         if let Some(res) = raycast(ray, state) {
-            self.on_hit(&res, state);
+            self.on_hit(res, state);
         }
     }
 
-    fn on_hit(&self, res: &RayResult, state: &mut GameState) {
+    fn on_hit(&self, res: RayResult, state: &mut GameState) {
         match res.target {
             RayTarget::Controller(hit_id) => {
                 let Some(hit) = state.get_controller_mut(&hit_id) else {
@@ -77,6 +83,8 @@ impl Weapon {
                 hit.damage(self.inner_def.damage);
             }
             RayTarget::Tile(coord) if self.inner_def.break_glass => {
+                Self::spawn_impact_effect(res, state);
+
                 let tile_manager = &mut state.map.tile_manager;
                 if tile_manager.get_tile_id_at_global(coord) == Some(GLASS) {
                     let _ = tile_manager.modify_tile(coord, METAL_FLOOR, true);
@@ -84,6 +92,29 @@ impl Weapon {
             }
             RayTarget::Tile(_) => (),
         }
+    }
+}
+
+// Effects
+impl Weapon {
+    fn spawn_impact_effect(res: RayResult, state: &mut GameState) {
+        let prop = EmitterProperties {
+            speed: 2.0,
+            rotational_speed: 720f32.to_radians(),
+            particle_lifetime: 0.25,
+            random_rotation: true,
+            rate: 0.0,
+            expire: Some(0.25),
+            scale: Vec2::one() * 0.05,
+            spawn_direction: crate::graphics::particle::SpawnDirection::Sector {
+                mid: res.normal,
+                angle: 90.0f32.to_radians(),
+            },
+        };
+        let mut emitter = Emitter::new(get_texture("spark"), prop, res.hit);
+
+        emitter.emit(5);
+        let _ = state.add_controller(Box::new(emitter));
     }
 }
 

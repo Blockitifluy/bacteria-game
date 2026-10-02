@@ -11,13 +11,6 @@ use prisma::Rgb;
 use ultraviolet::{IVec2, Mat3, Mat4, Vec2};
 use with_builtin_macros::with_eager_expansions;
 
-/// Compiles the sprite [`Shader`].
-/// # Panics
-/// When shaders can't be converted into [`CString`].
-/// # Errors
-/// Returns errors about compiling GLSL shaders.
-/// # Returns
-/// The compiled shader program
 fn compile_sprite_shader() -> Result<Shader, String> {
     let frag_source = CString::new(include_str!("shader/sprite/sprite.frag"))
         .expect("sprite frag shader failed to compile");
@@ -31,13 +24,6 @@ fn compile_sprite_shader() -> Result<Shader, String> {
     Ok(shader)
 }
 
-/// Compiles the tilemap [`Shader`].
-/// # Panics
-/// When shaders can't be converted into [`CString`].
-/// # Errors
-/// Returns errors about compiling GLSL shaders.
-/// # Returns
-/// The compiled shader program
 fn compile_tilemap_shader() -> Result<Shader, String> {
     let frag_source = CString::new(include_str!("shader/tile/tile.frag"))
         .expect("tile frag shader failed to compile");
@@ -56,13 +42,6 @@ fn compile_tilemap_shader() -> Result<Shader, String> {
     Ok(shader)
 }
 
-/// Compiles the text rendering [`Shader`].
-/// # Panics
-/// When shaders can't be converted into [`CString`].
-/// # Errors
-/// Returns errors about compiling GLSL shaders.
-/// # Returns
-/// The compiled shader program
 fn compile_text_shader() -> Result<Shader, String> {
     let frag_source = CString::new(include_str!("shader/text/text.frag"))
         .expect("text frag shader failed to compile");
@@ -76,13 +55,6 @@ fn compile_text_shader() -> Result<Shader, String> {
     Ok(shader)
 }
 
-/// Compiles the text rendering [`Shader`].
-/// # Panics
-/// When shaders can't be converted into [`CString`].
-/// # Errors
-/// Returns errors about compiling GLSL shaders.
-/// # Returns
-/// The compiled shader program
 fn compile_ui_shader() -> Result<Shader, String> {
     let frag_source =
         CString::new(include_str!("shader/ui/ui.frag")).expect("ui frag shader failed to compile");
@@ -107,6 +79,22 @@ fn compile_lighting_shader() -> Result<Shader, String> {
     shader.set_uniform(c"gPosition", &0);
     shader.set_uniform(c"gColor", &1);
     shader.set_uniform(c"gTransparency", &2);
+
+    Ok(shader)
+}
+
+fn compile_particle_shader() -> Result<Shader, String> {
+    let frag_source = CString::new(include_str!("shader/particle/particle.frag"))
+        .expect("particle frag shader failed to compile");
+    let vert_source = CString::new(include_str!("shader/particle/particle.vert"))
+        .expect("particle vert shader failed to compile");
+
+    let shader = Shader::new(&frag_source, &vert_source)?;
+    shader.use_prog();
+    shader.set_uniform(c"gPosition", &0);
+    shader.set_uniform(c"gColor", &1);
+    shader.set_uniform(c"gTransparency", &2);
+    shader.set_uniform(c"particle.texture", &3);
 
     Ok(shader)
 }
@@ -368,5 +356,6 @@ shaders!(
     tilemap, compile_tilemap_shader;
     text, compile_text_shader;
     ui, compile_ui_shader;
-    lighting, compile_lighting_shader
+    lighting, compile_lighting_shader;
+    particle, compile_particle_shader
 );

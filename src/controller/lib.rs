@@ -21,6 +21,8 @@ pub enum ControllerID {
     Director,
     /// The controller key for a [`crate::item::DroppedItem`] with an inner id.
     DroppedItem(u32),
+    /// The controller key for a [`crate::graphics::particle::Emitter`] with an inner id.
+    ParticleEmitter(u32),
 }
 
 impl ControllerID {
@@ -56,6 +58,7 @@ impl fmt::Display for ControllerID {
             Self::Bacteria => write!(f, "bacteria"),
             Self::Director => write!(f, "director"),
             Self::DroppedItem(inner) => write!(f, "dropped item {inner}"),
+            Self::ParticleEmitter(inner) => write!(f, "particle emitter {inner}"),
         }
     }
 }

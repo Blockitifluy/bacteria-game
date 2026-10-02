@@ -99,7 +99,7 @@ impl PlayerController {
         if let Some(equipped) = item_drop.def.new_active() {
             self.equipped = Some(equipped);
             if let Some(x) = self.equipped.as_mut() {
-                x.on_equip(context, state)
+                x.on_equip(context, state);
             }
 
             state.delete_controller(id);

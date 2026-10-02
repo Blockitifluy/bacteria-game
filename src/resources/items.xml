@@ -24,8 +24,8 @@
     <frame_width>128</frame_width>
     <drop_scale>1.5</drop_scale>
     <weapon>
-      <damage>10</damage>
-      <rpm>600</rpm>
+      <damage>20</damage>
+      <rpm>300</rpm>
       <range>2.5</range>
       <break_glass>true</break_glass>
     </weapon>

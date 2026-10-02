@@ -62,12 +62,14 @@ impl Default for Ray {
 }
 
 /// The result of a [`raycast`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct RayResult {
     /// The hit target
     pub target: RayTarget,
     /// Where the ray hit.
     pub hit: Vec2,
+    /// The normal where the ray hit
+    pub normal: Vec2,
 }
 
 /// The target that [`Ray`] hits.
@@ -119,6 +121,21 @@ impl RayTarget {
     }
 }
 
+fn calculute_normal(hitbox: &Hitbox, hit: Vec2) -> Vec2 {
+    const EPSILON: f32 = 0.01;
+    if (hit.x - hitbox.min.x).abs() < EPSILON {
+        Vec2::unit_x()
+    } else if (hit.x - hitbox.max.x).abs() < EPSILON {
+        -Vec2::unit_x()
+    } else if (hit.y - hitbox.min.y).abs() < EPSILON {
+        Vec2::unit_y()
+    } else if (hit.y - hitbox.max.y).abs() < EPSILON {
+        -Vec2::unit_y()
+    } else {
+        Vec2::zero()
+    }
+}
+
 /// Raycasting, but for only tiles.
 /// # Parameters
 /// - `ray`,
@@ -165,9 +182,10 @@ where
         if tile_def.is_some_and(|h| hit_check(h, current)) {
             let hitbox =
                 Hitbox::from_size(global_coord_to_global(t_coord), TileMesh::size_of_tile());
-            let intersection = hitbox.intersects_ray(ray)?;
+            let hit = hitbox.intersects_ray(ray)?;
             return Some(RayResult {
-                hit: intersection,
+                hit,
+                normal: calculute_normal(&hitbox, hit),
                 target: RayTarget::Tile(t_coord),
             });
         }
@@ -218,6 +236,7 @@ pub fn raycast_vec_unsorted(ray: Ray, state: &GameState) -> Vec<RayResult> {
 
             results.push(RayResult {
                 target: RayTarget::Controller(controller.id()),
+                normal: calculute_normal(hitbox, hit),
                 hit,
             });
         }
@@ -258,9 +277,9 @@ pub fn raycast_vec(ray: Ray, state: &GameState) -> Vec<RayResult> {
 pub fn raycast(ray: Ray, state: &GameState) -> Option<RayResult> {
     let results = raycast_vec_unsorted(ray, state);
 
-    let mut closest: Option<&RayResult> = None;
+    let mut closest: Option<RayResult> = None;
     let mut distance = f32::MAX;
-    for res in &results {
+    for res in results {
         let current_distance = (res.hit - ray.origin).mag_sq();
         if current_distance < distance {
             closest = Some(res);
@@ -268,5 +287,5 @@ pub fn raycast(ray: Ray, state: &GameState) -> Option<RayResult> {
         }
     }
 
-    closest.cloned()
+    closest
 }

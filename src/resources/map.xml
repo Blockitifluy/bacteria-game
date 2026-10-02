@@ -129,4 +129,7 @@
       <frame>1</frame>
     </prop>
   </props>
+  <spawnpoints>
+    <li x="0" y="0">bacteria</li>
+  </spawnpoints>
 </map>

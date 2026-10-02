@@ -143,6 +143,8 @@ struct ItemDefMeta {
 pub type DefCollection = HashMap<Box<str>, ItemDef>;
 
 /// Gets all of the [`ItemDef`] loaded when the game starts.
+/// # Panics
+/// Panics if the `items.xml` doesn't is malformed.
 #[must_use]
 pub fn get_item_defs() -> &'static DefCollection {
     static DEFS: OnceLock<DefCollection> = OnceLock::new();

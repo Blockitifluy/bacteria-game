@@ -45,7 +45,7 @@ use crate::{
         Drawable,
         drawable::Mesh,
         gbuffer::GBuffer,
-        shader::{Shaders, get_shaders, ui_shader},
+        shader::{Shaders, get_shaders},
         text::TextJustify,
         texture::{Texture, get_texture},
     },
@@ -202,6 +202,14 @@ fn game_close(gamemode: GameMode, game_state: &GameState) -> Result<(), Box<dyn 
     Ok(())
 }
 
+fn load_items(game_state: &mut GameState) {
+    let dropped_item = DroppedItem::new(get_item_def("pistol").unwrap());
+    let _ = game_state.add_controller(Box::new(dropped_item));
+
+    let dropped_item = DroppedItem::new(get_item_def("ar").unwrap());
+    let _ = game_state.add_controller(Box::new(dropped_item));
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
 
@@ -213,12 +221,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut last_time = glfw.get_time();
     let (mut game_context, mut game_state) = context_and_state(gamemode, args.map.as_deref())?;
 
-    let dropped_item = DroppedItem::new(get_item_def("pistol").unwrap());
-    let _ = game_state.add_controller(Box::new(dropped_item));
-
-    let dropped_item = DroppedItem::new(get_item_def("ar").unwrap());
-    let _ = game_state.add_controller(Box::new(dropped_item));
-
+    load_items(&mut game_state);
     load_text(&mut game_state, gamemode);
 
     let mut lighting = GBuffer::new(WINDOW_SIZE);
@@ -265,7 +268,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 
         // UI draw / updating
         update_fps_counter(game_context.delta as f32, &mut game_state.gui);
-        draw_ui(&game_state, &game_context);
+        game_state.gui.draw(&game_context);
+        game_state.text_handler.draw(());
 
         last_time = game_context.current_time;
         game_state.clear_deletions();
@@ -298,6 +302,7 @@ fn update_controllers(context: &GameContext, state: &mut GameState) {
 }
 
 fn prep_shaders(game_state: &GameState, shaders: &Shaders) {
+    game_state.camera.bind_to_shader(&shaders.particle);
     game_state.camera.bind_to_shader(&shaders.lighting);
     game_state.camera.bind_to_shader(&shaders.tilemap);
     game_state.camera.bind_to_shader(&shaders.sprite);
@@ -353,18 +358,4 @@ fn reset_buffers(window: &mut Window) {
         gl::ClearColor(0.0, 0.0, 0.0, 1.0);
         gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
     }
-}
-
-fn draw_ui(game_state: &GameState, game_context: &GameContext) {
-    // Draw on top
-    unsafe {
-        gl::Clear(gl::DEPTH_BUFFER_BIT);
-    }
-
-    ui_shader().use_prog();
-    for ui in game_state.gui.interfaces.values() {
-        ui.draw(game_context);
-    }
-
-    game_state.text_handler.draw(());
 }
