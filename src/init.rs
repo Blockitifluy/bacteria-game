@@ -6,7 +6,6 @@ use std::{ffi::CStr, os::raw::c_void, ptr, rc::Rc};
 use freetype::{Face, FtResult, Library, face::LoadFlag};
 use glfw::{Context, Glfw, GlfwReceiver, PWindow, WindowEvent};
 use prisma::Rgb;
-use rfd::MessageDialog;
 use ultraviolet::IVec2;
 
 use crate::{
@@ -52,7 +51,7 @@ pub fn init_glfw(window_size: IVec2) -> (Glfw, PWindow, GlfwReceiver<(f64, Windo
             .set_title("GLFW error!")
             .set_buttons(rfd::MessageButtons::Ok)
             .set_level(rfd::MessageLevel::Error)
-            .set_description(format!("Couldn't create window"))
+            .set_description("Couldn't create window")
             .show();
         panic!("glfw couldn't create window");
     };
@@ -85,17 +84,8 @@ pub fn init_glfw(window_size: IVec2) -> (Glfw, PWindow, GlfwReceiver<(f64, Windo
 }
 
 fn load_proc(glfw: &Glfw, s: &str) -> *const c_void {
-    let Some(ptr) = glfw.get_proc_address_raw(s) else {
-        MessageDialog::new()
-            .set_title("GLFW error!")
-            .set_level(rfd::MessageLevel::Error)
-            .set_buttons(rfd::MessageButtons::Ok)
-            .set_description(format!("Couldn't load {s}"))
-            .show();
-        panic!("glfw: couldn't load {s}");
-    };
-
-    ptr as *const c_void
+    glfw.get_proc_address_raw(s)
+        .map_or(ptr::null(), |x| x as *const c_void)
 }
 fn load_characters(face: &Face) -> FtResult<FontMap> {
     let mut font_map = FontMap::with_capacity(128);

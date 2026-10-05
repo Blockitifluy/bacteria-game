@@ -18,6 +18,18 @@ cargo run
 
 To build it for release (which bring optimisation and reduces file size) append the `--release` flag to both of the commands.
 
+## Compiling from Linux to x86_64-pc-windows-gnu
+
+The reason why the project uses the `bundled` feature on `freetype-rs` is because of issues with cross compiling with pkg-config, this does cause an increase of file size to the executable.
+
+For compiling freetype, install the mingw-w64-zlib.
+
+For arch-based, use yay or any other AUR helper:
+
+```bash
+yay -S mingw-w64-zlib
+```
+
 ## Contribution
 
 Before committing or merging make sure to run the linter `clippy`:
