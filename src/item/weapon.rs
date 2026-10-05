@@ -46,7 +46,7 @@ impl Weapon {
         self.last_fire = context.current_time;
 
         state.play_audio(context, "gunshot", |sound| {
-            sound.set_volume(-10.0, Tween::default());
+            sound.set_volume(-1.0, Tween::default());
         });
 
         self.on_fire(id, context, state);

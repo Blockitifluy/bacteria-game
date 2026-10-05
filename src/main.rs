@@ -272,7 +272,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         game_state.text_handler.draw(());
 
         last_time = game_context.current_time;
-        game_state.clear_deletions();
+        unsafe {
+            game_state.clear_deletions();
+        }
 
         reset_buffers(&mut window);
     }

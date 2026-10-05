@@ -241,7 +241,9 @@ impl GameState {
     /// Clears every controller from [`GameState::for_deletion`].
     /// # Note
     /// This shouldn't be called for a [`Controller`].
-    pub fn clear_deletions(&mut self) {
+    /// # Safety
+    /// As opposed to [`GameState::delete_controller`], this deletes every controller immeditately.
+    pub unsafe fn clear_deletions(&mut self) {
         let mut lock = stdout().lock();
         for id in self.for_deletion.drain(..) {
             writeln!(lock, "deleted controller: {id}").unwrap();

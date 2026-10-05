@@ -213,8 +213,8 @@ impl TextboxBuilder {
     #[doc(hidden)]
     #[must_use]
     #[inline]
-    pub fn placeholder_text(mut self, t: &str) -> Self {
-        t.clone_into(&mut self.placeholder_text);
+    pub fn placeholder_text(mut self, t: impl Into<String>) -> Self {
+        self.placeholder_text = t.into();
         self
     }
 

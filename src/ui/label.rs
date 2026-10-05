@@ -193,8 +193,8 @@ impl LabelBuilder {
     #[doc(hidden)]
     #[must_use]
     #[inline]
-    pub fn text(mut self, t: &str) -> Self {
-        t.clone_into(&mut self.text);
+    pub fn text(mut self, t: impl Into<String>) -> Self {
+        self.text = t.into();
         self
     }
 

@@ -24,19 +24,37 @@ use crate::{
 /// # Returns
 /// (`GLFW` struct, Window and event handler)
 pub fn init_glfw(window_size: IVec2) -> (Glfw, PWindow, GlfwReceiver<(f64, WindowEvent)>) {
-    use glfw::fail_on_errors;
-    let mut glfw = glfw::init(fail_on_errors!()).unwrap();
-    glfw.window_hint(glfw::WindowHint::ContextVersion(3, 3));
-    glfw.window_hint(glfw::WindowHint::Samples(Some(4)));
+    use glfw::{WindowHint, fail_on_errors};
+    let mut glfw = match glfw::init(fail_on_errors!()) {
+        Ok(glfw) => glfw,
+        Err(e) => {
+            rfd::MessageDialog::new()
+                .set_title("GLFW error!")
+                .set_buttons(rfd::MessageButtons::Ok)
+                .set_level(rfd::MessageLevel::Error)
+                .set_description(format!("Couldn't initalise glfw: {e:?}"))
+                .show();
+            panic!("glfw init error: {e:?}");
+        }
+    };
+    glfw.window_hint(WindowHint::ContextVersion(3, 3));
+    glfw.window_hint(WindowHint::Samples(Some(4)));
+    glfw.window_hint(WindowHint::OpenGlProfile(glfw::OpenGlProfileHint::Compat));
 
-    let (mut window, events) = glfw
-        .create_window(
-            window_size.x as u32,
-            window_size.y as u32,
-            "Bacteria",
-            glfw::WindowMode::Windowed,
-        )
-        .expect("failed to create GLFW window");
+    let Some((mut window, events)) = glfw.create_window(
+        window_size.x as u32,
+        window_size.y as u32,
+        "Bacteria",
+        glfw::WindowMode::Windowed,
+    ) else {
+        rfd::MessageDialog::new()
+            .set_title("GLFW error!")
+            .set_buttons(rfd::MessageButtons::Ok)
+            .set_level(rfd::MessageLevel::Error)
+            .set_description("Couldn't create window")
+            .show();
+        panic!("glfw couldn't create window");
+    };
 
     window.make_current();
     window.set_key_polling(true);
@@ -45,7 +63,7 @@ pub fn init_glfw(window_size: IVec2) -> (Glfw, PWindow, GlfwReceiver<(f64, Windo
     window.set_size_polling(true);
     window.set_scroll_polling(true);
     window.set_char_polling(true);
-    gl::load_with(|s| glfw.get_proc_address_raw(s).unwrap() as *const std::os::raw::c_void);
+    gl::load_with(|s| load_proc(&glfw, s));
 
     glfw.set_swap_interval(glfw::SwapInterval::Sync(1));
 
@@ -65,6 +83,10 @@ pub fn init_glfw(window_size: IVec2) -> (Glfw, PWindow, GlfwReceiver<(f64, Windo
     (glfw, window, events)
 }
 
+fn load_proc(glfw: &Glfw, s: &str) -> *const c_void {
+    glfw.get_proc_address_raw(s)
+        .map_or(ptr::null(), |x| x as *const c_void)
+}
 fn load_characters(face: &Face) -> FtResult<FontMap> {
     let mut font_map = FontMap::with_capacity(128);
 
