@@ -8,11 +8,9 @@ use ultraviolet::IVec2;
 pub struct GBuffer {
     /// Framebuffer
     pub buffer: u32,
-    /// Position Texture, location 0
-    pub position: u32,
-    /// Color Texture, location 1
+    /// Color Texture, location 0
     pub color: u32,
-    /// Transparency Texture, location 2
+    /// Transparency Texture, location 1
     pub transparency: u32,
     /// The depth stencil
     pub depth_stencil: u32,
@@ -28,7 +26,6 @@ impl GBuffer {
     pub fn new(screen_size: IVec2) -> Self {
         let mut buffer = Self {
             buffer: 0,
-            position: 0,
             color: 0,
             transparency: 0,
             depth_stencil: 0,
@@ -39,25 +36,18 @@ impl GBuffer {
             assert_ne!(buffer.buffer, 0);
             gl::BindFramebuffer(gl::FRAMEBUFFER, buffer.buffer);
 
-            buffer.position = Self::gen_texture(
-                screen_size,
-                gl::RGBA32F.cast_signed(),
-                gl::FLOAT,
-                gl::COLOR_ATTACHMENT0,
-                gl::RGBA,
-            );
             buffer.color = Self::gen_texture(
                 screen_size,
                 gl::RGB16F.cast_signed(),
                 gl::UNSIGNED_BYTE,
-                gl::COLOR_ATTACHMENT1,
+                gl::COLOR_ATTACHMENT0,
                 gl::RGB,
             );
             buffer.transparency = Self::gen_texture(
                 screen_size,
                 gl::R16F.cast_signed(),
                 gl::UNSIGNED_BYTE,
-                gl::COLOR_ATTACHMENT2,
+                gl::COLOR_ATTACHMENT1,
                 gl::RED,
             );
 
@@ -77,13 +67,9 @@ impl GBuffer {
                 buffer.depth_stencil,
             );
 
-            let attachments = [
-                gl::COLOR_ATTACHMENT0,
-                gl::COLOR_ATTACHMENT1,
-                gl::COLOR_ATTACHMENT2,
-            ];
+            let attachments = [gl::COLOR_ATTACHMENT0, gl::COLOR_ATTACHMENT1];
 
-            gl::DrawBuffers(3, attachments.as_ptr());
+            gl::DrawBuffers(2, attachments.as_ptr());
 
             let status = gl::CheckFramebufferStatus(gl::FRAMEBUFFER);
             assert!(
@@ -178,20 +164,12 @@ impl GBuffer {
             gl::BindFramebuffer(gl::FRAMEBUFFER, new_fbo);
 
             Self::reattach_texture(
-                self.position,
-                new_size,
-                gl::RGBA32F,
-                gl::RGBA,
-                gl::FLOAT,
-                gl::COLOR_ATTACHMENT0,
-            );
-            Self::reattach_texture(
                 self.color,
                 new_size,
                 gl::RGB16F,
                 gl::RGB,
                 gl::UNSIGNED_BYTE,
-                gl::COLOR_ATTACHMENT1,
+                gl::COLOR_ATTACHMENT0,
             );
             Self::reattach_texture(
                 self.transparency,
@@ -199,7 +177,7 @@ impl GBuffer {
                 gl::R16F,
                 gl::RED,
                 gl::UNSIGNED_BYTE,
-                gl::COLOR_ATTACHMENT2,
+                gl::COLOR_ATTACHMENT1,
             );
 
             gl::BindRenderbuffer(gl::RENDERBUFFER, self.depth_stencil);
@@ -217,13 +195,9 @@ impl GBuffer {
                 self.depth_stencil,
             );
 
-            let attachments = [
-                gl::COLOR_ATTACHMENT0,
-                gl::COLOR_ATTACHMENT1,
-                gl::COLOR_ATTACHMENT2,
-            ];
+            let attachments = [gl::COLOR_ATTACHMENT0, gl::COLOR_ATTACHMENT1];
 
-            gl::DrawBuffers(3, attachments.as_ptr());
+            gl::DrawBuffers(2, attachments.as_ptr());
 
             let status = gl::CheckFramebufferStatus(gl::FRAMEBUFFER);
             assert!(
@@ -251,10 +225,8 @@ impl GBuffer {
     pub fn bind_textures(&self) {
         unsafe {
             gl::ActiveTexture(gl::TEXTURE0);
-            gl::BindTexture(gl::TEXTURE_2D, self.position);
-            gl::ActiveTexture(gl::TEXTURE1);
             gl::BindTexture(gl::TEXTURE_2D, self.color);
-            gl::ActiveTexture(gl::TEXTURE2);
+            gl::ActiveTexture(gl::TEXTURE1);
             gl::BindTexture(gl::TEXTURE_2D, self.transparency);
         }
     }
@@ -272,7 +244,7 @@ impl Drop for GBuffer {
         unsafe {
             gl::DeleteFramebuffers(1, &raw const self.buffer);
             gl::DeleteRenderbuffers(1, &raw const self.depth_stencil);
-            gl::DeleteTextures(2, [self.position, self.color].as_ptr());
+            gl::DeleteTextures(2, [self.color, self.transparency].as_ptr());
         }
     }
 }

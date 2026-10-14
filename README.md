@@ -56,9 +56,10 @@ cargo clippy
 - [x] UI System
 - [x] Map Editor
   - [x] Light Placement
+  - [ ] Controller Placement
   - [ ] Create Map
 - [x] Items
-- [ ] Windows Compilation
+- [x] Windows Compilation
 - [x] Use XML files for defs
 - [x] Particle Emittion
 - [ ] Scene System

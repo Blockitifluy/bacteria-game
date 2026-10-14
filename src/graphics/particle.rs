@@ -25,13 +25,27 @@ pub enum SpawnDirection {
     /// Spawn particles in a sector (a slice of a circle, like a pie).
     Sector {
         /// The midpoint angle
-        mid: Vec2,
-        /// The angle spreed in radians.
+        mid: f32,
+        /// The angle spread in radians.
         angle: f32,
     },
 }
 
 impl SpawnDirection {
+    /// Makes a `mid` vector and `angle` into [`Self::Sector`].
+    /// # Parameters
+    /// - `mid`: the middle vector,
+    /// - `angle`: the angle spread
+    #[must_use]
+    pub fn vector_sector(mid: Vec2, angle: f32) -> Self {
+        let mid_angle = mid.y.atan2(mid.x);
+
+        Self::Sector {
+            mid: mid_angle,
+            angle,
+        }
+    }
+
     /// Gets the spawning direction.
     /// # Returns
     /// The normalised direction of the spawn.
@@ -45,11 +59,48 @@ impl SpawnDirection {
                 Vec2::new(angle.sin(), angle.cos())
             }
             Self::Sector { mid, angle } => {
-                let angle = rand::random_range(-angle..=angle);
+                let angle = mid + rand::random_range(-angle..=angle);
 
-                (mid + Vec2::new(angle.sin(), angle.cos())).normalized()
+                Vec2::new(angle.sin(), angle.cos()).normalized()
             }
         }
+    }
+}
+
+/// Describes how particles are rotated.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum ParticleRotation {
+    /// Rotation is constant for every particle.
+    Const(f32),
+    /// Every particle has a random rotation.
+    Random,
+    /// Every particle has a random rotation within range of `min` and `max`.
+    Range {
+        /// The minimum rotation
+        min: f32,
+        /// The maximum rotation
+        max: f32,
+    },
+}
+
+impl ParticleRotation {
+    /// Gets the rotation.
+    /// # Return
+    /// The rotation in radians.
+    #[must_use]
+    pub fn get_rotation(self) -> f32 {
+        use rand::random_range;
+        match self {
+            Self::Const(x) => x,
+            Self::Range { min, max } => random_range(min..=max),
+            Self::Random => random_range(0.0..=f32::consts::TAU),
+        }
+    }
+}
+
+impl Default for ParticleRotation {
+    fn default() -> Self {
+        Self::Const(0.0)
     }
 }
 
@@ -67,7 +118,7 @@ pub struct EmitterProperties {
     /// Describes how particles spawn from the emitter.
     pub spawn_direction: SpawnDirection,
     /// Particles spawn with a random rotation
-    pub random_rotation: bool,
+    pub rotation: ParticleRotation,
     /// The rotational speed of a particle.
     ///
     /// If this value is not 0, then you might want to enable [`Self::random_rotation`].
@@ -86,7 +137,7 @@ impl Default for EmitterProperties {
             rate: 5.0,
             spawn_direction: SpawnDirection::default(),
             expire: None,
-            random_rotation: false,
+            rotation: ParticleRotation::default(),
             rotational_speed: 0.0,
         }
     }
@@ -142,17 +193,10 @@ impl Emitter {
     pub fn emit(&mut self, amount: i32) {
         self.particles.reserve(amount as usize);
         for _ in 0..amount {
-            let direction = self.prop.spawn_direction.get_spawn_direction();
-            let rotation = if self.prop.random_rotation {
-                rand::random_range(0.0..=f32::consts::TAU)
-            } else {
-                0.0
-            };
-
             let particle = Particle {
                 position: self.position,
-                velocity: direction * self.prop.speed,
-                rotation,
+                velocity: self.prop.spawn_direction.get_spawn_direction() * self.prop.speed,
+                rotation: self.prop.rotation.get_rotation(),
                 time_alive: 0.0,
             };
 

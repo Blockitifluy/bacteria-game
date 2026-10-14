@@ -76,9 +76,8 @@ fn compile_lighting_shader() -> Result<Shader, String> {
 
     let shader = Shader::new(&frag_source, &vert_source)?;
     shader.use_prog();
-    shader.set_uniform(c"gPosition", &0);
-    shader.set_uniform(c"gColor", &1);
-    shader.set_uniform(c"gTransparency", &2);
+    shader.set_uniform(c"gColor", &0);
+    shader.set_uniform(c"gTransparency", &1);
 
     Ok(shader)
 }

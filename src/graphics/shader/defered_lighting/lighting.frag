@@ -3,13 +3,13 @@
 
 out vec4 FragColor;
 
-uniform sampler2D gPosition;
 uniform sampler2D gColor;
 uniform sampler2D gTransparency;
 
 uniform bool flatlight;
 
 in vec2 TexCoords;
+in vec3 WorldPos;
 
 struct Ambient {
   vec3 fog_of_war_color;
@@ -82,7 +82,7 @@ vec3 get_light_color(Light light, vec2 at) {
   }
 
   vec2 light_coord = world_to_coord(light.position);
-  if (!coord_in_screen(light_coord)) {
+  if (!coord_in_screen(light_coord)) { // TODO: Use bake
     return vec3(0.0);
   }
 
@@ -131,7 +131,6 @@ vec3 fog_of_war(vec2 view_pos, vec2 position) {
 
 void main()
 {
-  vec4 position = texture(gPosition, TexCoords);
   vec3 color = texture(gColor, TexCoords).rgb;
   float transparency = texture(gTransparency, TexCoords).r;
 
@@ -140,7 +139,7 @@ void main()
   if (flatlight) {
     FragColor = vec4(color, 1.0);
   } else {
-    vec3 light_color = light_influence(position.xy);
-    FragColor = vec4(color * light_color * fog_of_war(view_pos.xy, position.xy), 1.0);
+    vec3 light_color = light_influence(WorldPos.xy);
+    FragColor = vec4(color * light_color * fog_of_war(view_pos.xy, WorldPos.xy), 1.0);
   }
 }

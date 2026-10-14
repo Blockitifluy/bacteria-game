@@ -1,7 +1,6 @@
 #version 330 core
-layout(location = 0) out vec4 gPosition;
-layout(location = 1) out vec4 gColor;
-layout(location = 2) out vec4 gTransparency;
+layout(location = 0) out vec4 gColor;
+layout(location = 1) out vec4 gTransparency;
 
 uniform sampler2D atlas;
 uniform sampler2D transparency;
@@ -61,7 +60,6 @@ void main()
   vec4 atlas_sample = texture(atlas, uv);
   float trans_sample = texture(transparency, uv).r;
 
-  gPosition = vec4(frag_pos, 1.0);
   gColor = atlas_sample;
   gTransparency = vec4(trans_sample, 0.0, 0.0, 1.0);
 }

@@ -102,14 +102,14 @@ impl Weapon {
             speed: 2.0,
             rotational_speed: 720f32.to_radians(),
             particle_lifetime: 0.25,
-            random_rotation: true,
+            rotation: crate::graphics::particle::ParticleRotation::Random,
             rate: 0.0,
             expire: Some(0.25),
             scale: Vec2::one() * 0.05,
-            spawn_direction: crate::graphics::particle::SpawnDirection::Sector {
-                mid: res.normal,
-                angle: 90.0f32.to_radians(),
-            },
+            spawn_direction: crate::graphics::particle::SpawnDirection::vector_sector(
+                res.normal,
+                90.0f32.to_radians(),
+            ),
         };
         let mut emitter = Emitter::new(get_texture("spark"), prop, res.hit);
 
