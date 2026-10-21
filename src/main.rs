@@ -49,7 +49,7 @@ use crate::{
         text::TextJustify,
         texture::{Texture, get_texture},
     },
-    init::{init_freetype, init_glfw, load_text},
+    init::{init_freetype, init_glfw},
     input::InputManager,
     item::{DroppedItem, get_item_def},
     map::{
@@ -222,7 +222,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (mut game_context, mut game_state) = context_and_state(gamemode, args.map.as_deref())?;
 
     load_items(&mut game_state);
-    load_text(&mut game_state, gamemode);
+    if gamemode == GameMode::Editor {
+        crate::map::editor::ui::load_ui(&mut game_state.gui);
+    }
 
     let mut lighting = GBuffer::new(WINDOW_SIZE);
 

@@ -26,6 +26,7 @@ use crate::{
 /// For editing maps
 pub mod editor {
     pub mod director;
+    pub mod ui;
 }
 pub mod loader;
 pub mod prop;
@@ -45,6 +46,8 @@ pub struct Map {
     pub spawnpoints: Spawnpoints,
     /// Miscellaneous images used used to decorate the map.
     pub props: Vec<Prop>,
+    /// Hide all props from rendering.
+    pub hide_props: bool,
 }
 
 impl self::Map {
@@ -68,6 +71,7 @@ impl self::Map {
             lights,
             spawnpoints: HashMap::default(),
             props: Vec::default(),
+            hide_props: false,
         })
     }
 
@@ -83,6 +87,7 @@ impl self::Map {
             lights: Vec::new(),
             props: Vec::default(),
             spawnpoints: HashMap::default(),
+            hide_props: false,
         }
     }
 
@@ -99,6 +104,7 @@ impl self::Map {
             lights,
             spawnpoints,
             props,
+            hide_props: false,
         }
     }
 }
@@ -282,6 +288,10 @@ impl self::Map {
 impl Drawable for self::Map {
     fn draw(&self, (): ()) {
         self.tile_manager.draw(());
+        if self.hide_props {
+            return;
+        }
+
         for prop in &self.props {
             prop.draw(());
         }

@@ -7,16 +7,14 @@ use std::{
 };
 
 use bacteria_derive::SpeedCont;
-use glfw::{Key, Modifiers, MouseButton};
+use glfw::{Key, MouseButton};
 use ultraviolet::{IVec2, Mat4, Vec2, Vec3};
 
 use crate::{
     Camera,
     controller::{Controller, ControllerID, HealthController, SpeedCont},
     game::{GameContext, GameState},
-    graphics::{
-        Drawable, Texture, shader::lighting_shader, text::TextHandle, texture::get_texture,
-    },
+    graphics::{Drawable, Texture, texture::get_texture},
     light::Light,
     map::Prop,
     sprite::{Positional, Sprite, SpriteTexture},
@@ -28,7 +26,7 @@ use crate::{
         util::{SCALE_LENGTH_RATIO, global_coord_minor_major, global_to_global_coord},
     },
     ui::{
-        Interact, Textbox, Visibility,
+        Textbox,
         gui::{GUI, UIHandle},
     },
 };
@@ -43,14 +41,36 @@ pub fn create_director() -> Box<Director> {
     Box::new(Director {
         max_speed: 2.0,
         acceleration: 1.0,
-        mode: DirectorMode::Brush,
         position: start_pos,
         brush_id: tile::def::NONE,
         current_speed: 0.0,
         lights_debugs: Vec::with_capacity(4),
         light_added: true,
         editing_object: None,
+
+        tool: Tool::default(),
+        tool_mod: ToolMod::default(),
+
+        hide_lights: false,
     })
+}
+
+#[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
+enum Tool {
+    #[default]
+    Brush,
+    Bucket,
+    Light,
+    Prop,
+    Tile,
+}
+
+#[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
+enum ToolMod {
+    #[default]
+    Add,
+    Remove,
+    Modify,
 }
 
 /// Director ID
@@ -161,24 +181,17 @@ pub struct Director {
     pub acceleration: f32,
     /// position
     pub position: Vec2,
-    /// The mode that the director is in
-    pub mode: DirectorMode,
 
     lights_debugs: Vec<Sprite>,
+    hide_lights: bool,
     light_added: bool,
     editing_object: Option<usize>,
 
+    tool: Tool,
+    tool_mod: ToolMod,
+
     brush_id: TileID,
     current_speed: f32,
-}
-
-macro_rules! enable_ui {
-    ($gui:expr, $handle:expr, $text:expr) => {
-        let ui = $gui.get_as_mut::<Textbox>(&$handle).unwrap();
-        ui.input_text = $text;
-        ui.enable(true);
-        ui.set_visibility(true);
-    };
 }
 
 // Lights
@@ -256,11 +269,11 @@ impl Director {
     }
 
     fn show_light_editing(gui: &mut GUI, light: &Light) {
-        enable_ui!(gui, UIHandle::LightRed, light.color.red().to_string());
-        enable_ui!(gui, UIHandle::LightGreen, light.color.green().to_string());
-        enable_ui!(gui, UIHandle::LightBlue, light.color.blue().to_string());
-        enable_ui!(gui, UIHandle::LightRange, light.radius.to_string());
-        enable_ui!(gui, UIHandle::LightIntensity, light.intensity.to_string());
+        gui.enable_ui(&UIHandle::LightRed, Some(light.color.red().to_string()));
+        gui.enable_ui(&UIHandle::LightGreen, Some(light.color.green().to_string()));
+        gui.enable_ui(&UIHandle::LightBlue, Some(light.color.blue().to_string()));
+        gui.enable_ui(&UIHandle::LightRange, Some(light.radius.to_string()));
+        gui.enable_ui(&UIHandle::LightIntensity, Some(light.intensity.to_string()));
     }
 
     fn modify_light(&mut self, context: &GameContext, state: &mut GameState) {
@@ -342,20 +355,18 @@ impl Director {
     }
 
     fn show_prop_editing(gui: &mut GUI, prop: &Prop) {
-        enable_ui!(
-            gui,
-            UIHandle::PropTexture,
-            prop.get_texture_name().to_owned()
+        gui.enable_ui(
+            &UIHandle::PropTexture,
+            Some(prop.get_texture_name().to_owned()),
         );
-        enable_ui!(gui, UIHandle::PropScaleX, prop.inner.scale.x.to_string());
-        enable_ui!(gui, UIHandle::PropScaleY, prop.inner.scale.y.to_string());
-        enable_ui!(gui, UIHandle::PropZIndex, prop.inner.z_index.to_string());
-        enable_ui!(
-            gui,
-            UIHandle::PropRotation,
-            prop.inner.rotation.to_degrees().to_string()
+        gui.enable_ui(&UIHandle::PropScaleX, Some(prop.inner.scale.x.to_string()));
+        gui.enable_ui(&UIHandle::PropScaleY, Some(prop.inner.scale.y.to_string()));
+        gui.enable_ui(&UIHandle::PropZIndex, Some(prop.inner.z_index.to_string()));
+        gui.enable_ui(
+            &UIHandle::PropRotation,
+            Some(prop.inner.rotation.to_string()),
         );
-        enable_ui!(gui, UIHandle::PropFrame, prop.inner.frame.to_string());
+        gui.enable_ui(&UIHandle::PropFrame, Some(prop.inner.frame.to_string()));
     }
 
     fn add_prop(context: &GameContext, state: &mut GameState) {
@@ -478,80 +489,6 @@ impl Director {
         objects.swap_remove(index);
     }
 
-    fn handle_input(&mut self, context: &GameContext, state: &mut GameState) {
-        if context.input.key_pressed(Key::Minus) {
-            self.brush_id = self.brush_id.saturating_sub(1);
-            state.text_handler.set_text(
-                &TextHandle::TileBrush,
-                &format!("Brush ID: {}", self.brush_id),
-            );
-        }
-
-        if context.input.key_pressed(Key::Equal) {
-            self.brush_id = self.brush_id.saturating_add(1);
-            state.text_handler.set_text(
-                &TextHandle::TileBrush,
-                &format!("Brush ID: {}", self.brush_id),
-            );
-        }
-
-        match context.input.key_pressed_modifier(Key::B) {
-            Some(modifiers) if modifiers.contains(Modifiers::Shift) => {
-                self.mode = DirectorMode::Bucket;
-            }
-            Some(modifiers) if modifiers.is_empty() => {
-                self.mode = DirectorMode::Brush;
-            }
-            _ => (),
-        }
-
-        if context.input.key_pressed(MouseButton::Button1) {
-            self.handle_click(context, state);
-        }
-
-        if context.input.key_pressed(Key::F) {
-            state.flatlight = !state.flatlight;
-        }
-
-        match context.input.key_pressed_modifier(Key::T) {
-            Some(modifiers) if modifiers.contains(Modifiers::Shift) => {
-                self.mode = DirectorMode::MeshRemove;
-            }
-            Some(modifiers) if modifiers.is_empty() => {
-                self.mode = DirectorMode::MeshAdd;
-            }
-            _ => (),
-        }
-
-        match context.input.key_pressed_modifier(Key::L) {
-            Some(modifiers) if modifiers.contains(Modifiers::Shift) => {
-                self.mode = DirectorMode::LightRemove;
-            }
-            Some(modifiers) if modifiers.contains(Modifiers::Alt) => {
-                self.mode = DirectorMode::LightModify;
-                self.editing_object = None;
-                Self::hide_editing(&mut state.gui);
-            }
-            Some(modifiers) if modifiers.is_empty() => {
-                self.mode = DirectorMode::LightAdd;
-            }
-            _ => (),
-        }
-
-        match context.input.key_pressed_modifier(Key::P) {
-            Some(modifiers) if modifiers.contains(Modifiers::Shift) => {
-                self.mode = DirectorMode::PropRemove;
-            }
-            Some(modifiers) if modifiers.contains(Modifiers::Alt) => {
-                self.mode = DirectorMode::PropModify;
-                self.editing_object = None;
-                Self::hide_editing(&mut state.gui);
-            }
-            Some(modifiers) if modifiers.is_empty() => self.mode = DirectorMode::PropAdd,
-            _ => (),
-        }
-    }
-
     fn move_director(&mut self, dir: Vec2, delta: f32) {
         self.accelerate(dir, delta);
         if dir != Vec2::zero() {
@@ -562,65 +499,143 @@ impl Director {
     }
 
     fn handle_click(&mut self, context: &GameContext, state: &mut GameState) {
-        match self.mode {
-            DirectorMode::Brush => {
-                self.brush_tile(context, &mut state.map.tile_manager, &state.camera);
+        let tile_manager = &mut state.map.tile_manager;
+        let camera = &mut state.camera;
+
+        match (self.tool, self.tool_mod) {
+            (Tool::Brush, _) => self.brush_tile(context, tile_manager, camera),
+            (Tool::Bucket, _) => self.bucket_tile(context, tile_manager, camera),
+
+            (Tool::Light, ToolMod::Add) => self.add_light(context, state),
+            (Tool::Light, ToolMod::Remove) => {
+                Self::rm_obj_near_mouse(context, camera, &mut state.map.lights);
             }
-            DirectorMode::Bucket => {
-                self.bucket_tile(context, &mut state.map.tile_manager, &state.camera);
+            (Tool::Light, ToolMod::Modify) => self.modify_light(context, state),
+
+            (Tool::Prop, ToolMod::Add) => Self::add_prop(context, state),
+            (Tool::Prop, ToolMod::Remove) => {
+                Self::rm_obj_near_mouse(context, camera, &mut state.map.props);
             }
-            DirectorMode::MeshRemove => {
-                Self::rm_tile(context, &mut state.map.tile_manager, &state.camera);
-            }
-            DirectorMode::MeshAdd => {
-                Self::add_tile(context, &mut state.map.tile_manager, &state.camera);
-            }
-            DirectorMode::LightAdd => {
-                self.add_light(context, state);
-            }
-            DirectorMode::LightRemove => {
-                unsafe {
-                    Self::rm_obj_near_mouse(context, &state.camera, state.map.light_access());
-                    state.map.load_lights_to_uniform(lighting_shader());
-                }
-                self.light_added = true;
-            }
-            DirectorMode::LightModify => {
-                self.modify_light(context, state);
-            }
-            DirectorMode::PropAdd => {
-                Self::add_prop(context, state);
-            }
-            DirectorMode::PropRemove => {
-                Self::rm_obj_near_mouse(context, &state.camera, &mut state.map.props);
-            }
-            DirectorMode::PropModify => {
-                self.modify_prop(context, state);
-            }
+            (Tool::Prop, ToolMod::Modify) => self.modify_prop(context, state),
+
+            (Tool::Tile, ToolMod::Add) => Self::add_tile(context, tile_manager, camera),
+            (Tool::Tile, ToolMod::Remove) => Self::rm_tile(context, tile_manager, camera),
+            (Tool::Tile, ToolMod::Modify) => (),
         }
     }
 
     fn hide_editing(gui: &mut GUI) {
-        macro_rules! disable_ui {
-            ($handle:expr) => {
-                let ui = gui.get_as_mut::<Textbox>(&$handle).unwrap();
-                ui.enable(false);
-                ui.set_visibility(false);
-            };
+        gui.disable_ui(&UIHandle::LightRed);
+        gui.disable_ui(&UIHandle::LightGreen);
+        gui.disable_ui(&UIHandle::LightBlue);
+        gui.disable_ui(&UIHandle::LightRange);
+        gui.disable_ui(&UIHandle::LightIntensity);
+
+        gui.disable_ui(&UIHandle::PropTexture);
+        gui.disable_ui(&UIHandle::PropScaleX);
+        gui.disable_ui(&UIHandle::PropScaleY);
+        gui.disable_ui(&UIHandle::PropRotation);
+        gui.disable_ui(&UIHandle::PropZIndex);
+        gui.disable_ui(&UIHandle::PropFrame);
+    }
+
+    fn handle_buttons(&mut self, state: &mut GameState) {
+        // TODO: hide unneeded UI elements
+        let gui = &mut state.gui;
+        match &gui.focus_button {
+            Some(UIHandle::EditorBrush) => {
+                self.tool = Tool::Brush;
+                self.tool_mod = ToolMod::Add;
+                Self::hide_editing(gui);
+
+                gui.disable_ui(&UIHandle::EditorAdd);
+                gui.disable_ui(&UIHandle::EditorMinus);
+                gui.disable_ui(&UIHandle::EditorModify);
+                gui.disable_ui(&UIHandle::EditorHidden);
+            }
+            Some(UIHandle::EditorBucket) => {
+                self.tool = Tool::Bucket;
+                self.tool_mod = ToolMod::Add;
+                Self::hide_editing(gui);
+
+                gui.disable_ui(&UIHandle::EditorAdd);
+                gui.disable_ui(&UIHandle::EditorMinus);
+                gui.disable_ui(&UIHandle::EditorModify);
+                gui.disable_ui(&UIHandle::EditorHidden);
+            }
+            Some(UIHandle::EditorLight) => {
+                self.tool = Tool::Light;
+                self.tool_mod = ToolMod::Add;
+                Self::hide_editing(gui);
+
+                gui.enable_ui(&UIHandle::EditorAdd, None);
+                gui.enable_ui(&UIHandle::EditorMinus, None);
+                gui.enable_ui(&UIHandle::EditorModify, None);
+                gui.enable_ui(&UIHandle::EditorHidden, None);
+            }
+            Some(UIHandle::EditorProp) => {
+                self.tool = Tool::Prop;
+                self.tool_mod = ToolMod::Add;
+                Self::hide_editing(gui);
+
+                gui.enable_ui(&UIHandle::EditorAdd, None);
+                gui.enable_ui(&UIHandle::EditorMinus, None);
+                gui.enable_ui(&UIHandle::EditorModify, None);
+                gui.enable_ui(&UIHandle::EditorHidden, None);
+            }
+            Some(UIHandle::EditorTile) => {
+                self.tool = Tool::Tile;
+                self.tool_mod = ToolMod::Add;
+                Self::hide_editing(gui);
+
+                gui.enable_ui(&UIHandle::EditorAdd, None);
+                gui.enable_ui(&UIHandle::EditorMinus, None);
+                gui.disable_ui(&UIHandle::EditorModify);
+                gui.disable_ui(&UIHandle::EditorHidden);
+            }
+            Some(UIHandle::EditorAdd) => {
+                self.tool_mod = ToolMod::Add;
+                Self::hide_editing(gui);
+            }
+            Some(UIHandle::EditorMinus) => {
+                self.tool_mod = ToolMod::Remove;
+                Self::hide_editing(gui);
+            }
+            Some(UIHandle::EditorModify) => {
+                self.tool_mod = ToolMod::Modify;
+            }
+            Some(UIHandle::EditorHidden) => match self.tool {
+                Tool::Light => self.hide_lights = !self.hide_lights,
+                Tool::Prop => state.map.hide_props = !state.map.hide_props,
+                _ => (),
+            },
+            Some(UIHandle::EditorShading) => {
+                state.flatlight = !state.flatlight;
+            }
+            _ => (),
+        }
+    }
+
+    fn handle_tileid_input(&mut self, state: &mut GameState) {
+        let Some(tile_box_handle) = state.gui.focus_textbox.clone() else {
+            return;
+        };
+
+        if tile_box_handle != UIHandle::EditorTileID {
+            return;
         }
 
-        disable_ui!(UIHandle::LightRed);
-        disable_ui!(UIHandle::LightGreen);
-        disable_ui!(UIHandle::LightBlue);
-        disable_ui!(UIHandle::LightRange);
-        disable_ui!(UIHandle::LightIntensity);
+        let Some(tile_box) = state.gui.get_as_mut::<Textbox>(&tile_box_handle) else {
+            return;
+        };
 
-        disable_ui!(UIHandle::PropTexture);
-        disable_ui!(UIHandle::PropScaleX);
-        disable_ui!(UIHandle::PropScaleY);
-        disable_ui!(UIHandle::PropRotation);
-        disable_ui!(UIHandle::PropZIndex);
-        disable_ui!(UIHandle::PropFrame);
+        let input = &tile_box.input_text;
+        let Ok(id) = input.parse::<TileID>() else {
+            return;
+        };
+
+        self.brush_id = id;
+        tile_box.input_text = id.to_string();
     }
 }
 
@@ -630,24 +645,28 @@ impl Controller for Director {
             .input
             .key_direction_normalised(Key::A, Key::D, Key::S, Key::W);
 
-        self.handle_input(context, state);
-        state
-            .text_handler
-            .set_text(&TextHandle::DirectorMode, &format!("Mode: {}", self.mode));
+        self.handle_buttons(state);
+        self.handle_tileid_input(state);
 
         if self.light_added {
             self.update_lights(state);
             self.light_added = false;
         }
 
-        match self.mode {
-            DirectorMode::LightModify => {
-                self.light_field_end(state);
+        if self.tool_mod == ToolMod::Modify {
+            match self.tool {
+                Tool::Light => {
+                    self.light_field_end(state);
+                }
+                Tool::Prop => {
+                    self.prop_field_end(state);
+                }
+                _ => (),
             }
-            DirectorMode::PropModify => {
-                self.prop_field_end(state);
-            }
-            _ => (),
+        }
+
+        if context.input.key_pressed(MouseButton::Button1) {
+            self.handle_click(context, state);
         }
 
         self.move_director(move_dir, context.delta as f32);
@@ -698,6 +717,10 @@ impl HealthController for Director {
 
 impl Drawable for Director {
     fn draw(&self, (): ()) {
+        if self.hide_lights {
+            return;
+        }
+
         for light in &self.lights_debugs {
             light.draw(());
         }

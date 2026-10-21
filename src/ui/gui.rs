@@ -8,11 +8,12 @@ use ultraviolet::Vec2;
 use crate::{
     game::GameContext,
     graphics::{Drawable, shader::ui_shader},
-    ui::UIType,
+    ui::{Interact, Text, UIType, Visibility},
 };
 
 /// The keys used in [`GUI::interfaces`].
 #[derive(Eq, Hash, PartialEq, Clone, Debug)]
+#[allow(missing_docs)]
 pub enum UIHandle {
     /// FPS counter
     FPS,
@@ -39,6 +40,19 @@ pub enum UIHandle {
     PropZIndex,
     /// Prop Frame
     PropFrame,
+
+    EditorNone,
+    EditorAdd,
+    EditorBrush,
+    EditorBucket,
+    EditorHidden,
+    EditorLight,
+    EditorMinus,
+    EditorModify,
+    EditorProp,
+    EditorTile,
+    EditorShading,
+    EditorTileID,
 
     /// Other type of UI.
     Other(Arc<str>),
@@ -81,6 +95,76 @@ impl GUI {
     #[must_use]
     pub fn get_as_mut<T: 'static>(&mut self, handle: &UIHandle) -> Option<&mut T> {
         self.interfaces.get_mut(handle)?.into_mut::<T>()
+    }
+
+    /// Enables the UI element attached to `handle`.
+    /// # Parameters
+    /// - `handle`: the handle of the UI element,
+    /// - `text`: optionally set the text of the UI element (if the element is a [`super::TextButton`]).
+    pub fn enable_ui(&mut self, handle: &UIHandle, text: Option<String>) {
+        let Some(ui) = self.interfaces.get_mut(handle) else {
+            return;
+        };
+
+        match ui {
+            UIType::Label(e) => {
+                e.set_visibility(true);
+                if let Some(text) = text {
+                    e.set_text(text);
+                }
+            }
+            UIType::Image(e) => {
+                e.set_visibility(true);
+            }
+            UIType::TextButton(e) => {
+                e.set_visibility(true);
+                e.enable(true);
+                if let Some(text) = text {
+                    e.set_text(text);
+                }
+            }
+            UIType::ImageButton(e) => {
+                e.set_visibility(true);
+                e.enable(true);
+            }
+            UIType::Textbox(e) => {
+                e.set_visibility(true);
+                e.enable(true);
+                if let Some(text) = text {
+                    e.input_text = text;
+                }
+            }
+        }
+    }
+
+    /// Disables the UI element attached to `handle`.
+    /// # Parameters
+    /// - `handle`: the handle of the UI element
+    pub fn disable_ui(&mut self, handle: &UIHandle) {
+        let Some(ui) = self.interfaces.get_mut(handle) else {
+            return;
+        };
+
+        match ui {
+            UIType::Label(e) => {
+                e.set_visibility(false);
+            }
+            UIType::Image(e) => {
+                e.set_visibility(false);
+            }
+            UIType::TextButton(e) => {
+                e.set_visibility(false);
+                e.enable(false);
+            }
+            UIType::ImageButton(e) => {
+                e.set_visibility(false);
+                e.enable(false);
+            }
+            UIType::Textbox(e) => {
+                e.set_visibility(false);
+                e.enable(false);
+            }
+        }
     }
 
     fn set_editing_textbox(&mut self, to: Option<UIHandle>) {

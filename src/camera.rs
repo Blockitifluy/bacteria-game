@@ -10,7 +10,7 @@ pub const CAMERA_UNIFORM_BIND: u32 = 0;
 
 /// The game camera.
 #[derive(Debug, PartialEq)]
-pub struct Camera {
+pub struct Camera { 
     view: Mat4,
     screen_projection: Mat4,
     scaled_projection: Mat4,

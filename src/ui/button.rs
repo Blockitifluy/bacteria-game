@@ -110,6 +110,12 @@ pub struct TextButtonBuilder {
 }
 
 impl TextButtonBuilder {
+    /// Maps `self` into `edit`.
+    #[must_use]
+    pub fn map<E: FnOnce(LabelBuilder) -> LabelBuilder>(self, edit: E) -> Self {
+        edit(self.inner).to_button()
+    }
+
     /// Builds `self` to an [`TextButton`].
     /// # Returns
     /// The [`TextButton`], returns [`None`] when `texture` isn't set.
@@ -219,6 +225,12 @@ pub struct ImageButtonBuilder {
 }
 
 impl ImageButtonBuilder {
+    /// Maps `self` into `edit`.
+    #[must_use]
+    pub fn map<E: FnOnce(ImageBuilder) -> ImageBuilder>(self, edit: E) -> Self {
+        edit(self.inner).to_button()
+    }
+
     /// Builds `self` to an [`TextButton`].
     /// # Returns
     /// The [`TextButton`], returns [`None`] when `texture` isn't set.
