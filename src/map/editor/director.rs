@@ -1,7 +1,6 @@
 //! An editing player.
 use std::{
     collections::HashSet,
-    f32,
     fmt::{self, Debug},
     sync::Arc,
 };
@@ -210,7 +209,7 @@ impl Director {
             return;
         };
 
-        let Some(editing) = &state.gui.last_focus_textbox else {
+        let Some(editing) = state.gui.last_focused_textbox() else {
             return;
         };
 
@@ -302,7 +301,7 @@ impl Director {
             return;
         };
 
-        let Some(editing) = &state.gui.last_focus_textbox else {
+        let Some(editing) = state.gui.last_focused_textbox() else {
             return;
         };
 
@@ -540,9 +539,8 @@ impl Director {
     }
 
     fn handle_buttons(&mut self, state: &mut GameState) {
-        // TODO: hide unneeded UI elements
         let gui = &mut state.gui;
-        match &gui.focus_button {
+        match &gui.focused_button() {
             Some(UIHandle::EditorBrush) => {
                 self.tool = Tool::Brush;
                 self.tool_mod = ToolMod::Add;
@@ -617,7 +615,7 @@ impl Director {
     }
 
     fn handle_tileid_input(&mut self, state: &mut GameState) {
-        let Some(tile_box_handle) = state.gui.focus_textbox.clone() else {
+        let Some(tile_box_handle) = state.gui.last_focused_textbox().cloned() else {
             return;
         };
 

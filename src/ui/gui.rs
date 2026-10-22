@@ -64,12 +64,44 @@ pub struct GUI {
     /// Map of all interfaces, with the keys of [`UIHandle`].
     pub interfaces: HashMap<UIHandle, UIType>,
 
-    /// The current button being pressed
-    pub focus_button: Option<UIHandle>,
-    /// The current textbox edited
-    pub focus_textbox: Option<UIHandle>,
+    focus_button: Option<UIHandle>,
+    focus_textbox: Option<UIHandle>,
     /// The last textbox edited
-    pub last_focus_textbox: Option<UIHandle>,
+    last_focus_textbox: Option<UIHandle>,
+}
+
+impl GUI {
+    /// Gets the handle of the currently focused button.
+    ///
+    /// Can return [`None`], if nothing is focused.
+    #[must_use]
+    pub const fn focused_button(&self) -> Option<&UIHandle> {
+        self.focus_button.as_ref()
+    }
+
+    /// Gets the handle of the currently focused textbox.
+    ///
+    /// Can return [`None`], if nothing is focused.
+    #[must_use]
+    pub const fn focused_textbox(&self) -> Option<&UIHandle> {
+        self.focus_textbox.as_ref()
+    }
+
+    /// Gets the handle of the textbox focused last frame.
+    ///
+    /// Can return [`None`], if nothing is focused.
+    #[must_use]
+    pub const fn last_focused_textbox(&self) -> Option<&UIHandle> {
+        self.last_focus_textbox.as_ref()
+    }
+
+    /// Removes inputs based on the status of the focused interfaces.
+    pub fn ui_substract(&self, input: &mut crate::input::InputManager) {
+        let textbox_focus = self.focused_textbox().is_some();
+        if textbox_focus || self.focused_button().is_some() {
+            input.ui_subtract(textbox_focus);
+        }
+    }
 }
 
 impl GUI {

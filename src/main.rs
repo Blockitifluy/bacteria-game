@@ -349,10 +349,7 @@ fn handle_inputs(
     }
 
     state.gui.update(context);
-    let textbox_focus = state.gui.focus_textbox.is_some();
-    if textbox_focus || state.gui.focus_button.is_some() {
-        context.input.ui_subtract(textbox_focus);
-    }
+    state.gui.ui_substract(&mut context.input);
 }
 
 fn reset_buffers(window: &mut Window) {

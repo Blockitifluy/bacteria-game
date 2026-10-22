@@ -123,7 +123,7 @@ impl InputManager {
     /// - `textbox_focus`: is focusing on a `textbox`
     pub fn ui_subtract(&mut self, textbox_focus: bool) {
         self.inputs
-            .retain(|k, _| !textbox_focus && !matches!(k, InnerKey::Mouse(_)));
+            .retain(|k, _| !(textbox_focus || matches!(k, InnerKey::Mouse(_))));
     }
 }
 
