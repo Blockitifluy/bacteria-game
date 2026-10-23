@@ -63,6 +63,7 @@ cargo clippy
 - [x] Use XML files for defs
 - [x] Particle Emittion
 - [ ] Scene System
+- [x] Custom serializers and deserializers
 
 ## Credits
 

@@ -236,7 +236,7 @@ dependencies = [
 
 [[package]]
 name = "bacteria-game"
-version = "0.3.1"
+version = "0.4.1"
 dependencies = [
  "bacteria-derive",
  "bytemuck",
@@ -2342,6 +2342,7 @@ version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ea519dad475ee0446b8172793c3c327e4fc81dafdaf05aaac510e630000b6296"
 dependencies = [
+ "serde",
  "wide",
 ]
 

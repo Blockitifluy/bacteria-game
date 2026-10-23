@@ -52,11 +52,8 @@ use crate::{
     init::{init_freetype, init_glfw},
     input::InputManager,
     item::{DroppedItem, get_item_def},
-    map::{
-        editor::director::create_director,
-        loader::{export_map, load_map, load_map_from_file},
-    },
-    tile::{atlas::Atlas, def::load_atlas},
+    map::editor::director::create_director,
+    tile::def::load_atlas,
     ui::{
         UDim2, UIType,
         gui::{GUI, UIHandle},
@@ -101,16 +98,23 @@ const WINDOW_SIZE: IVec2 = IVec2::new(900, 900);
 fn get_map_from_mode(
     gamemode: GameMode,
     map_path: Option<&str>,
-    atlas: Arc<Atlas>,
 ) -> Result<map::Map, Box<dyn Error>> {
-    if let Some(path) = map_path {
-        return load_map_from_file(path, atlas);
-    }
+    match (map_path, gamemode) {
+        (Some(path), _) => {
+            let file = fs::File::open(path)?;
+            serde_xml_rs::from_reader(&file).map_err(std::convert::Into::into)
+        }
+        (_, GameMode::Main) => {
+            serde_xml_rs::from_str(include_str!("resources/map.xml")).map_err(std::convert::Into::into)
+        }
+        (_, GameMode::Editor) => {
+            let atlas = Arc::new(load_atlas(
+                get_texture("ship_atlas"),
+                get_texture("ship_atlas_transparency"),
+            ));
 
-    if gamemode == GameMode::Main {
-        load_map(include_str!("resources/map.xml"), atlas)
-    } else {
-        Ok(map::Map::one_tile(atlas)?)
+            Ok(map::Map::one_tile(atlas)?)
+        }
     }
 }
 
@@ -119,11 +123,6 @@ fn context_and_state(
     map_path: Option<&str>,
 ) -> Result<(GameContext, GameState), Box<dyn Error>> {
     use GameMode::{Editor, Main};
-
-    let atlas = Arc::new(load_atlas(
-        get_texture("ship_atlas"),
-        get_texture("ship_atlas_transparency"),
-    ));
 
     println!("loading font");
     let font_map = Arc::new(init_freetype()?);
@@ -151,7 +150,7 @@ fn context_and_state(
         .build_u();
 
     let game_state = GameState::build()
-        .map(get_map_from_mode(gamemode, map_path, atlas)?)
+        .map(get_map_from_mode(gamemode, map_path)?)
         .add_ui(UIHandle::FPS, UIType::Label(Box::new(fps_label)))
         .gamemode(gamemode)
         .add_controller_mode(Main, ControllerID::Player, || create_player(test_texture))
@@ -186,7 +185,7 @@ fn save_map_to_file(map: &map::Map) -> Result<(), Box<dyn Error>> {
     if let Some(f) = file {
         let mut f = fs::File::create(f)?;
 
-        let b = export_map(map)?;
+        let b = serde_xml_rs::to_string(&map)?;
 
         f.write_all(b.as_bytes())?;
     }

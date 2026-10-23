@@ -23,17 +23,16 @@ The map editor is an alternative gamemode bundled with the game using the `--edi
 This map file is in the `xml` file format. An example of the format:
 
 ```xml
+<?xml version='1.0' encoding='UTF-8'?>
 <map>
   <name>demo</name>
+  <version>0.4.1</version>
 
   <!--all the tiles in the map.
   x and y is the 2D position of the tile-->
   <tiles>
-    <li x="0" y="0"> <tdata>
-        <!--binary data for tiles in unsigned 16 bit big endian hexdecimal like this-->
-        0001000100010001000100010001000100010002000100010001000100010001000100010001000200010001000100010001000100010001000100020001000100010001000100010001000100010002000100010001000100010001000100010001000200010001000100010001000100010001000100020001000100010001000100010001000100010002000100010001000100010001000100010001000200010001000100010001000100010001000100020002000200020002000200020002000200020002
-      </tdata>
-    </li>
+    <!--binary data for tiles in unsigned 16 bit big endian hexdecimal like this-->
+    <li pos="0 0">0001000100010001000100010001000100010002000100010001000100010001000100010001000200010001000100010001000100010001000100020001000100010001000100010001000100010002000100010001000100010001000100010001000200010001000100010001000100010001000100020001000100010001000100010001000100010002000100010001000100010001000100010001000200010001000100010001000100010001000100020002000200020002000200020002000200020002</li>
   </tiles>
 
   <!--all of the lights in the map.
@@ -44,19 +43,15 @@ This map file is in the `xml` file format. An example of the format:
   intensity how powerful the light is
   -->
   <lights>
-    <light x="1.0" y="0.0">
-      <r>0.0</r>
-      <g>1.0</g>
-      <b>0.0</b>
-
+    <light>
+      <pos>1.0 0.0</pos>
+      <color>0.0 1.0 0.0</color>
       <radius>2.0</radius>
       <intensity>2.0</intensity>
     </light>
-    <light x="3.0" y="2.0">
-      <r>1.0</r>
-      <g>0.0</g>
-      <b>0.0</b>
-
+    <light>
+      <pos>3.0 2.0</pos>
+      <color>1.0 0.0 0.0</color>
       <radius>2.0</radius>
       <intensity>0.5</intensity>
     </light>
@@ -64,12 +59,10 @@ This map file is in the `xml` file format. An example of the format:
 
   <!--Decorative sprites-->
   <props>
-    <prop x="0" y="0" z="1">
-      <!--Rotation in radians-->
-      <rotation>0</rotation>
-      <scale-x>0.2</scale-x>
-      <scale-y>0.2</scale-y>
-      <texture>filing_cabinet</texture>
+    <prop texture="filing_cabinet">
+      <pos>0 0 1</pos>
+      <rot>0</rot>
+      <scale>0.2 0.2</scale>
       <frame>2</frame>
     </prop>
   </props>

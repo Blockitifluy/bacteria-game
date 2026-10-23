@@ -119,14 +119,6 @@ impl TileManager {
 
 // Meshes
 impl TileManager {
-    /// Gets the hashmap containing the handled [`TileMesh`].
-    /// # Returns
-    /// A [`HashMap`] with keys [`IVec2`] and values [`TileMesh`]
-    #[must_use]
-    pub const fn get_map(&self) -> &HashMap<IVec2, TileMesh> {
-        &self.tiles
-    }
-
     /// Gets the [`TileMesh`] at `at`.
     /// # Parameters
     /// - `at`: grid coordinate

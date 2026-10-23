@@ -28,8 +28,8 @@ pub mod editor {
     pub mod director;
     pub mod ui;
 }
-pub mod loader;
 pub mod prop;
+pub mod serialize;
 
 /// Controls where [`crate::controller::Controller`]s spawn at when the game starts.
 pub type Spawnpoints = HashMap<ControllerID, Vec2>;
