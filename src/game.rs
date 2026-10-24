@@ -208,6 +208,17 @@ impl GameState {
         self.controllers.remove(id);
     }
 
+    pub fn get_controller_as<T: Controller + 'static>(&self, id: &ControllerID) -> Option<&T> {
+        self.get_controller(id)?.as_any().downcast_ref()
+    }
+
+    pub fn get_controller_mut_as<T: Controller + 'static>(
+        &mut self,
+        id: &ControllerID,
+    ) -> Option<&mut T> {
+        self.get_controller_mut(id)?.as_mut_any().downcast_mut()
+    }
+
     /// Gets the controller with `id`.
     /// # Parameters
     /// - `id`: id of the controller

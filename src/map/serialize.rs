@@ -416,29 +416,29 @@ impl<'de> Deserialize<'de> for Light {
         let mut pos_iter = helper.pos.split_whitespace();
         let x: f32 = pos_iter
             .next()
-            .ok_or_else(|| Error::custom("position x"))?
+            .ok_or_else(|| Error::missing_field("position x"))?
             .parse()
             .map_err(Error::custom)?;
         let y: f32 = pos_iter
             .next()
-            .ok_or_else(|| Error::custom("position y"))?
+            .ok_or_else(|| Error::missing_field("position y"))?
             .parse()
             .map_err(Error::custom)?;
 
         let mut color_iter = helper.color.split_whitespace();
         let red: f32 = color_iter
             .next()
-            .ok_or_else(|| Error::custom("color red"))?
+            .ok_or_else(|| Error::missing_field("color red"))?
             .parse()
             .map_err(Error::custom)?;
         let green: f32 = color_iter
             .next()
-            .ok_or_else(|| Error::custom("color green"))?
+            .ok_or_else(|| Error::missing_field("color green"))?
             .parse()
             .map_err(Error::custom)?;
         let blue: f32 = color_iter
             .next()
-            .ok_or_else(|| Error::custom("color blue"))?
+            .ok_or_else(|| Error::missing_field("color blue"))?
             .parse()
             .map_err(Error::custom)?;
 

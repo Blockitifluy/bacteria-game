@@ -6,9 +6,9 @@ use std::{
 
 use crate::{
     GameContext,
-    controller::{Controller, ControllerID, HealthController, SpeedCont},
+    controller::{Controller, ControllerID, HealthController, SavableController, SpeedCont},
     game::GameState,
-    graphics::{Drawable, Texture},
+    graphics::{Drawable, Texture, texture::get_texture},
     hitbox::Hitbox,
     item::{DroppedItem, active::ActiveItem},
     raycast::{Ray, RayTarget, raycast_vec},
@@ -17,6 +17,7 @@ use crate::{
 };
 use bacteria_derive::SpeedCont;
 use glfw::Key;
+use serde::{Deserialize, Serialize, de::Visitor, ser::SerializeStruct};
 use ultraviolet::{Mat4, Vec2, Vec3};
 
 /// Creates a new player
@@ -46,6 +47,28 @@ pub fn create_player(texture: Arc<Texture>) -> Box<PlayerController> {
         sprite,
         hitbox,
     })
+}
+
+pub fn create_empty_player() -> PlayerController {
+    let hitbox = Hitbox::from_center(Vec2::zero(), Vec2::one() * 0.125);
+
+    let mut sprite = Sprite::new_from_texture(get_texture("test"), 64);
+    sprite.scale = Vec2::new(0.2, 0.2);
+    sprite.z_index = 3;
+    sprite.position = Vec2::zero();
+
+    PlayerController {
+        max_speed: 1.0,
+        current_speed: 0.0,
+        acceleration: 1.5,
+        equipped: None,
+
+        health: 100.0,
+        max_health: 100.0,
+
+        sprite,
+        hitbox,
+    }
 }
 
 /// Controls the player sprite.
@@ -88,11 +111,7 @@ impl PlayerController {
         state: &mut GameState,
         id: ControllerID,
     ) -> bool {
-        let Some(cont) = state.get_controller_mut(&id) else {
-            return false;
-        };
-
-        let Some(item_drop) = cont.as_mut_any().downcast_mut::<DroppedItem>() else {
+        let Some(item_drop) = state.get_controller_mut_as::<DroppedItem>(&id) else {
             return false;
         };
 
@@ -228,5 +247,98 @@ impl HealthController for PlayerController {
 impl Drawable for PlayerController {
     fn draw(&self, (): ()) {
         self.sprite.draw(());
+    }
+}
+
+impl SavableController<'_> for PlayerController {}
+
+impl Serialize for PlayerController {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let mut state = serializer.serialize_struct("player", 5)?;
+
+        let pos = format!("{} {}", self.position().x, self.position().y);
+        state.serialize_field("@pos", &pos)?;
+        state.serialize_field("max-speed", &self.max_speed)?;
+        state.serialize_field("acceleration", &self.acceleration)?;
+        state.serialize_field("health", &self.health)?;
+        state.serialize_field("max-health", &self.max_health)?;
+        state.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for PlayerController {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct PlayerVisitor;
+        impl<'de> Visitor<'de> for PlayerVisitor {
+            type Value = PlayerController;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("struct player")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                use serde::de::Error;
+
+                #[derive(Deserialize)]
+                #[serde(field_identifier, rename_all = "kebab-case")]
+                enum Field {
+                    #[serde(rename = "@pos")]
+                    Pos,
+                    MaxSpeed,
+                    Acceleration,
+                    Health,
+                    MaxHealth,
+                }
+
+                let mut pos_raw: Option<String> = None;
+                let mut max_speed: Option<f32> = None;
+                let mut acceleration: Option<f32> = None;
+                let mut health: Option<f32> = None;
+                let mut max_health: Option<f32> = None;
+
+                while let Some(field) = map.next_key()? {
+                    match field {
+                        Field::Pos => pos_raw = Some(map.next_value()?),
+                        Field::MaxSpeed => max_speed = Some(map.next_value()?),
+                        Field::Acceleration => acceleration = Some(map.next_value()?),
+                        Field::Health => health = Some(map.next_value()?),
+                        Field::MaxHealth => max_health = Some(map.next_value()?),
+                    }
+                }
+
+                let pos_iter = pos_raw.unwrap_or_else(String::new);
+                let mut pos_iter = pos_iter.split_whitespace();
+
+                let p_x: f32 = pos_iter.next().unwrap_or("0.0").parse().unwrap_or(0.0);
+                let p_y: f32 = pos_iter.next().unwrap_or("0.0").parse().unwrap_or(0.0);
+
+                let max_speed = max_speed.ok_or_else(|| Error::missing_field("max_speed"))?;
+                let acceleration =
+                    acceleration.ok_or_else(|| Error::missing_field("acceleration"))?;
+                let health = health.ok_or_else(|| Error::missing_field("health"))?;
+                let max_health = max_health.ok_or_else(|| Error::missing_field("max_health"))?;
+
+                let mut player = create_empty_player();
+                player.set_position(Vec2::new(p_x, p_y));
+                player.max_speed = max_speed;
+                player.acceleration = acceleration;
+                player.health = health;
+                player.max_health = max_health;
+
+                Ok(player)
+            }
+        }
+
+        const FIELD: &[&str] = &["@pos", "max-speed", "acceleration", "health", "max-health"];
+        deserializer.deserialize_struct("player", FIELD, PlayerVisitor)
     }
 }

@@ -6,6 +6,7 @@ use crate::{
     raycast::{Ray, raycast_vec},
     tile::{manager::TileManager, pathfind::find_path},
 };
+use serde::{Deserialize, Serialize};
 use std::{any::Any, fmt};
 use ultraviolet::Vec2;
 
@@ -63,6 +64,12 @@ impl fmt::Display for ControllerID {
             Self::ParticleEmitter(inner) => write!(f, "particle emitter {inner}"),
         }
     }
+}
+
+pub trait SavableController<'de>
+where
+    Self: Serialize + Deserialize<'de>,
+{
 }
 
 /// A controller that updates every frame.
