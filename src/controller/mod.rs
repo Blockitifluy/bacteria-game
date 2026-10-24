@@ -3,11 +3,19 @@ use crate::{
     GameContext, GameState,
     graphics::Drawable,
     hitbox::Hitbox,
+    map,
     raycast::{Ray, raycast_vec},
     tile::{manager::TileManager, pathfind::find_path},
 };
 use serde::{Deserialize, Serialize};
-use std::{any::Any, fmt};
+use std::{
+    any::Any,
+    collections::{
+        HashMap,
+        hash_map::{self, Entry},
+    },
+    fmt,
+};
 use ultraviolet::Vec2;
 
 pub mod bacteria;
@@ -124,6 +132,152 @@ where
     fn as_mut_any(&mut self) -> &mut dyn Any;
 }
 
+/// A [`Controller`] in a `dyn Box`.
+pub type ControllerBox = Box<dyn Controller + 'static>;
+
+// TODO: documentation
+/// A hash map to [`Sprite`]s.
+/// # Examples
+/// To get a reference or mutable reference, use the following:
+/// ## Reference
+/// To get a reference for example ([`PLAYER_ID`]):
+/// ```ignore
+/// let state: GameState = todo!() /* access from Controller::update */;
+/// if let Some(cont) = state.controllers.get(&PLAYER_ID) {
+///     let player: &PlayerController = cont.as_any().downcast_ref().unwrap();
+///     println!("{}", player.max_speed);
+/// }
+/// ```
+/// ## Mutable Reference
+/// ```ignore
+/// let mut state: GameState = todo!() /* access from Controller::update */;
+/// if let Some(cont) = state.controllers.get_mut(&PLAYER_ID) {
+///     let player: &mut PlayerController = cont.as_mut_any().downcast_mut().unwrap();
+///     player.max_speed = -1.0;
+/// }
+/// ```
+#[derive(Default)]
+pub struct Controllers {
+    map: HashMap<ControllerID, ControllerBox>,
+    for_deletion: Vec<ControllerID>,
+}
+
+impl Controllers {
+    /// Gets every controller as a mutable reference.
+    pub fn get_controllers_mut(&mut self) -> hash_map::ValuesMut<'_, ControllerID, ControllerBox> {
+        self.map.values_mut()
+    }
+
+    /// Gets every controller as a reference.
+    #[must_use]
+    pub fn get_controllers(&self) -> hash_map::Values<'_, ControllerID, ControllerBox> {
+        self.map.values()
+    }
+
+    /// Adds a `controller`.
+    /// # Parameters
+    /// - `controller`: the controller added
+    /// # Errors
+    /// Returns the controller, if the id is already inserted.
+    /// # Returns
+    /// `()`
+    pub fn insert(&mut self, controller: ControllerBox) -> Result<(), ControllerBox> {
+        if let Entry::Vacant(ent) = self.map.entry(controller.id()) {
+            ent.insert(controller);
+            Ok(())
+        } else {
+            Err(controller)
+        }
+    }
+
+    /// Adds a `controller`.
+    /// # Parameters
+    /// - `controller`: the controller added
+    /// # Errors
+    /// Returns the controller, if the id is already inserted.
+    /// # Returns
+    /// The same controller as the parameter as a mutable reference.
+    pub fn insert_mut(
+        &mut self,
+        controller: ControllerBox,
+    ) -> Result<&mut (dyn Controller + 'static), ControllerBox> {
+        if let Entry::Vacant(ent) = self.map.entry(controller.id()) {
+            let insert: &mut (dyn Controller + 'static) = ent.insert(controller).as_mut();
+            Ok(insert)
+        } else {
+            Err(controller)
+        }
+    }
+
+    /// Deletes the controller with the id.
+    /// # Parameters
+    /// - `id`: id of the controller to be deleted
+    /// # Note
+    /// This doesn't delete the controller immeditately, only before the next frame.
+    /// # Returns
+    /// If there is a controller with the id to be deleted.
+    pub fn remove(&mut self, id: ControllerID) -> bool {
+        if self.map.contains_key(&id) {
+            self.for_deletion.push(id);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Deletes a controller by force.
+    /// # Parameters
+    /// - `id`: id of the controller to be deleted.
+    /// # Safety
+    /// As opposed to [`GameState::delete_controller`], this deletes the controller immeditately;
+    /// without the need of [`GameState::clear_deletions`].
+    pub unsafe fn remove_force(&mut self, id: &ControllerID) {
+        self.map.remove(id);
+    }
+
+    pub fn get_as<T: Controller + 'static>(&self, id: &ControllerID) -> Option<&T> {
+        self.get(id)?.as_any().downcast_ref()
+    }
+
+    pub fn get_as_mut<T: Controller + 'static>(&mut self, id: &ControllerID) -> Option<&mut T> {
+        self.get_mut(id)?.as_mut_any().downcast_mut()
+    }
+
+    /// Gets the controller with `id`.
+    /// # Parameters
+    /// - `id`: id of the controller
+    /// # Returns
+    /// A reference to a controller; can be [`None`].
+    #[must_use]
+    pub fn get(&self, id: &ControllerID) -> Option<&(dyn Controller + 'static)> {
+        self.map.get(id).map(std::convert::AsRef::as_ref)
+    }
+
+    /// Gets the controller with `id`.
+    /// # Parameters
+    /// - `id`: id of the controller
+    /// # Returns
+    /// A mutable reference to a controller; can be [`None`].
+    pub fn get_mut(&mut self, id: &ControllerID) -> Option<&mut (dyn Controller + 'static)> {
+        self.map.get_mut(id).map(std::convert::AsMut::as_mut)
+    }
+
+    /// Clears every controller from [`GameState::for_deletion`].
+    /// # Note
+    /// This shouldn't be called for a [`Controller`].
+    /// # Safety
+    /// As opposed to [`GameState::delete_controller`], this deletes every controller immeditately.
+    pub unsafe fn clear_deletions(&mut self) {
+        use std::io::Write;
+
+        let mut lock = std::io::stdout().lock();
+        for id in self.for_deletion.drain(..) {
+            writeln!(lock, "deleted controller: {id}").unwrap();
+            self.map.remove(&id);
+        }
+    }
+}
+
 /// Adds health to a controller.
 pub trait HealthController {
     /// Current health. Returns [`None`] when [`Controller`] is invinible.
@@ -199,7 +353,7 @@ where
     /// - `context`: the game context
     /// # Returns
     /// Returns `true`, if a path had been found, else if `false` then no path had been found.
-    fn pathfind(&mut self, to: Vec2, state: &GameState) -> bool {
+    fn pathfind(&mut self, to: Vec2, map: &map::Map) -> bool {
         if let Some(last_path) = &self.pathfind_data()
             && last_path.to == to
         {
@@ -210,7 +364,7 @@ where
         let mut ray = Ray::new(self.position(), dir);
         ray.hit_controllers = false;
 
-        if raycast_vec(ray, state).is_empty() {
+        if raycast_vec(ray, map).is_empty() {
             self.set_pathfind_data(Some(PathData {
                 to,
                 points: vec![to],
@@ -219,7 +373,7 @@ where
             return true;
         }
 
-        let Some(points) = find_path(self.position(), to, &state.map.tile_manager) else {
+        let Some(points) = find_path(self.position(), to, &map.tile_manager) else {
             return false;
         };
 

@@ -39,7 +39,7 @@ use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
-    controller::{ControllerID, bacteria::create_bacteria, player::create_player},
+    controller::Controllers,
     game::{GameContext, GameMode, GameState},
     graphics::{
         Drawable,
@@ -52,7 +52,6 @@ use crate::{
     init::init_glfw,
     input::InputManager,
     item::{DroppedItem, get_item_def},
-    map::editor::director::create_director,
     tile::def::load_atlas,
     ui::{
         UDim2, UIType,
@@ -101,7 +100,7 @@ fn get_map_from_mode(
                 get_texture("ship_atlas_transparency"),
             ));
 
-            Ok(map::Map::one_tile(atlas)?)
+            Ok(map::Map::new_editor_map(atlas)?)
         }
     }
 }
@@ -110,12 +109,7 @@ fn context_and_state(
     gamemode: GameMode,
     map_path: Option<&str>,
 ) -> Result<(GameContext, GameState), Box<dyn Error>> {
-    use GameMode::{Editor, Main};
-
     println!("loading font");
-    let test_texture = get_texture("test");
-    let bacteria_texture = get_texture("bacteria_enemy");
-
     let sounds = load_sounds();
     let game_context = GameContext {
         sound_data: sounds,
@@ -138,11 +132,6 @@ fn context_and_state(
         .map(get_map_from_mode(gamemode, map_path)?)
         .add_ui(UIHandle::FPS, UIType::Label(Box::new(fps_label)))
         .gamemode(gamemode)
-        .add_controller_mode(Main, ControllerID::Player, || create_player(test_texture))
-        .add_controller_mode(Main, ControllerID::Bacteria, || {
-            create_bacteria(bacteria_texture)
-        })
-        .add_controller_mode(Editor, ControllerID::Director, || create_director())
         .build(game_context.input.window_size);
 
     Ok((game_context, game_state))
@@ -186,12 +175,12 @@ fn game_close(gamemode: GameMode, game_state: &GameState) -> Result<(), Box<dyn 
     Ok(())
 }
 
-fn load_items(game_state: &mut GameState) {
+fn load_items(controllers: &mut Controllers) {
     let dropped_item = DroppedItem::new(get_item_def("pistol").unwrap());
-    let _ = game_state.add_controller(Box::new(dropped_item));
+    let _ = controllers.insert(Box::new(dropped_item));
 
     let dropped_item = DroppedItem::new(get_item_def("ar").unwrap());
-    let _ = game_state.add_controller(Box::new(dropped_item));
+    let _ = controllers.insert(Box::new(dropped_item));
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -205,7 +194,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut last_time = glfw.get_time();
     let (mut game_context, mut game_state) = context_and_state(gamemode, args.map.as_deref())?;
 
-    load_items(&mut game_state);
+    load_items(&mut game_state.map.controllers);
     if gamemode == GameMode::Editor {
         crate::map::editor::ui::load_ui(&mut game_state.gui);
     }
@@ -258,7 +247,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
         last_time = game_context.current_time;
         unsafe {
-            game_state.clear_deletions();
+            game_state.map.controllers.clear_deletions();
         }
 
         reset_buffers(&mut window);
@@ -279,11 +268,11 @@ fn update_fps_counter(delta: f32, gui: &mut GUI) {
 
 fn update_controllers(context: &GameContext, state: &mut GameState) {
     let state_ptr = ptr::from_mut(state);
-    for controller in state.get_controllers_mut() {
+    for controller in state.map.controllers.get_controllers_mut() {
         controller.update(context, unsafe { state_ptr.as_mut_unchecked() }); // Don't worry it's safe
     }
 
-    for controller in state.get_controllers() {
+    for controller in state.map.controllers.get_controllers() {
         controller.draw(());
     }
 }

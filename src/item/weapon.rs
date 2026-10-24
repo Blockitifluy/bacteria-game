@@ -12,6 +12,7 @@ use crate::{
         texture::get_texture,
     },
     item::{InnerDef, ItemDef, active::ActiveItem},
+    map::{self, Map},
     raycast::{Ray, RayResult, RayTarget, raycast},
     tile::def::{GLASS, METAL_FLOOR},
 };
@@ -54,7 +55,7 @@ impl Weapon {
     }
 
     fn on_fire(&self, id: ControllerID, context: &GameContext, state: &mut GameState) {
-        let Some(handler_controller) = state.get_controller(&id) else {
+        let Some(handler_controller) = state.map.controllers.get(&id) else {
             return;
         };
 
@@ -69,24 +70,24 @@ impl Weapon {
         );
         ray.ignore = Some(id);
 
-        if let Some(res) = raycast(ray, state) {
-            self.on_hit(res, state);
+        if let Some(res) = raycast(ray, &state.map) {
+            self.on_hit(res, &mut state.map);
         }
     }
 
-    fn on_hit(&self, res: RayResult, state: &mut GameState) {
+    fn on_hit(&self, res: RayResult, map: &mut map::Map) {
         match res.target {
             RayTarget::Controller(hit_id) => {
-                let Some(hit) = state.get_controller_mut(&hit_id) else {
+                let Some(hit) = map.controllers.get_mut(&hit_id) else {
                     return;
                 };
 
                 hit.damage(self.inner_def.damage);
             }
             RayTarget::Tile(coord) if self.inner_def.break_glass => {
-                Self::spawn_impact_effect(res, state);
+                Self::spawn_impact_effect(res, map);
 
-                let tile_manager = &mut state.map.tile_manager;
+                let tile_manager = &mut map.tile_manager;
                 if tile_manager.get_tile_id_at_global(coord) == Some(GLASS) {
                     let _ = tile_manager.modify_tile(coord, METAL_FLOOR, true);
                 }
@@ -98,7 +99,7 @@ impl Weapon {
 
 // Effects
 impl Weapon {
-    fn spawn_impact_effect(res: RayResult, state: &mut GameState) {
+    fn spawn_impact_effect(res: RayResult, map: &mut Map) {
         let prop = EmitterProperties {
             speed: 2.0,
             rotational_speed: 720f32.to_radians(),
@@ -115,7 +116,7 @@ impl Weapon {
         let mut emitter = Emitter::new(get_texture("spark"), prop, res.hit);
 
         emitter.emit(5);
-        let _ = state.add_controller(Box::new(emitter));
+        let _ = map.controllers.insert(Box::new(emitter));
     }
 }
 

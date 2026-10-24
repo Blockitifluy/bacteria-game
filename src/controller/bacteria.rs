@@ -117,11 +117,11 @@ impl PathfindController for BacteriaController {
 
 impl Controller for BacteriaController {
     fn update(&mut self, context: &GameContext, state: &mut GameState) {
-        if let Some(player_con) = state.get_controller(&ControllerID::Player) {
+        if let Some(player_con) = state.map.controllers.get(&ControllerID::Player) {
             let pos = player_con.position();
 
             if context.current_time - self.since_last_pathfind >= Self::PATHFIND_COOLDOWN {
-                self.pathfind(pos, state);
+                self.pathfind(pos, &state.map);
                 self.since_last_pathfind = context.current_time;
             }
         }
@@ -129,7 +129,7 @@ impl Controller for BacteriaController {
         self.move_to_pathfind(context.delta as f32);
 
         if self.health <= 0.0 {
-            state.delete_controller(self.id());
+            state.map.controllers.remove(self.id());
         }
     }
 
@@ -254,8 +254,8 @@ impl<'de> Deserialize<'de> for BacteriaController {
                 let pos_iter = pos_raw.unwrap_or_else(String::new);
                 let mut pos_iter = pos_iter.split_whitespace();
 
-                let p_x: f32 = pos_iter.next().unwrap_or("0.0").parse().unwrap_or(0.0);
-                let p_y: f32 = pos_iter.next().unwrap_or("0.0").parse().unwrap_or(0.0);
+                let p_x: f32 = pos_iter.next().and_then(|x| x.parse().ok()).unwrap_or(0.0);
+                let p_y: f32 = pos_iter.next().and_then(|y| y.parse().ok()).unwrap_or(0.0);
 
                 let max_speed = max_speed.ok_or_else(|| Error::missing_field("max_speed"))?;
                 let acceleration =
@@ -275,5 +275,6 @@ impl<'de> Deserialize<'de> for BacteriaController {
         }
 
         const FIELD: &[&str] = &["@pos", "max-speed", "acceleration", "health", "max-health"];
-        deserializer.deserialize_struct("bacteria", FIELD, BacteriaVisitor) }
+        deserializer.deserialize_struct("bacteria", FIELD, BacteriaVisitor)
+    }
 }

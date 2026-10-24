@@ -111,7 +111,7 @@ impl PlayerController {
         state: &mut GameState,
         id: ControllerID,
     ) -> bool {
-        let Some(item_drop) = state.get_controller_mut_as::<DroppedItem>(&id) else {
+        let Some(item_drop) = state.map.controllers.get_as_mut::<DroppedItem>(&id) else {
             return false;
         };
 
@@ -121,7 +121,7 @@ impl PlayerController {
                 x.on_equip(context, state);
             }
 
-            state.delete_controller(id);
+            state.map.controllers.remove(id);
             return true;
         }
 
@@ -132,7 +132,7 @@ impl PlayerController {
         let mut ray = Ray::new(self.position(), dir * 0.5);
         ray.ignore = Some(self.id());
 
-        for res in raycast_vec(ray, state) {
+        for res in raycast_vec(ray, &state.map) {
             let RayTarget::Controller(id) = res.target else {
                 break;
             };
@@ -153,7 +153,7 @@ impl PlayerController {
         dropped.apply_force(self.sprite.front().normalized());
         dropped.set_rotation(rand::random_range(-PI..PI));
 
-        let _ = state.add_controller(Box::new(dropped));
+        let _ = state.map.controllers.insert(Box::new(dropped));
 
         self.equipped = None;
     }
@@ -318,8 +318,8 @@ impl<'de> Deserialize<'de> for PlayerController {
                 let pos_iter = pos_raw.unwrap_or_else(String::new);
                 let mut pos_iter = pos_iter.split_whitespace();
 
-                let p_x: f32 = pos_iter.next().unwrap_or("0.0").parse().unwrap_or(0.0);
-                let p_y: f32 = pos_iter.next().unwrap_or("0.0").parse().unwrap_or(0.0);
+                let p_x: f32 = pos_iter.next().and_then(|x| x.parse().ok()).unwrap_or(0.0);
+                let p_y: f32 = pos_iter.next().and_then(|y| y.parse().ok()).unwrap_or(0.0);
 
                 let max_speed = max_speed.ok_or_else(|| Error::missing_field("max_speed"))?;
                 let acceleration =

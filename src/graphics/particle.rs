@@ -233,7 +233,7 @@ impl Controller for Emitter {
 
         self.time_alive += f_delta;
         if self.prop.expire.is_some_and(|e| self.time_alive >= e) {
-            state.delete_controller(self.id);
+            state.map.controllers.remove(self.id);
             return;
         }
 

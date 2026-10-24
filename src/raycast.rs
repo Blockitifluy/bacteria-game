@@ -3,8 +3,8 @@ use ultraviolet::{IVec2, Vec2};
 
 use crate::{
     controller::ControllerID,
-    game::GameState,
     hitbox::Hitbox,
+    map,
     tile::{
         atlas::TILEMESH_LENGTH_F,
         def::TileDef,
@@ -204,12 +204,12 @@ where
 /// # Returns
 /// All the [`RayResult`]s unsorted.
 #[must_use]
-pub fn raycast_vec_unsorted(ray: Ray, state: &GameState) -> Vec<RayResult> {
+pub fn raycast_vec_unsorted(ray: Ray, map: &map::Map) -> Vec<RayResult> {
     let mut results: Vec<RayResult> = Vec::with_capacity(4);
 
     // Tile hits
     if ray.hit_tiles
-        && let Some(target) = raycast_tile(ray, &state.map.tile_manager, |def, _| def.is_collidable)
+        && let Some(target) = raycast_tile(ray, &map.tile_manager, |def, _| def.is_collidable)
     {
         results.push(target);
     }
@@ -217,7 +217,7 @@ pub fn raycast_vec_unsorted(ray: Ray, state: &GameState) -> Vec<RayResult> {
     // Sprite hits
     if ray.hit_controllers {
         let r_2 = ray.dir.mag_sq();
-        for controller in state.get_controllers() {
+        for controller in map.controllers.get_controllers() {
             if Some(controller.id()) == ray.ignore {
                 continue;
             }
@@ -252,8 +252,8 @@ pub fn raycast_vec_unsorted(ray: Ray, state: &GameState) -> Vec<RayResult> {
 /// # Returns
 /// All the [`RayResult`]s.
 #[must_use]
-pub fn raycast_vec(ray: Ray, state: &GameState) -> Vec<RayResult> {
-    let mut results = raycast_vec_unsorted(ray, state);
+pub fn raycast_vec(ray: Ray, map: &map::Map) -> Vec<RayResult> {
+    let mut results = raycast_vec_unsorted(ray, map);
 
     results.sort_by(|a, b| {
         let a_mag = (a.hit - ray.origin).mag_sq();
@@ -274,8 +274,8 @@ pub fn raycast_vec(ray: Ray, state: &GameState) -> Vec<RayResult> {
 /// [`None`], or when the ray hits something [`RayResult`], which is either [`RayTarget::Tile`] or
 /// [`RayTarget::Controller`].
 #[must_use]
-pub fn raycast(ray: Ray, state: &GameState) -> Option<RayResult> {
-    let results = raycast_vec_unsorted(ray, state);
+pub fn raycast(ray: Ray, map: &map::Map) -> Option<RayResult> {
+    let results = raycast_vec_unsorted(ray, map);
 
     let mut closest: Option<RayResult> = None;
     let mut distance = f32::MAX;
