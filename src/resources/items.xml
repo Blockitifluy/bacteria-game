@@ -2,32 +2,32 @@
 <defs>
   <item id="test">
     <texture>test</texture>
-    <frame_width>64</frame_width>
-    <drop_scale>1</drop_scale>
+    <frame-width>64</frame-width>
+    <drop-scale>1</drop-scale>
     <none />
   </item>
 
   <item id="pistol">
     <texture>pistol</texture>
-    <frame_width>64</frame_width>
-    <drop_scale>0.75</drop_scale>
+    <frame-width>64</frame-width>
+    <drop-scale>0.75</drop-scale>
     <weapon>
       <damage>15</damage>
       <rpm>120</rpm>
       <range>2.5</range>
-      <break_glass>false</break_glass>
+      <break-glass>false</break-glass>
     </weapon>
   </item>
 
   <item id="ar">
     <texture>ar</texture>
-    <frame_width>128</frame_width>
-    <drop_scale>1.5</drop_scale>
+    <frame-width>128</frame-width>
+    <drop-scale>1.5</drop-scale>
     <weapon>
       <damage>20</damage>
       <rpm>300</rpm>
       <range>2.5</range>
-      <break_glass>true</break_glass>
+      <break-glass>true</break-glass>
     </weapon>
   </item>
 </defs>

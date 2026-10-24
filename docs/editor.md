@@ -2,22 +2,6 @@
 
 The map editor is an alternative gamemode bundled with the game using the `--editor` flag. It provides the capablities to edit maps and to be later be played using the `--map <MAP>` flag.
 
-# Controls
-
-- WASD for movement,
-- `-` and `+` - increment and decrement brush id,
-- `B` - tile Brush,
-  - shift for bucket tool
-- `F` - Preview Lights
-- `T` - Add Tile Mesh
-  - shift to remove
-- `L` - Add Light
-  - shift to remove
-  - alt to modify range, color and intensity
-- `P` - Add prop
-  - shift to remove
-  - alt to modify sprite, scale and frame
-
 # File Format
 
 This map file is in the `xml` file format. An example of the format:

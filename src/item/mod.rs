@@ -8,3 +8,4 @@ pub mod def;
 pub mod dropped;
 
 pub mod weapon;
+pub mod serialize;

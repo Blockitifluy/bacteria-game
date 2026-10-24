@@ -4,7 +4,10 @@ use std::sync::Arc;
 
 use crate::{
     Texture,
-    tile::atlas::{Atlas, TileID},
+    tile::{
+        atlas::{Atlas, TileID},
+        manager::Connective,
+    },
 };
 
 /// A hashmap defining all [`TileDef`].
@@ -42,6 +45,24 @@ pub struct TileDef {
     /// Can the tile dynamically change atlas index based on surrounding tiles.
     /// Requires a spacing of 16 tiles for future tiles.
     pub connective: Option<u32>,
+}
+
+impl TileDef {
+    /// Can `self` connect with `other`, according to the [`TileDef::connective`] property.
+    /// # Parameters
+    /// - `other`: the other tile definition
+    #[must_use]
+    pub fn can_connect(&self, other: &Self) -> bool {
+        self.connective.is_some() && self.connective == other.connective
+    }
+
+    /// Gets the atlas index of `self` based on the connective.
+    /// # Note
+    /// This function doesn't check if `self` is a connective tile.
+    #[must_use]
+    pub const fn get_index_from_collective(&self, connective: Connective) -> u16 {
+        self.atlas_index as u16 + connective.as_u16()
+    }
 }
 
 impl Default for TileDef {

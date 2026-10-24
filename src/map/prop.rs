@@ -46,7 +46,6 @@ impl Prop {
     pub fn from_def(def: &PropDef) -> Option<Self> {
         Self::from_texture(def.texture_name, def.frame_width)
     }
-
     /// Creates a new [`Prop`] from `name`.
     /// # Parameters
     /// - `name`: the name of the [`PropDef`]

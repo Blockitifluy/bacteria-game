@@ -162,14 +162,17 @@ impl TileManager {
         let (minor, major) = global_coord_minor_major(global_coord);
 
         let mesh = self.get_mesh_at(&major)?;
+        let i = minor.to_index_checked()?;
 
-        Some(mesh.get_tile_data()[minor.to_index()])
+        Some(mesh.get_tile_data()[i])
     }
 
     /// Creates a new [`TileMesh`] at `at` with the data of `tile_data`.
     /// # Parameters
     /// - `at`: grid coordinate
     /// - `tile_data`: the set tile data
+    /// # Safety
+    /// Optimisations with inserting the mesh.
     /// # Errors
     /// When creating [`TileMesh`] in [`TileMesh::new`] and when overwritting a tile at `at`
     /// ([`TileError::TileMeshOverwrite`]).
@@ -180,19 +183,17 @@ impl TileManager {
         at: IVec2,
         tile_data: Vec<TileID>,
     ) -> Result<&mut TileMesh, TileError> {
-        let ptr = borrow_dodge!(std::ptr::from_mut::<Self>(self));
-
         let Entry::Vacant(e) = self.tiles.entry(at) else {
             return Err(TileError::TileMeshOverwrite { at });
         };
 
         let mesh = TileMesh::new(self.atlas.clone(), at, tile_data)?;
 
-        let insert = e.insert(mesh);
+        let insert = ptr::from_mut(e.insert(mesh));
 
-        ptr.update_render_meshs_around(at, true);
+        self.update_render_meshs_around(at, true);
 
-        Ok(insert)
+        Ok(unsafe { insert.as_mut_unchecked() })
     }
 
     /// Updates all the tiles `tile_buffer`.
@@ -217,8 +218,7 @@ impl TileManager {
     /// # Returns
     /// `()`
     pub fn create_mesh(&mut self, at: IVec2, tile_data: Vec<TileID>) -> Result<(), TileError> {
-        self.create_mesh_mut(at, tile_data)?;
-        Ok(())
+        self.create_mesh_mut(at, tile_data).map(|_| ())
     }
 
     /// Removes a [`TileMesh`] at `at`.
@@ -256,9 +256,9 @@ impl TileManager {
 
         let mut connect = [false; 4];
         for (i, n) in neighbours.into_iter().enumerate() {
-            connect[i] = self.get_tile_def_at_global(n).is_some_and(|n_def| {
-                n_def.connective.is_some() && n_def.connective == def.connective
-            });
+            connect[i] = self
+                .get_tile_def_at_global(n)
+                .is_some_and(|other| TileDef::can_connect(def, other));
         }
 
         Connective::get_connective(connect)
@@ -271,10 +271,10 @@ impl TileManager {
     /// `u16`
     #[must_use]
     pub fn get_atlas_index_for_tile(&self, global_coord: IVec2) -> u16 {
-        let Some(def) = self.get_tile_def_at_global(global_coord) else {
-            return 0;
-        };
-        def.atlas_index as u16 + self.get_connective(def, global_coord).as_u16()
+        self.get_tile_def_at_global(global_coord).map_or(0, |def| {
+            let connective = self.get_connective(def, global_coord);
+            def.get_index_from_collective(connective)
+        })
     }
 }
 
@@ -288,10 +288,10 @@ impl TileManager {
             let tile_slice: &mut [TileID] =
                 from_raw_parts_mut(tile_data.cast(), TILEMESH_AREA as usize);
 
-            tile_slice.iter_mut().enumerate().for_each(|(i, data)| {
+            for (i, data) in tile_slice.iter_mut().enumerate() {
                 let global_coord = i.to_global_coord(mesh);
                 *data = self.get_atlas_index_for_tile(global_coord);
-            });
+            }
 
             let success = gl::UnmapBuffer(gl::TEXTURE_BUFFER);
             if success == gl::FALSE {
@@ -343,11 +343,11 @@ impl TileManager {
     ///   greater than [`TILEMESH_AREA`].
     pub fn modify_tile(&mut self, at: IVec2, id: TileID, regen: bool) -> Result<(), TileError> {
         let (minor, major) = global_coord_minor_major(at);
-        let Some(mesh) = self.get_mesh_at_mut(&major) else {
-            return Err(TileError::CoordOutOfRange);
-        };
+        let mesh = self
+            .get_mesh_at_mut(&major)
+            .ok_or(TileError::CoordOutOfRange)?;
 
-        borrow_dodge!(std::ptr::from_mut::<TileMesh>(mesh)).modify_tile(minor, id, regen)?;
+        mesh.modify_tile(minor, id, regen)?;
 
         if regen {
             self.update_render_meshs_around(major, true);
@@ -419,7 +419,6 @@ impl TileManager {
 
         if regen {
             mesh.gen_collisions();
-            mesh.updated_lighting = true;
             mesh.updated_renders = true;
             self.update_render_meshs_around(bl_major, true);
         }

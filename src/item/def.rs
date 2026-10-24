@@ -8,6 +8,7 @@ use crate::{
     graphics::{Texture, texture::get_texture},
     item::{
         active::{ActiveItem, EmptyActive},
+        serialize::deserialize_def_collection,
         weapon::{Weapon, WeaponDef},
     },
     sprite::SpriteTexture,
@@ -19,7 +20,7 @@ use with_builtin_macros::with_eager_expansions;
 #[derive(Debug)]
 pub struct ItemDef {
     /// The item identifier
-    pub id: Box<str>,
+    pub id: Arc<str>,
     /// The texture
     pub texture: Arc<Texture>,
     /// The width of frame
@@ -62,18 +63,6 @@ impl Default for ItemDef {
     }
 }
 
-impl From<ItemDefMeta> for ItemDef {
-    fn from(value: ItemDefMeta) -> Self {
-        Self {
-            id: value.id,
-            texture: get_texture(&value.texture),
-            frame_width: value.frame_width,
-            drop_scale: value.drop_scale,
-            inner_def: value.inner_def,
-        }
-    }
-}
-
 /// The more specific details about an item.
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename = "#content", rename_all = "kebab-case")]
@@ -89,7 +78,7 @@ pub enum InnerDef {
 }
 
 macro_rules! inner_def_var {
-    ($($def:ident,$pattern:ident,$name:literal,$type:ty);+) => {
+    ($($def:ident,$pattern:ident,$type:ty);+) => {
     $(
         with_eager_expansions! {
             #[allow(missing_docs)]
@@ -101,7 +90,7 @@ macro_rules! inner_def_var {
             pub fn #{ concat_idents!(unwrap_, $def) }(&self) -> $type {
                 match self {
                     Self::$pattern(def) => def.clone(),
-                    _ => panic!("def not a {}", $name),
+                    _ => panic!("def not a {}", stringify!($def)),
                 }
             }
         }
@@ -116,31 +105,13 @@ impl InnerDef {
         matches!(self, Self::None)
     }
 
-    inner_def_var!(weapon, Weapon, "weapon", WeaponDef);
+    inner_def_var!(weapon, Weapon, WeaponDef);
 }
 
 // META
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-struct DefsMeta {
-    #[serde(rename = "item")]
-    defs: Vec<ItemDefMeta>,
-}
-
-#[derive(Debug, Deserialize)]
-struct ItemDefMeta {
-    #[serde(rename = "@id")]
-    id: Box<str>,
-    texture: Box<str>,
-    frame_width: i32,
-    drop_scale: f32,
-    #[serde(rename = "#content")]
-    inner_def: InnerDef,
-}
-
 /// A [`HashMap`] of [`ItemDef`]s that load when the game starts.
-pub type DefCollection = HashMap<Box<str>, ItemDef>;
+pub type DefCollection = HashMap<Arc<str>, ItemDef>;
 
 /// Gets all of the [`ItemDef`] loaded when the game starts.
 /// # Panics
@@ -150,14 +121,21 @@ pub fn get_item_defs() -> &'static DefCollection {
     static DEFS: OnceLock<DefCollection> = OnceLock::new();
 
     DEFS.get_or_init(|| {
-        let defs_loaded: DefsMeta =
-            serde_xml_rs::from_str(include_str!("../resources/items.xml")).unwrap();
-        let texture_transform: HashMap<_, _> = defs_loaded
-            .defs
-            .into_iter()
-            .map(|d| (d.id.clone(), ItemDef::from(d)))
-            .collect();
-        texture_transform
+        let mut deserializer = serde_xml_rs::Deserializer::from_config(
+            serde_xml_rs::SerdeXml::default(),
+            include_bytes!("../resources/items.xml").as_slice(),
+        );
+        deserialize_def_collection(&mut deserializer).unwrap_or_else(|e| {
+            rfd::MessageDialog::new()
+                .set_title("Item Definition Loading Error")
+                .set_level(rfd::MessageLevel::Error)
+                .set_description(format!(
+                    "Encountered an error when loading item definitions {e:?}"
+                ))
+                .set_buttons(rfd::MessageButtons::Ok)
+                .show();
+            panic!("item def loading error: {e:?}")
+        })
     })
 }
 

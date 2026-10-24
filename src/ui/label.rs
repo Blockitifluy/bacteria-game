@@ -62,7 +62,6 @@ impl Drawable<&GameContext> for Label {
             &self.text,
             pos,
             &self.text_prop,
-            &game_context.font_map,
             &self.text_mesh,
             self.absolute_size(game_context.input.window_size).x,
         );

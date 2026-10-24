@@ -1,13 +1,11 @@
 //! Renders text using [`Text`] from a [`String`]
-use std::{
-    collections::{HashMap, hash_map::Entry},
-    sync::Arc,
-};
+use std::{collections::HashMap, sync::OnceLock};
 
+use freetype::{Face, FtResult, Library, face::LoadFlag};
 use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2, Vec4};
 
-use crate::graphics::{Drawable, Texture, drawable::Mesh, shader::text_shader};
+use crate::graphics::{Texture, drawable::Mesh, shader::text_shader};
 
 /// A character glyph
 #[derive(Debug)]
@@ -22,94 +20,108 @@ pub struct CharFont {
     pub advance: i32,
 }
 
-/// A hashmap with keys [`char`] and character glyphs ([`CharFont`]) as values.
-pub type FontMap = HashMap<char, CharFont>;
+fn load_characters<B: std::borrow::Borrow<[u8]>>(face: &Face<B>) -> FtResult<FontMap> {
+    let mut font_map = HashMap::with_capacity(128);
 
-/// Builder for [`Text`].
-#[derive(Clone)]
-pub struct TextBuilder {
-    text: String,
-    pos: Vec2,
-    scale: f32,
-    color: Rgb<f32>,
-}
+    unsafe {
+        gl::PixelStorei(gl::UNPACK_ALIGNMENT, 1);
 
-impl TextBuilder {
-    #[doc(hidden)]
-    #[must_use]
-    #[inline]
-    pub fn new() -> Self {
-        Self::default()
-    }
+        for c in 0..128u8 {
+            face.load_char(c as usize, LoadFlag::RENDER)?;
 
-    #[doc(hidden)]
-    #[must_use]
-    #[inline]
-    pub fn text(mut self, t: String) -> Self {
-        self.text = t;
-        self
-    }
+            let mut texture_id = 0;
+            gl::GenTextures(1, &raw mut texture_id);
+            gl::BindTexture(gl::TEXTURE_2D, texture_id);
 
-    #[doc(hidden)]
-    #[must_use]
-    #[inline]
-    pub const fn pos(mut self, p: Vec2) -> Self {
-        self.pos = p;
-        self
-    }
+            let glyph = face.glyph();
+            let bitmap = glyph.bitmap();
+            gl::TexImage2D(
+                gl::TEXTURE_2D,
+                0,
+                gl::RED.cast_signed(),
+                bitmap.width(),
+                bitmap.rows(),
+                0,
+                gl::RED,
+                gl::UNSIGNED_BYTE,
+                bitmap.buffer().as_ptr().cast(),
+            );
+            gl::TexParameteri(
+                gl::TEXTURE_2D,
+                gl::TEXTURE_WRAP_S,
+                gl::CLAMP_TO_EDGE.cast_signed(),
+            );
+            gl::TexParameteri(
+                gl::TEXTURE_2D,
+                gl::TEXTURE_WRAP_T,
+                gl::CLAMP_TO_EDGE.cast_signed(),
+            );
+            gl::TexParameteri(
+                gl::TEXTURE_2D,
+                gl::TEXTURE_MIN_FILTER,
+                gl::LINEAR.cast_signed(),
+            );
+            gl::TexParameteri(
+                gl::TEXTURE_2D,
+                gl::TEXTURE_MAG_FILTER,
+                gl::LINEAR.cast_signed(),
+            );
 
-    #[doc(hidden)]
-    #[must_use]
-    #[inline]
-    pub const fn xy(self, x: f32, y: f32) -> Self {
-        self.pos(Vec2::new(x, y))
-    }
+            let texture = Texture::from_id(texture_id);
 
-    #[doc(hidden)]
-    #[must_use]
-    #[inline]
-    pub const fn scale(mut self, s: f32) -> Self {
-        self.scale = s;
-        self
-    }
+            gl::BindTexture(gl::TEXTURE_2D, 0);
 
-    #[doc(hidden)]
-    #[must_use]
-    #[inline]
-    pub const fn color(mut self, c: Rgb<f32>) -> Self {
-        self.color = c;
-        self
-    }
-
-    #[doc(hidden)]
-    #[must_use]
-    #[inline]
-    pub fn rgb(self, r: f32, g: f32, b: f32) -> Self {
-        self.color(Rgb::new(r, g, b))
-    }
-
-    /// Creates [`Text`] from `self`.
-    #[must_use]
-    #[inline]
-    pub fn to_text(&self) -> Text {
-        Text::new(self.text.clone(), self.pos, self.scale, self.color)
-    }
-
-    /// Adds `self` to `hander` with a `handle`.
-    #[inline]
-    pub fn add(&self, handler: &mut TextHandler, handle: TextHandle) {
-        handler.new_text(handle, self.text.clone(), self.scale, self.pos, self.color);
-    }
-}
-
-impl Default for TextBuilder {
-    fn default() -> Self {
-        Self {
-            text: String::new(),
-            scale: 1.0,
-            pos: Vec2::zero(),
-            color: Rgb::new(1.0, 1.0, 1.0),
+            let char_font = CharFont {
+                texture,
+                size: IVec2::new(bitmap.width(), bitmap.rows()),
+                bearing: IVec2::new(glyph.bitmap_left(), glyph.bitmap_top()),
+                advance: glyph.advance().x as i32,
+            };
+            font_map.insert(c as char, char_font);
         }
+
+        Ok(FontMap(font_map))
+    }
+}
+
+fn load_font() -> FtResult<FontMap> {
+    let lib = Library::init()?;
+
+    let font_bytes = include_bytes!("../resources/Roboto-Regular.ttf").as_slice();
+    let face = lib.new_memory_face2(font_bytes, 0)?;
+    face.set_char_size(40 * 64, 0, 50, 0)?;
+    load_characters(&face)
+}
+
+/// A hashmap with keys [`char`] and character glyphs ([`CharFont`]) as values.
+#[derive(Debug)]
+pub struct FontMap(HashMap<char, CharFont>);
+
+impl FontMap {
+    /// Gets (or initalizes the font map).
+    /// # Panics
+    /// Panics when fonts fail to load.
+    /// # Returns
+    /// A static borrow of [`FontMap`].
+    pub fn get_font_map() -> &'static Self {
+        static FONT_MAP: OnceLock<FontMap> = OnceLock::new();
+        FONT_MAP.get_or_init(|| {
+            load_font().unwrap_or_else(|e| {
+                rfd::MessageDialog::new()
+                    .set_title("Couldn't load fonts")
+                    .set_description(format!("{e:?}"))
+                    .set_buttons(rfd::MessageButtons::Ok)
+                    .set_level(rfd::MessageLevel::Error)
+                    .show();
+                panic!("Couldn't fonts: {e:?}");
+            })
+        })
+    }
+
+    /// Gets the character glyph based on the `i`.
+    #[must_use]
+    pub fn get(i: char) -> Option<&'static CharFont> {
+        Self::get_font_map().0.get(&i)
     }
 }
 
@@ -150,9 +162,9 @@ impl TextJustify {
 /// # Returns
 /// The width of the text
 #[must_use]
-pub fn get_text_width(text: &str, prop: &TextProp, font_map: &FontMap) -> f32 {
+pub fn get_text_width(text: &str, prop: &TextProp) -> f32 {
     text.chars()
-        .filter_map(|c| font_map.get(&c))
+        .filter_map(FontMap::get)
         .map(|ch| (ch.advance >> 6) as f32 * prop.scale)
         .sum()
 }
@@ -178,55 +190,6 @@ impl Default for TextProp {
     }
 }
 
-/// Text shown on a window
-pub struct Text {
-    /// The text shown
-    pub text: String,
-    /// Position of the text
-    pub pos: Vec2,
-    /// The propetry of the text. See [`TextProp`] for more.
-    pub text_prop: TextProp,
-
-    mesh: Mesh,
-}
-
-impl Text {
-    /// Creates a new `self`.
-    /// # Parameters
-    /// - `text`: the text shown,
-    /// - `pos`: Position of the text
-    /// - `scale`: scale of text,
-    /// - `color`: color,
-    /// - `font_map`: character to glyph hashmap
-    /// # Returns
-    /// `self`
-    #[must_use]
-    pub fn new(text: String, pos: Vec2, scale: f32, color: Rgb<f32>) -> Self {
-        let mesh = Mesh::create_text();
-
-        Self {
-            text,
-            pos,
-            text_prop: TextProp {
-                scale,
-                color,
-                horizontal_justify: TextJustify::Left,
-            },
-            mesh,
-        }
-    }
-
-    /// Creates a new `self` from `text`.
-    /// # Parameters
-    /// - `text`: the text shown,
-    /// # Returns
-    /// `self`
-    #[must_use]
-    pub fn from_text(text: String) -> Self {
-        Self::new(text, Vec2::zero(), 1.0, Rgb::new(1.0, 1.0, 1.0))
-    }
-}
-
 /// Renders text on a screen.
 /// # Parameters
 /// - `shader`: the text shader,
@@ -235,19 +198,12 @@ impl Text {
 /// - `prop`: the propetries of text,
 /// - `font_map`,
 /// - `mesh`: the mesh of the text
-pub fn render_text(
-    text: &str,
-    pos: Vec2,
-    prop: &TextProp,
-    font_map: &FontMap,
-    mesh: &Mesh,
-    container_width: f32,
-) {
+pub fn render_text(text: &str, pos: Vec2, prop: &TextProp, mesh: &Mesh, container_width: f32) {
     let text_shader = text_shader();
     text_shader.use_prog();
     text_shader.set_uniform(c"text_color", &prop.color);
 
-    let text_width = get_text_width(text, prop, font_map);
+    let text_width = get_text_width(text, prop);
     let offset = prop
         .horizontal_justify
         .get_text_pos(container_width, text_width);
@@ -256,7 +212,7 @@ pub fn render_text(
         gl::ActiveTexture(gl::TEXTURE0);
         gl::BindVertexArray(mesh.vao);
 
-        for ch in text.chars().filter_map(|c| font_map.get(&c)) {
+        for ch in text.chars().filter_map(FontMap::get) {
             let x_pos = (ch.bearing.x as f32).mul_add(prop.scale, x);
             let y_pos = ((ch.size.y - ch.bearing.y) as f32).mul_add(-prop.scale, pos.y);
 
@@ -288,138 +244,5 @@ pub fn render_text(
 
         gl::BindVertexArray(0);
         gl::BindTexture(gl::TEXTURE_2D, 0);
-    }
-}
-
-/// The handle keys to [`TextHandler`]
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum TextHandle {
-    /// FPS Counter
-    FPS,
-    /// FPS min counter
-    FPSMin,
-    /// Tile brush
-    TileBrush,
-    /// Director's Mode
-    DirectorMode,
-
-    /// Other type of key
-    Other(Box<str>),
-}
-
-/// Handles all [`Text`] and draws it to the screen.
-pub struct TextHandler {
-    font_map: Arc<FontMap>,
-    texts: HashMap<TextHandle, Text>,
-}
-
-impl TextHandler {
-    /// Creates a new [`TextHandler`].
-    /// # Parameters
-    /// - `font_map`: font map,
-    /// # Returns
-    /// `self`
-    #[must_use]
-    pub fn new(font_map: Arc<FontMap>) -> Self {
-        Self {
-            font_map,
-            texts: HashMap::with_capacity(4),
-        }
-    }
-
-    /// Gets the inner text handlers.
-    #[must_use]
-    pub const fn get_inner(&self) -> &HashMap<TextHandle, Text> {
-        &self.texts
-    }
-
-    /// Gets the inner text handlers as a mutable reference.
-    pub const fn get_inner_mut(&mut self) -> &mut HashMap<TextHandle, Text> {
-        &mut self.texts
-    }
-
-    /// Gets the text object from `handle`.
-    /// # Parameters
-    /// - `handle`: text object key
-    /// # Return
-    /// A reference to the text object, can be [`None`].
-    #[must_use]
-    pub fn get_text(&self, handle: &TextHandle) -> Option<&Text> {
-        self.texts.get(handle)
-    }
-
-    /// Gets the text object from `handle` as a mutable reference.
-    /// # Parameters
-    /// - `handle`: text object key
-    /// # Return
-    /// A mutable reference to the text object, can be [`None`].
-    pub fn get_text_mut(&mut self, handle: &TextHandle) -> Option<&mut Text> {
-        self.texts.get_mut(handle)
-    }
-
-    /// Sets the text from the `handle` to `new`.
-    /// # Parameters
-    /// - `handle`: text object key
-    pub fn set_text(&mut self, handle: &TextHandle, new: &str) {
-        let Some(text_obj) = self.get_text_mut(handle) else {
-            return;
-        };
-        new.clone_into(&mut text_obj.text);
-    }
-
-    /// Creates a new text object.
-    /// # Parameters
-    /// - `handle`: key,
-    /// - `text`: the inital text,
-    /// - `pos`: pixel position,
-    /// - `color`: text color
-    /// # Returns
-    /// [`Text`] as a mutable reference, can be [`None`].
-    pub fn new_text_mut(
-        &mut self,
-        handle: TextHandle,
-        text: String,
-        scale: f32,
-        pos: Vec2,
-        color: Rgb<f32>,
-    ) -> Option<&mut Text> {
-        if let Entry::Vacant(e) = self.texts.entry(handle) {
-            let text = Text::new(text, pos, scale, color);
-            Some(e.insert(text))
-        } else {
-            None
-        }
-    }
-
-    /// Creates a new text object.
-    /// # Parameters
-    /// - `handle`: key,
-    /// - `text`: the inital text,
-    /// - `pos`: pixel position,
-    /// - `color`: text color
-    pub fn new_text(
-        &mut self,
-        handle: TextHandle,
-        text: String,
-        scale: f32,
-        pos: Vec2,
-        color: Rgb<f32>,
-    ) {
-        self.new_text_mut(handle, text, scale, pos, color);
-    }
-}
-
-impl Drawable for TextHandler {
-    fn draw(&self, (): ()) {
-        for text in self.texts.values() {
-            render_text(
-                &text.text,
-                text.pos,
-                &text.text_prop,
-                &self.font_map,
-                &text.mesh,
-                0.0,
-            );
-        }
     }
 }

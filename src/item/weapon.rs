@@ -18,6 +18,7 @@ use crate::{
 
 /// The definition for [`Weapon`].
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub struct WeaponDef {
     /// The damage applied to the target of the weapon.
     pub damage: f32,

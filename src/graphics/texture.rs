@@ -84,9 +84,59 @@ impl Texture {
             gl::GetTexLevelParameteriv(gl::TEXTURE_2D, 0, gl::TEXTURE_WIDTH, &raw mut width);
             gl::GetTexLevelParameteriv(gl::TEXTURE_2D, 0, gl::TEXTURE_HEIGHT, &raw mut height);
 
-            gl::BindTexture(gl::TEXTURE0, 0);
+            gl::BindTexture(gl::TEXTURE_2D, 0);
 
             IVec2::new(width, height)
+        }
+    }
+}
+
+impl Clone for Texture {
+    fn clone(&self) -> Self {
+        let org_size = self.get_texture_size();
+
+        let mut new = 0;
+        unsafe {
+            gl::GenTextures(1, &raw mut new);
+            assert_ne!(new, 0);
+            gl::BindTexture(gl::TEXTURE_2D, new);
+            gl::TexStorage2D(gl::TEXTURE_2D, 1, gl::RGBA, org_size.x, org_size.y);
+
+            gl::CopyImageSubData(
+                self.0,
+                gl::TEXTURE_2D,
+                0,
+                0,
+                0,
+                0,
+                new,
+                gl::TEXTURE_2D,
+                0,
+                0,
+                0,
+                0,
+                org_size.x,
+                org_size.y,
+                1,
+            );
+
+            // Parameters
+            let (mut min_filter, mut mag_filter, mut wrap_s, mut wrap_t) = (0, 0, 0, 0);
+
+            gl::BindTexture(gl::TEXTURE_2D, self.0);
+
+            gl::GetTexParameteriv(gl::TEXTURE_2D, gl::TEXTURE_MIN_FILTER, &raw mut min_filter);
+            gl::GetTexParameteriv(gl::TEXTURE_2D, gl::TEXTURE_MAG_FILTER, &raw mut mag_filter);
+            gl::GetTexParameteriv(gl::TEXTURE_2D, gl::TEXTURE_WRAP_S, &raw mut wrap_s);
+            gl::GetTexParameteriv(gl::TEXTURE_2D, gl::TEXTURE_WRAP_T, &raw mut wrap_t);
+
+            gl::BindTexture(gl::TEXTURE_2D, new);
+            gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_MIN_FILTER, min_filter);
+            gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_MAG_FILTER, mag_filter);
+            gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_S, wrap_s);
+            gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_T, wrap_t);
+
+            Self(new)
         }
     }
 }

@@ -109,7 +109,6 @@ impl Drawable<&GameContext> for Textbox {
             display_text,
             pos,
             &self.text_prop,
-            &game_context.font_map,
             &self.text_mesh,
             self.absolute_size(game_context.input.window_size).x,
         );

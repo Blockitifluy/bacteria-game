@@ -4,6 +4,7 @@ use prisma::Rgb;
 use serde::{Deserialize, Serialize, de::Visitor, ser::SerializeStruct};
 use std::fmt::Write;
 use ultraviolet::{IVec2, Vec2};
+use with_builtin_macros::with_eager_expansions;
 
 use crate::{
     graphics::texture::get_texture,
@@ -19,33 +20,64 @@ use crate::{
 
 // Map
 
-struct Lights<'a>(&'a [Light]);
-impl Serialize for Lights<'_> {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let mut state = serializer.serialize_struct("lights", self.0.len())?;
-        for l in self.0 {
-            state.serialize_field("light", l)?;
+macro_rules! obj_collection {
+    ($n:ident, $i:ty, $collection_name:literal, $field_name:literal, $field:ident) => {
+        struct $n<'a>(&'a [$i]);
+        impl Serialize for $n<'_> {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                let mut state = serializer.serialize_struct($collection_name, self.0.len())?;
+                for o in self.0 {
+                    state.serialize_field($field_name, o)?;
+                }
+                state.end()
+            }
         }
-        state.end()
-    }
+
+        with_eager_expansions! {
+            struct #{ concat_idents!($n, Vec) }(Vec<$i>);
+            impl<'de> Deserialize<'de> for # { concat_idents!($n, Vec) } {
+                fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                    struct V;
+
+                    impl<'de> Visitor<'de> for V {
+                        type Value = Vec<$i>;
+
+                        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                            f.write_str(concat!("struct ", $collection_name))
+                        }
+
+                        fn visit_map<A: serde::de::MapAccess<'de>>(
+                            self,
+                            mut map: A,
+                        ) -> Result<Self::Value, A::Error> {
+                            #[derive(Deserialize)]
+                            #[serde(field_identifier, rename_all = "kebab-case")]
+                            enum Field {
+                                $field,
+                            }
+
+                            let mut objs: Option<Vec<$i>> = None;
+
+                            while map.next_key::<Field>()?.is_some() {
+                                objs = Some(map.next_value()?);
+                            }
+
+                            Ok(objs.unwrap_or_default())
+                        }
+                    }
+
+                    const FIELDS: &[&str] = &[$field_name];
+                    deserializer
+                        .deserialize_struct($collection_name, FIELDS, V)
+                        .map(Self)
+                }
+            }
+        }
+    };
 }
 
-struct Props<'a>(&'a [Prop]);
-impl Serialize for Props<'_> {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let mut state = serializer.serialize_struct("props", self.0.len())?;
-        for l in self.0 {
-            state.serialize_field("prop", l)?;
-        }
-        state.end()
-    }
-}
+obj_collection!(Lights, Light, "lights", "light", Light);
+obj_collection!(Props, Prop, "props", "prop", Prop);
 
 impl Serialize for self::Map {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -59,93 +91,6 @@ impl Serialize for self::Map {
         state.serialize_field("lights", &Lights(&self.lights))?;
         state.serialize_field("props", &Props(&self.props))?;
         state.end()
-    }
-}
-
-struct LightsVec(Vec<Light>);
-impl<'de> Deserialize<'de> for LightsVec {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        struct LightsVisitor;
-
-        impl<'de> Visitor<'de> for LightsVisitor {
-            type Value = Vec<Light>;
-
-            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                f.write_str("struct lights")
-            }
-
-            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
-            where
-                A: serde::de::MapAccess<'de>,
-            {
-                #[derive(Deserialize)]
-                #[serde(field_identifier, rename_all = "snake_case")]
-                enum Field {
-                    Light,
-                }
-
-                let mut lights: Option<Vec<Light>> = None;
-
-                while  map.next_key::<Field>()?.is_some() {
-                    lights = Some(map.next_value()?);
-                }
-
-                let lights = lights.unwrap_or_default();
-
-                Ok(lights)
-            }
-        }
-
-        const FIELDS: &[&str] = &["light"];
-        deserializer
-            .deserialize_struct("lights", FIELDS, LightsVisitor)
-            .map(Self)
-    }
-}
-struct PropsVec(Vec<Prop>);
-impl<'de> Deserialize<'de> for PropsVec {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        struct PropsVisitor;
-
-        impl<'de> Visitor<'de> for PropsVisitor {
-            type Value = Vec<Prop>;
-
-            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                f.write_str("struct props")
-            }
-
-            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
-            where
-                A: serde::de::MapAccess<'de>,
-            {
-                #[derive(Deserialize)]
-                #[serde(field_identifier, rename_all = "snake_case")]
-                enum Field {
-                    Prop,
-                }
-
-                let mut props: Option<Vec<Prop>> = None;
-
-                while map.next_key::<Field>()?.is_some() {
-                    props = Some(map.next_value()?);
-                }
-
-                let props = props.unwrap_or_default();
-
-                Ok(props)
-            }
-        }
-
-        const FIELDS: &[&str] = &["light"];
-        deserializer
-            .deserialize_struct("props", FIELDS, PropsVisitor)
-            .map(Self)
     }
 }
 

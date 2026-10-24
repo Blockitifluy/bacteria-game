@@ -49,7 +49,7 @@ use crate::{
         text::TextJustify,
         texture::{Texture, get_texture},
     },
-    init::{init_freetype, init_glfw},
+    init::init_glfw,
     input::InputManager,
     item::{DroppedItem, get_item_def},
     map::editor::director::create_director,
@@ -61,17 +61,6 @@ use crate::{
     },
 };
 use bacteria_derive::load_sounds_macro;
-
-/// Use when borrow checker is being stupid about mutable borrows
-/// # Unsafe
-/// EXETREMELY UNSAFE, ONLY USE WHEN POLONIUS WOULD MARK IT CORRECT
-#[macro_export]
-macro_rules! borrow_dodge {
-    ($e:expr) => {{
-        let e = $e;
-        unsafe { &mut *e }
-    }};
-}
 
 pub use camera::Camera;
 pub use graphics::texture::TextureCollection;
@@ -104,9 +93,8 @@ fn get_map_from_mode(
             let file = fs::File::open(path)?;
             serde_xml_rs::from_reader(&file).map_err(std::convert::Into::into)
         }
-        (_, GameMode::Main) => {
-            serde_xml_rs::from_str(include_str!("resources/map.xml")).map_err(std::convert::Into::into)
-        }
+        (_, GameMode::Main) => serde_xml_rs::from_str(include_str!("resources/map.xml"))
+            .map_err(std::convert::Into::into),
         (_, GameMode::Editor) => {
             let atlas = Arc::new(load_atlas(
                 get_texture("ship_atlas"),
@@ -125,15 +113,12 @@ fn context_and_state(
     use GameMode::{Editor, Main};
 
     println!("loading font");
-    let font_map = Arc::new(init_freetype()?);
-
     let test_texture = get_texture("test");
     let bacteria_texture = get_texture("bacteria_enemy");
 
     let sounds = load_sounds();
     let game_context = GameContext {
         sound_data: sounds,
-        font_map: font_map.clone(),
         input: InputManager::new(WINDOW_SIZE.into()),
         ..Default::default()
     };
@@ -158,7 +143,7 @@ fn context_and_state(
             create_bacteria(bacteria_texture)
         })
         .add_controller_mode(Editor, ControllerID::Director, || create_director())
-        .build(font_map, game_context.input.window_size);
+        .build(game_context.input.window_size);
 
     Ok((game_context, game_state))
 }
@@ -270,7 +255,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         // UI draw / updating
         update_fps_counter(game_context.delta as f32, &mut game_state.gui);
         game_state.gui.draw(&game_context);
-        game_state.text_handler.draw(());
 
         last_time = game_context.current_time;
         unsafe {
@@ -296,7 +280,7 @@ fn update_fps_counter(delta: f32, gui: &mut GUI) {
 fn update_controllers(context: &GameContext, state: &mut GameState) {
     let state_ptr = ptr::from_mut(state);
     for controller in state.get_controllers_mut() {
-        controller.update(context, borrow_dodge!(state_ptr)); // Don't worry it's safe
+        controller.update(context, unsafe { state_ptr.as_mut_unchecked() }); // Don't worry it's safe
     }
 
     for controller in state.get_controllers() {

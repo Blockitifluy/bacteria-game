@@ -9,7 +9,6 @@ use std::{
         hash_map::{self, Entry},
     },
     io::{Write, stdout},
-    sync::Arc,
 };
 
 use kira::{
@@ -21,7 +20,6 @@ use ultraviolet::Vec2;
 use crate::{
     Args, Camera,
     controller::{Controller, ControllerID},
-    graphics::text::{FontMap, TextHandler},
     input::InputManager,
     map,
     ui::{
@@ -80,8 +78,6 @@ pub struct GameContext {
     pub input: InputManager,
     /// All the audio that can be played.
     pub sound_data: HashMap<&'static str, StaticSoundData>,
-    /// Font Map
-    pub font_map: Arc<FontMap>,
 }
 
 impl GameContext {
@@ -105,8 +101,6 @@ pub struct GameState {
     pub camera: Camera,
     /// The audio manager
     pub audio_manager: AudioManager,
-    /// Handles text
-    pub text_handler: TextHandler,
     /// Has all UIs drawn
     pub gui: GUI,
     /// `true` so render lighting
@@ -268,16 +262,14 @@ impl GameState {
     where
         Edit: FnOnce(&mut StaticSoundHandle),
     {
-        let sound = context.sound_data.get(name);
-
-        let Some(sound_inner) = sound else {
+        let Some(sound) = context.sound_data.get(name).cloned() else {
             eprintln!("sound '{name}' couldn't found");
             return None;
         };
 
         let mut audio = self
             .audio_manager
-            .play(sound_inner.clone())
+            .play(sound)
             .inspect_err(|e| eprintln!("sound play error {e}"))
             .ok();
         audio.as_mut().map(edit);
@@ -359,7 +351,7 @@ impl GameStateBuilder {
     /// [`GameState`]
     #[must_use]
     #[inline]
-    pub fn build(self, font_map: Arc<FontMap>, window_size: Vec2) -> GameState {
+    pub fn build(self, window_size: Vec2) -> GameState {
         let map = self.map.unwrap();
         let mut camera = Camera::new();
         camera.update_projection(window_size);
@@ -373,7 +365,6 @@ impl GameStateBuilder {
             camera,
             flatlight,
             audio_manager: AudioManager::new(AudioManagerSettings::default()).unwrap(),
-            text_handler: TextHandler::new(font_map),
             for_deletion: Vec::default(),
         }
     }

@@ -38,7 +38,6 @@ pub struct TileMesh {
 
     pub(super) light_texture: u32,
 
-    pub(super) updated_lighting: bool,
     pub(super) updated_renders: bool,
     collision_map: Vec<bool>,
 }
@@ -68,7 +67,6 @@ impl TileMesh {
             tile_texture: 0,
             tile_buffer: 0,
             light_texture: 0,
-            updated_lighting: true,
             updated_renders: true,
             tile_data,
             collision_map: Vec::new(),
@@ -111,18 +109,14 @@ impl TileMesh {
         // Regenerating hitboxes
         if regen {
             self.gen_collisions();
-            self.updated_lighting = true;
         }
 
         Ok(())
     }
 
     pub(super) fn modify_all_tiles(&mut self, tile_data: TileID, regen: bool) {
-        self.modify_tiles(0, &[tile_data; TILEMESH_AREA as usize], false)
+        self.modify_tiles(0, &[tile_data; TILEMESH_AREA as usize], regen)
             .expect("modify out of range for modify_all_tiles");
-        if regen {
-            self.updated_lighting = true;
-        }
     }
 
     pub(super) fn gen_collisions(&mut self) {

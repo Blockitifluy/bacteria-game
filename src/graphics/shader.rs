@@ -1,7 +1,7 @@
 //! A OpenGL shader program that draws data to the window.
 use std::{
     ffi::{CStr, CString},
-    ptr,
+    fmt, ptr,
     sync::OnceLock,
 };
 
@@ -11,7 +11,32 @@ use prisma::Rgb;
 use ultraviolet::{IVec2, Mat3, Mat4, Vec2};
 use with_builtin_macros::with_eager_expansions;
 
-fn compile_sprite_shader() -> Result<Shader, String> {
+/// Errors when compiling shaders.
+#[derive(Debug)]
+pub struct ShaderError(String);
+
+impl fmt::Display for ShaderError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl From<*mut std::ffi::c_char> for ShaderError {
+    #[allow(clippy::not_unsafe_ptr_arg_deref)]
+    fn from(value: *mut std::ffi::c_char) -> Self {
+        Self(unsafe { CString::from_raw(value).to_string_lossy().to_string() })
+    }
+}
+
+impl From<String> for ShaderError {
+    fn from(value: String) -> Self {
+        Self(value)
+    }
+}
+
+impl std::error::Error for ShaderError {}
+
+fn compile_sprite_shader() -> Result<Shader, ShaderError> {
     let frag_source = CString::new(include_str!("shader/sprite/sprite.frag"))
         .expect("sprite frag shader failed to compile");
     let vert_source = CString::new(include_str!("shader/sprite/sprite.vert"))
@@ -24,7 +49,7 @@ fn compile_sprite_shader() -> Result<Shader, String> {
     Ok(shader)
 }
 
-fn compile_tilemap_shader() -> Result<Shader, String> {
+fn compile_tilemap_shader() -> Result<Shader, ShaderError> {
     let frag_source = CString::new(include_str!("shader/tile/tile.frag"))
         .expect("tile frag shader failed to compile");
     let vert_source = CString::new(include_str!("shader/tile/tile.vert"))
@@ -42,7 +67,7 @@ fn compile_tilemap_shader() -> Result<Shader, String> {
     Ok(shader)
 }
 
-fn compile_text_shader() -> Result<Shader, String> {
+fn compile_text_shader() -> Result<Shader, ShaderError> {
     let frag_source = CString::new(include_str!("shader/text/text.frag"))
         .expect("text frag shader failed to compile");
     let vert_source = CString::new(include_str!("shader/text/text.vert"))
@@ -55,7 +80,7 @@ fn compile_text_shader() -> Result<Shader, String> {
     Ok(shader)
 }
 
-fn compile_ui_shader() -> Result<Shader, String> {
+fn compile_ui_shader() -> Result<Shader, ShaderError> {
     let frag_source =
         CString::new(include_str!("shader/ui/ui.frag")).expect("ui frag shader failed to compile");
     let vert_source =
@@ -68,7 +93,7 @@ fn compile_ui_shader() -> Result<Shader, String> {
     Ok(shader)
 }
 
-fn compile_lighting_shader() -> Result<Shader, String> {
+fn compile_lighting_shader() -> Result<Shader, ShaderError> {
     let frag_source = CString::new(include_str!("shader/defered_lighting/lighting.frag"))
         .expect("lighting frag shader failed to compile");
     let vert_source = CString::new(include_str!("shader/defered_lighting/lighting.vert"))
@@ -82,7 +107,7 @@ fn compile_lighting_shader() -> Result<Shader, String> {
     Ok(shader)
 }
 
-fn compile_particle_shader() -> Result<Shader, String> {
+fn compile_particle_shader() -> Result<Shader, ShaderError> {
     let frag_source = CString::new(include_str!("shader/particle/particle.frag"))
         .expect("particle frag shader failed to compile");
     let vert_source = CString::new(include_str!("shader/particle/particle.vert"))
@@ -103,7 +128,7 @@ fn compile_particle_shader() -> Result<Shader, String> {
 pub struct Shader(pub u32);
 
 impl Shader {
-    fn compile_shader(source: &CStr, shader_type: types::GLenum) -> Result<u32, String> {
+    fn compile_shader(source: &CStr, shader_type: types::GLenum) -> Result<u32, ShaderError> {
         let mut success = 0;
 
         unsafe {
@@ -120,9 +145,7 @@ impl Shader {
                     ptr::null_mut(),
                     info_log.as_mut_ptr(),
                 );
-                Err(CStr::from_ptr(info_log.as_mut_ptr())
-                    .to_string_lossy()
-                    .to_string())
+                Err(info_log.as_mut_ptr().into())
             } else {
                 Ok(shader)
             }
@@ -137,7 +160,7 @@ impl Shader {
     /// Returns errors about compiling GLSL shaders.
     /// # Returns
     /// `Self`
-    pub fn new(frag_source: &CStr, vert_source: &CStr) -> Result<Self, String> {
+    pub fn new(frag_source: &CStr, vert_source: &CStr) -> Result<Self, ShaderError> {
         let mut success = 0;
 
         unsafe {
@@ -165,9 +188,7 @@ impl Shader {
                     ptr::null_mut(),
                     info_log.as_mut_ptr(),
                 );
-                return Err(CStr::from_ptr(info_log.as_mut_ptr())
-                    .to_string_lossy()
-                    .to_string());
+                return Err(info_log.as_mut_ptr().into());
             }
 
             gl::DeleteShader(vert_shader);
@@ -322,7 +343,7 @@ macro_rules! shaders {
         }
 
         impl Shaders {
-            fn new() -> Result<Self, String> {
+            fn new() -> Result<Self, ShaderError> {
                 println!("compiling shaders");
                 $(
                     println!("\n {} shader:", stringify!($shader));
@@ -333,14 +354,6 @@ macro_rules! shaders {
             }
         }
 
-        /// Gets a the loaded [`Shaders`].
-        #[must_use]
-        pub fn get_shaders() -> &'static Shaders {
-            static SHADERS: OnceLock<Shaders> = OnceLock::new();
-
-            SHADERS.get_or_init(|| Shaders::new().unwrap())
-        }
-
         $(
             with_eager_expansions! {
                 #[allow(missing_docs)]
@@ -348,6 +361,26 @@ macro_rules! shaders {
             }
         )*
    };
+}
+
+/// Gets a the loaded [`Shaders`].
+/// # Panics
+/// Panics when shaders fail to compile.
+#[must_use]
+pub fn get_shaders() -> &'static Shaders {
+    static SHADERS: OnceLock<Shaders> = OnceLock::new();
+
+    SHADERS.get_or_init(|| {
+        Shaders::new().unwrap_or_else(|e| {
+            rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Error)
+                .set_title("Couldn't compile shader")
+                .set_buttons(rfd::MessageButtons::Ok)
+                .set_description(format!("{e:?}"))
+                .show();
+            panic!("couldn't compile shader: {e:?}")
+        })
+    })
 }
 
 shaders!(
