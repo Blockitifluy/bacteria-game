@@ -1,13 +1,19 @@
 //! Custom serialize and deserialize methods, to save and load maps to XML files.
 use super::Map;
 use prisma::Rgb;
-use serde::{Deserialize, Serialize, de::Visitor, ser::SerializeStruct};
-use std::fmt::Write;
+use serde::{
+    Deserialize, Serialize,
+    de::Visitor,
+    ser::{SerializeMap, SerializeStruct},
+};
+use std::{collections::HashMap, fmt::Write};
 use ultraviolet::{IVec2, Vec2};
 use with_builtin_macros::with_eager_expansions;
 
 use crate::{
+    controller::{Controller, Controllers, bacteria::BacteriaController, player::PlayerController},
     graphics::texture::get_texture,
+    item::DroppedItem,
     light::Light,
     map::Prop,
     sprite::Directional,
@@ -90,6 +96,7 @@ impl Serialize for self::Map {
         state.serialize_field("tiles", &self.tile_manager)?;
         state.serialize_field("lights", &Lights(&self.lights))?;
         state.serialize_field("props", &Props(&self.props))?;
+        state.serialize_field("controllers", &self.controllers)?;
         state.end()
     }
 }
@@ -107,6 +114,7 @@ impl<'de> Deserialize<'de> for self::Map {
             Tiles,
             Lights,
             Props,
+            Controllers,
         }
 
         struct MapVisitor;
@@ -130,6 +138,7 @@ impl<'de> Deserialize<'de> for self::Map {
                 let mut tile_manager: Option<TileManager> = None;
                 let mut lights: Option<LightsVec> = None;
                 let mut props: Option<PropsVec> = None;
+                let mut controllers: Option<Controllers> = None;
 
                 while let Some(key) = map.next_key()? {
                     match key {
@@ -144,23 +153,20 @@ impl<'de> Deserialize<'de> for self::Map {
                         Field::Tiles => tile_manager = Some(map.next_value()?),
                         Field::Lights => lights = Some(map.next_value()?),
                         Field::Props => props = Some(map.next_value()?),
+                        Field::Controllers => controllers = Some(map.next_value()?),
                     }
                 }
 
                 let tile_manager = tile_manager.ok_or_else(|| Error::missing_field("tiles"))?;
                 let lights = lights.ok_or_else(|| Error::missing_field("lights"))?;
                 let props = props.ok_or_else(|| Error::missing_field("props"))?;
+                let controllers = controllers.ok_or_else(|| Error::missing_field("controllers"))?;
 
-                Ok(self::Map::new(
-                    tile_manager,
-                    lights.0,
-                    props.0,
-                    std::collections::HashMap::new(),
-                ))
+                Ok(self::Map::new(tile_manager, lights.0, props.0, controllers))
             }
         }
 
-        const FIELDS: &[&str] = &["name", "version", "tiles", "lights", "props"];
+        const FIELDS: &[&str] = &["name", "version", "tiles", "lights", "props", "controllers"];
         deserializer.deserialize_struct("map", FIELDS, MapVisitor)
     }
 }
@@ -280,6 +286,83 @@ impl<'de> Deserialize<'de> for TileManager {
 
         const FIELDS: &[&str] = &["li"];
         deserializer.deserialize_struct("tiles", FIELDS, TileVisitor)
+    }
+}
+
+// Controllers
+
+impl Serialize for Controllers {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let savable: Vec<_> = self
+            .get_controllers()
+            .filter_map(|x| x.as_seralized())
+            .collect();
+
+        let mut state = serializer.serialize_map(Some(savable.len()))?;
+        for (name, c) in savable {
+            state.serialize_key(name)?;
+            state.serialize_value(c)?;
+        }
+
+        state.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for Controllers {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct ControllersVisitor;
+        impl<'de> Visitor<'de> for ControllersVisitor {
+            type Value = Controllers;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("map controllers")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                #[derive(Deserialize)]
+                #[serde(field_identifier, rename_all = "kebab-case")]
+                #[non_exhaustive]
+                enum Field {
+                    Player,
+                    Bacteria,
+                    DroppedItem,
+                }
+
+                let mut controllers: Vec<Box<dyn Controller>> = Vec::with_capacity(16);
+
+                while let Some(field) = map.next_key()? {
+                    match field {
+                        Field::Player => {
+                            let player: PlayerController = map.next_value()?;
+                            controllers.push(Box::new(player));
+                        }
+                        Field::Bacteria => {
+                            let bacteria: BacteriaController = map.next_value()?;
+                            controllers.push(Box::new(bacteria));
+                        }
+                        Field::DroppedItem => {
+                            let item: DroppedItem = map.next_value()?;
+                            controllers.push(Box::new(item));
+                        }
+                    }
+                }
+
+                let controllers: Controllers = controllers.into();
+
+                Ok(controllers)
+            }
+        }
+
+        deserializer.deserialize_map(ControllersVisitor)
     }
 }
 

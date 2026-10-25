@@ -7,7 +7,7 @@ use std::{
 use crate::{
     GameContext,
     controller::{Controller, ControllerID, HealthController, SavableController, SpeedCont},
-    game::GameState,
+    game::{GameMode, GameState},
     graphics::{Drawable, Texture, texture::get_texture},
     hitbox::Hitbox,
     item::{DroppedItem, active::ActiveItem},
@@ -161,6 +161,10 @@ impl PlayerController {
 
 impl Controller for PlayerController {
     fn update(&mut self, context: &GameContext, state: &mut GameState) {
+        if state.gamemode != GameMode::Main {
+            return;
+        }
+
         let mouse_dir = context
             .input
             .mouse_pos_to_screen(state.camera.projection())
@@ -219,6 +223,10 @@ impl Controller for PlayerController {
 
     fn as_mut_any(&mut self) -> &mut dyn std::any::Any {
         self
+    }
+
+    fn as_seralized(&self) -> Option<(&'static str, &dyn erased_serde::Serialize)> {
+        Some(("player", self))
     }
 }
 
@@ -315,7 +323,7 @@ impl<'de> Deserialize<'de> for PlayerController {
                     }
                 }
 
-                let pos_iter = pos_raw.unwrap_or_else(String::new);
+                let pos_iter = pos_raw.unwrap_or_default();
                 let mut pos_iter = pos_iter.split_whitespace();
 
                 let p_x: f32 = pos_iter.next().and_then(|x| x.parse().ok()).unwrap_or(0.0);

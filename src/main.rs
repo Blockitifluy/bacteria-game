@@ -39,21 +39,14 @@ use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
-    controller::Controllers,
-    game::{GameContext, GameMode, GameState},
-    graphics::{
+    controller::{Controllers, bacteria::create_bacteria, player::create_player}, game::{GameContext, GameMode, GameState}, graphics::{
         Drawable,
         drawable::Mesh,
         gbuffer::GBuffer,
         shader::{Shaders, get_shaders},
         text::TextJustify,
         texture::{Texture, get_texture},
-    },
-    init::init_glfw,
-    input::InputManager,
-    item::{DroppedItem, get_item_def},
-    tile::def::load_atlas,
-    ui::{
+    }, init::init_glfw, input::InputManager, item::{DroppedItem, get_item_def}, map::editor::director::create_director, tile::def::load_atlas, ui::{
         UDim2, UIType,
         gui::{GUI, UIHandle},
         label::Label,
@@ -92,8 +85,6 @@ fn get_map_from_mode(
             let file = fs::File::open(path)?;
             serde_xml_rs::from_reader(&file).map_err(std::convert::Into::into)
         }
-        (_, GameMode::Main) => serde_xml_rs::from_str(include_str!("resources/map.xml"))
-            .map_err(std::convert::Into::into),
         (_, GameMode::Editor) => {
             let atlas = Arc::new(load_atlas(
                 get_texture("ship_atlas"),
@@ -102,6 +93,8 @@ fn get_map_from_mode(
 
             Ok(map::Map::new_editor_map(atlas)?)
         }
+        (_, GameMode::Main) => serde_xml_rs::from_str(include_str!("resources/map.xml"))
+            .map_err(std::convert::Into::into),
     }
 }
 
@@ -175,14 +168,6 @@ fn game_close(gamemode: GameMode, game_state: &GameState) -> Result<(), Box<dyn 
     Ok(())
 }
 
-fn load_items(controllers: &mut Controllers) {
-    let dropped_item = DroppedItem::new(get_item_def("pistol").unwrap());
-    let _ = controllers.insert(Box::new(dropped_item));
-
-    let dropped_item = DroppedItem::new(get_item_def("ar").unwrap());
-    let _ = controllers.insert(Box::new(dropped_item));
-}
-
 fn main() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
 
@@ -194,8 +179,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut last_time = glfw.get_time();
     let (mut game_context, mut game_state) = context_and_state(gamemode, args.map.as_deref())?;
 
-    load_items(&mut game_state.map.controllers);
     if gamemode == GameMode::Editor {
+        let director = create_director();
+        let _ = game_state.map.controllers.insert(director);
+
         crate::map::editor::ui::load_ui(&mut game_state.gui);
     }
 

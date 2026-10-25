@@ -1,13 +1,15 @@
 //! A controller created when an item is dropped on the floor.
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use serde::{de::Visitor, ser::SerializeStruct};
 use ultraviolet::Vec2;
 
 use crate::{
-    controller::{Controller, ControllerID, HealthController},
+    controller::{Controller, ControllerID, HealthController, SavableController},
+    game::GameMode,
     graphics::Drawable,
     hitbox::Hitbox,
-    item::ItemDef,
+    item::{ItemDef, get_item_def},
     sprite::{Directional, Sprite},
 };
 
@@ -77,6 +79,10 @@ impl DroppedItem {
 
 impl Controller for DroppedItem {
     fn update(&mut self, context: &crate::game::GameContext, state: &mut crate::game::GameState) {
+        if state.gamemode != GameMode::Main {
+            return;
+        }
+
         let f_delta = context.delta as f32;
 
         self.update_physics(f_delta);
@@ -107,6 +113,10 @@ impl Controller for DroppedItem {
     fn as_mut_any(&mut self) -> &mut dyn std::any::Any {
         self
     }
+
+    fn as_seralized(&self) -> Option<(&'static str, &dyn erased_serde::Serialize)> {
+        Some(("dropped-item", self))
+    }
 }
 
 impl Directional for DroppedItem {
@@ -136,5 +146,85 @@ impl HealthController for DroppedItem {
 impl Drawable for DroppedItem {
     fn draw(&self, (): ()) {
         self.sprite.draw(());
+    }
+}
+
+impl SavableController<'_> for DroppedItem {}
+
+impl serde::Serialize for DroppedItem {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let mut state = serializer.serialize_struct("dropped-item", 3)?;
+        let pos = format!("{} {}", self.position().x, self.position().y);
+        state.serialize_field("@pos", &pos)?;
+        state.serialize_field("type", self.def.id.as_ref())?;
+        state.serialize_field("mass", &self.mass)?;
+        state.end()
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for DroppedItem {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct ItemVisitor;
+        impl<'de> Visitor<'de> for ItemVisitor {
+            type Value = DroppedItem;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("struct dropped-item")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                use serde::de::Error;
+
+                #[derive(serde::Deserialize)]
+                #[serde(field_identifier, rename_all = "kebab-case")]
+                enum Field {
+                    #[serde(rename = "@pos")]
+                    Pos,
+                    Type,
+                    Mass,
+                }
+
+                let mut pos: Option<String> = None;
+                let mut type_: Option<String> = None;
+                let mut mass: Option<f32> = None;
+
+                while let Some(field) = map.next_key()? {
+                    match field {
+                        Field::Pos => pos = Some(map.next_value()?),
+                        Field::Type => type_ = Some(map.next_value()?),
+                        Field::Mass => mass = Some(map.next_value()?),
+                    }
+                }
+
+                let pos_iter = pos.unwrap_or_default();
+                let mut pos_iter = pos_iter.split_whitespace();
+                let p_x: f32 = pos_iter.next().and_then(|x| x.parse().ok()).unwrap_or(0.0);
+                let p_y: f32 = pos_iter.next().and_then(|y| y.parse().ok()).unwrap_or(0.0);
+
+                let type_ = type_.ok_or_else(|| Error::missing_field("type"))?;
+
+                let def = get_item_def(&type_).ok_or_else(|| {
+                    Error::custom(format!("type {type_} was not found in item defs"))
+                })?;
+                let mass = mass.ok_or_else(|| Error::missing_field("mass"))?;
+
+                let mut item = DroppedItem::new(def);
+                item.set_position(Vec2::new(p_x, p_y));
+                item.mass = mass;
+                Ok(item)
+            }
+        }
+
+        const FIELDS: &[&str] = &["@pos", "type", "mass"];
+        deserializer.deserialize_struct("dropped-item", FIELDS, ItemVisitor)
     }
 }

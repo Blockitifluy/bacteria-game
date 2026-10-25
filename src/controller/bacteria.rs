@@ -10,7 +10,7 @@ use crate::{
         Controller, ControllerID, HealthController, PathData, PathfindController,
         SavableController, SpeedCont,
     },
-    game::GameState,
+    game::{GameMode, GameState},
     graphics::{Drawable, Texture, texture::get_texture},
     hitbox::Hitbox,
     sprite::Sprite,
@@ -117,6 +117,10 @@ impl PathfindController for BacteriaController {
 
 impl Controller for BacteriaController {
     fn update(&mut self, context: &GameContext, state: &mut GameState) {
+        if state.gamemode != GameMode::Main {
+            return;
+        }
+
         if let Some(player_con) = state.map.controllers.get(&ControllerID::Player) {
             let pos = player_con.position();
 
@@ -156,6 +160,10 @@ impl Controller for BacteriaController {
 
     fn as_mut_any(&mut self) -> &mut dyn std::any::Any {
         self
+    }
+
+    fn as_seralized(&self) -> Option<(&'static str, &dyn erased_serde::Serialize)> {
+        Some(("bacteria", self))
     }
 }
 

@@ -12,7 +12,11 @@ use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
-    controller::{ControllerID, Controllers}, graphics::{Drawable, Shader, shader::lighting_shader}, light::Light, map::editor::director::create_director, tile::{
+    controller::{ControllerID, Controllers},
+    graphics::{Drawable, Shader, shader::lighting_shader},
+    light::Light,
+    map::editor::director::create_director,
+    tile::{
         atlas::{Atlas, TILEMESH_AREA},
         def::METAL_FLOOR,
         manager::TileManager,
@@ -28,19 +32,12 @@ pub mod editor {
 pub mod prop;
 pub mod serialize;
 
-/// Controls where [`crate::controller::Controller`]s spawn at when the game starts.
-pub type Spawnpoints = HashMap<ControllerID, Vec2>;
-
-// TODO: implement spawnpoints and props
-
 /// Game map
 pub struct Map {
     /// Tile Manager
     pub tile_manager: TileManager,
     /// All of the lights
     lights: Vec<Light>,
-    /// Controls where [`crate::controller::Controller`]s spawn at when the game starts.
-    pub spawnpoints: Spawnpoints,
     /// Miscellaneous images used used to decorate the map.
     pub props: Vec<Prop>,
     pub controllers: Controllers,
@@ -62,17 +59,12 @@ impl self::Map {
         let mut tile_manager = TileManager::new(atlas);
         tile_manager.create_mesh(IVec2::zero(), vec![METAL_FLOOR; TILEMESH_AREA as usize])?;
 
-        let mut controllers = Controllers::default();
-        let director = create_director();
-        let _ = controllers.insert(director);
-
         let lights = vec![Light::new(Vec2::zero(), Rgb::new(1.0, 1.0, 1.0), 2.0, 2.0)];
 
         Ok(Self {
             tile_manager,
             lights,
-            controllers,
-            spawnpoints: HashMap::default(),
+            controllers: Controllers::default(),
             props: Vec::default(),
             hide_props: false,
         })
@@ -90,7 +82,6 @@ impl self::Map {
             lights: Vec::new(),
             controllers: Controllers::default(),
             props: Vec::default(),
-            spawnpoints: HashMap::default(),
             hide_props: false,
         }
     }
@@ -101,14 +92,13 @@ impl self::Map {
         tile_manager: TileManager,
         lights: Vec<Light>,
         props: Vec<Prop>,
-        spawnpoints: Spawnpoints,
+        controllers: Controllers,
     ) -> Self {
         Self {
             tile_manager,
             lights,
-            spawnpoints,
             props,
-            controllers: Controllers::default(),
+            controllers,
             hide_props: false,
         }
     }

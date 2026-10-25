@@ -81,10 +81,7 @@ where
 }
 
 /// A controller that updates every frame.
-pub trait Controller
-where
-    Self: Drawable + HealthController,
-{
+pub trait Controller: Drawable + HealthController {
     /// Updates the controller.
     /// # Parameters
     /// - `context`: the unmutable game context
@@ -127,6 +124,10 @@ where
 
     /// As any dynamic cast
     fn as_any(&self) -> &dyn Any;
+
+    fn as_seralized(&self) -> Option<(&'static str, &dyn erased_serde::Serialize)> {
+        None
+    }
 
     /// As any mut dynamic cast
     fn as_mut_any(&mut self) -> &mut dyn Any;
@@ -274,6 +275,17 @@ impl Controllers {
         for id in self.for_deletion.drain(..) {
             writeln!(lock, "deleted controller: {id}").unwrap();
             self.map.remove(&id);
+        }
+    }
+}
+
+impl From<Vec<ControllerBox>> for Controllers {
+    fn from(value: Vec<ControllerBox>) -> Self {
+        let map: HashMap<_, _> = value.into_iter().map(|c| (c.id(), c)).collect();
+
+        Controllers {
+            map,
+            for_deletion: Vec::new(),
         }
     }
 }
