@@ -1,14 +1,11 @@
 //! The player's controller
-use std::{
-    f32::{self, consts::PI},
-    sync::Arc,
-};
+use std::f32::{self, consts::PI};
 
 use crate::{
     GameContext,
     controller::{Controller, ControllerID, HealthController, SavableController, SpeedCont},
     game::{GameMode, GameState},
-    graphics::{Drawable, Texture, texture::get_texture},
+    graphics::{Drawable, texture::get_texture},
     hitbox::Hitbox,
     item::{DroppedItem, active::ActiveItem},
     raycast::{Ray, RayTarget, raycast_vec},
@@ -19,57 +16,6 @@ use bacteria_derive::SpeedCont;
 use glfw::Key;
 use serde::{Deserialize, Serialize, de::Visitor, ser::SerializeStruct};
 use ultraviolet::{Mat4, Vec2, Vec3};
-
-/// Creates a new player
-/// # Parameters
-/// - `texture`: the texture assigned to the player sprite
-/// # Returns
-/// The player controller
-#[must_use]
-pub fn create_player(texture: Arc<Texture>) -> Box<PlayerController> {
-    let start_pos = Vec2::new(1.0, 0.5);
-    let hitbox = Hitbox::from_center(start_pos, Vec2::one() * 0.125);
-
-    let mut sprite = Sprite::new_from_texture(texture, 64);
-    sprite.scale = Vec2::new(0.2, 0.2);
-    sprite.z_index = 3;
-    sprite.position = start_pos;
-
-    Box::new(PlayerController {
-        max_speed: 1.0,
-        current_speed: 0.0,
-        acceleration: 1.5,
-        equipped: None,
-
-        health: 100.0,
-        max_health: 100.0,
-
-        sprite,
-        hitbox,
-    })
-}
-
-pub fn create_empty_player() -> PlayerController {
-    let hitbox = Hitbox::from_center(Vec2::zero(), Vec2::one() * 0.125);
-
-    let mut sprite = Sprite::new_from_texture(get_texture("test"), 64);
-    sprite.scale = Vec2::new(0.2, 0.2);
-    sprite.z_index = 3;
-    sprite.position = Vec2::zero();
-
-    PlayerController {
-        max_speed: 1.0,
-        current_speed: 0.0,
-        acceleration: 1.5,
-        equipped: None,
-
-        health: 100.0,
-        max_health: 100.0,
-
-        sprite,
-        hitbox,
-    }
-}
 
 /// Controls the player sprite.
 #[derive(SpeedCont)]
@@ -90,6 +36,29 @@ pub struct PlayerController {
 }
 
 impl PlayerController {
+    /// Creates a new _Player_.
+    pub fn new() -> PlayerController {
+        let hitbox = Hitbox::from_center(Vec2::zero(), Vec2::one() * 0.125);
+
+        let mut sprite = Sprite::new_from_texture(get_texture("test"), 64);
+        sprite.scale = Vec2::new(0.2, 0.2);
+        sprite.z_index = 3;
+        sprite.position = Vec2::zero();
+
+        PlayerController {
+            max_speed: 1.0,
+            current_speed: 0.0,
+            acceleration: 1.5,
+            equipped: None,
+
+            health: 100.0,
+            max_health: 100.0,
+
+            sprite,
+            hitbox,
+        }
+    }
+
     fn move_player(&mut self, delta: f32, dir: Vec2, tile_manager: &TileManager) {
         self.accelerate(dir, delta);
         if dir != Vec2::zero() {
@@ -225,7 +194,7 @@ impl Controller for PlayerController {
         self
     }
 
-    fn as_seralized(&self) -> Option<(&'static str, &dyn erased_serde::Serialize)> {
+    fn as_serialized(&self) -> Option<(&'static str, &dyn erased_serde::Serialize)> {
         Some(("player", self))
     }
 }
@@ -335,7 +304,7 @@ impl<'de> Deserialize<'de> for PlayerController {
                 let health = health.ok_or_else(|| Error::missing_field("health"))?;
                 let max_health = max_health.ok_or_else(|| Error::missing_field("max_health"))?;
 
-                let mut player = create_empty_player();
+                let mut player = PlayerController::new();
                 player.set_position(Vec2::new(p_x, p_y));
                 player.max_speed = max_speed;
                 player.acceleration = acceleration;

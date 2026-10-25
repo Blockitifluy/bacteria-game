@@ -1,7 +1,6 @@
 //! Map handling
 pub use prop::Prop;
 use std::{
-    collections::HashMap,
     error::Error,
     ffi::CStr,
     fmt::{Display, Write},
@@ -12,10 +11,9 @@ use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
-    controller::{ControllerID, Controllers},
+    controller::Controllers,
     graphics::{Drawable, Shader, shader::lighting_shader},
     light::Light,
-    map::editor::director::create_director,
     tile::{
         atlas::{Atlas, TILEMESH_AREA},
         def::METAL_FLOOR,
@@ -40,6 +38,7 @@ pub struct Map {
     lights: Vec<Light>,
     /// Miscellaneous images used used to decorate the map.
     pub props: Vec<Prop>,
+    /// A map of all controllers.
     pub controllers: Controllers,
     /// Hide all props from rendering.
     pub hide_props: bool,
@@ -88,7 +87,7 @@ impl self::Map {
 
     /// Creates a new [`self`].
     #[must_use]
-    pub fn new(
+    pub const fn new(
         tile_manager: TileManager,
         lights: Vec<Light>,
         props: Vec<Prop>,

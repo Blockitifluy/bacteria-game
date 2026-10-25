@@ -114,7 +114,7 @@ impl Controller for DroppedItem {
         self
     }
 
-    fn as_seralized(&self) -> Option<(&'static str, &dyn erased_serde::Serialize)> {
+    fn as_serialized(&self) -> Option<(&'static str, &dyn erased_serde::Serialize)> {
         Some(("dropped-item", self))
     }
 }

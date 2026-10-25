@@ -6,7 +6,7 @@ use serde::{
     de::Visitor,
     ser::{SerializeMap, SerializeStruct},
 };
-use std::{collections::HashMap, fmt::Write};
+use std::fmt::Write;
 use ultraviolet::{IVec2, Vec2};
 use with_builtin_macros::with_eager_expansions;
 
@@ -298,7 +298,7 @@ impl Serialize for Controllers {
     {
         let savable: Vec<_> = self
             .get_controllers()
-            .filter_map(|x| x.as_seralized())
+            .filter_map(|x| x.as_serialized())
             .collect();
 
         let mut state = serializer.serialize_map(Some(savable.len()))?;

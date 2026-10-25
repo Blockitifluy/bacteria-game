@@ -39,14 +39,20 @@ use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
-    controller::{Controllers, bacteria::create_bacteria, player::create_player}, game::{GameContext, GameMode, GameState}, graphics::{
+    game::{GameContext, GameMode, GameState},
+    graphics::{
         Drawable,
         drawable::Mesh,
         gbuffer::GBuffer,
         shader::{Shaders, get_shaders},
         text::TextJustify,
         texture::{Texture, get_texture},
-    }, init::init_glfw, input::InputManager, item::{DroppedItem, get_item_def}, map::editor::director::create_director, tile::def::load_atlas, ui::{
+    },
+    init::init_glfw,
+    input::InputManager,
+    map::editor::director::create_director,
+    tile::def::load_atlas,
+    ui::{
         UDim2, UIType,
         gui::{GUI, UIHandle},
         label::Label,

@@ -74,6 +74,9 @@ impl fmt::Display for ControllerID {
     }
 }
 
+/// A controller that can be saved and loaded from a map XML file.
+/// # Note
+/// For the to save controller correctly, implement the [`Controller::as_serialized`]
 pub trait SavableController<'de>
 where
     Self: Serialize + Deserialize<'de>,
@@ -125,7 +128,11 @@ pub trait Controller: Drawable + HealthController {
     /// As any dynamic cast
     fn as_any(&self) -> &dyn Any;
 
-    fn as_seralized(&self) -> Option<(&'static str, &dyn erased_serde::Serialize)> {
+    /// Returns the save name of `self` and self as a trait object [`erased_serde::Serialize`], if
+    /// [`None`] (default implementation) then `self` doesn't save.
+    /// # Note
+    /// This function needs to be implemented correctly for [`SavableController`] to work.
+    fn as_serialized(&self) -> Option<(&'static str, &dyn erased_serde::Serialize)> {
         None
     }
 
@@ -236,10 +243,27 @@ impl Controllers {
         self.map.remove(id);
     }
 
+    /// Gets the controller with `id` as a reference of `T`.
+    /// # Generic Parameters
+    /// - `T`: the concrete [`Controller`] type to return as
+    /// # Parameters
+    /// - `id`: the identity of the [`Controller`]
+    /// # Returns
+    /// Controller as `&T`, can return [`None`] if identity is not found or can't be downcasted to
+    /// `T`.
+    #[must_use]
     pub fn get_as<T: Controller + 'static>(&self, id: &ControllerID) -> Option<&T> {
         self.get(id)?.as_any().downcast_ref()
     }
 
+    /// Gets the controller with `id` as a mutable reference of `T`.
+    /// # Generic Parameters
+    /// - `T`: the concrete [`Controller`] type to return as
+    /// # Parameters
+    /// - `id`: the identity of the [`Controller`]
+    /// # Returns
+    /// Controller as `&mut T`, can return [`None`] if identity is not found or can't be downcasted to
+    /// `T`.
     pub fn get_as_mut<T: Controller + 'static>(&mut self, id: &ControllerID) -> Option<&mut T> {
         self.get_mut(id)?.as_mut_any().downcast_mut()
     }
@@ -283,7 +307,7 @@ impl From<Vec<ControllerBox>> for Controllers {
     fn from(value: Vec<ControllerBox>) -> Self {
         let map: HashMap<_, _> = value.into_iter().map(|c| (c.id(), c)).collect();
 
-        Controllers {
+        Self {
             map,
             for_deletion: Vec::new(),
         }

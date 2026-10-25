@@ -93,6 +93,7 @@ pub struct GameState {
     pub audio_manager: AudioManager,
     /// Has all UIs drawn
     pub gui: GUI,
+    /// Current gamemode
     pub gamemode: GameMode,
     /// If `true`, lighting is enabled.
     pub flatlight: bool,
