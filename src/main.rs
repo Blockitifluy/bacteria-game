@@ -1,22 +1,6 @@
 #![windows_subsystem = "windows"]
 #![doc = include_str!("../README.md")]
-#![warn(
-    clippy::complexity,
-    clippy::correctness,
-    clippy::suspicious,
-    clippy::nursery,
-    clippy::pedantic,
-    clippy::style,
-    clippy::todo,
-    missing_docs
-)]
-#![allow(
-    clippy::cast_possible_truncation,
-    clippy::struct_excessive_bools,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
+#![warn(missing_docs)]
 extern crate freetype;
 extern crate gl;
 extern crate glfw;
@@ -39,14 +23,20 @@ use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
-    game::{GameContext, GameMode, GameState}, graphics::{
+    game::{GameContext, GameMode, GameState},
+    graphics::{
         Drawable,
         drawable::Mesh,
         gbuffer::GBuffer,
         shader::{Shaders, get_shaders},
         text::TextJustify,
         texture::{Texture, get_texture},
-    }, init::init_glfw, input::InputManager, map::editor::director::Director, tile::def::load_atlas, ui::{
+    },
+    init::init_glfw,
+    input::InputManager,
+    map::editor::director::Director,
+    tile::def::load_atlas,
+    ui::{
         UDim2, UIType,
         gui::{GUI, UIHandle},
         label::Label,

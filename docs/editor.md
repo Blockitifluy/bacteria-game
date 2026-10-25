@@ -1,6 +1,6 @@
 # Map Editor
 
-The map editor is an alternative gamemode bundled with the game using the `--editor` flag. It provides the capablities to edit maps and to be later be played using the `--map <MAP>` flag.
+The map editor is an alternative gamemode bundled with the game using the `--editor` flag. It provides the capablities to edit maps and to be later be played using the `--editor` (to edit a map from a file use the `--map <MAP>` flag).
 
 # File Format
 
@@ -10,7 +10,7 @@ This map file is in the `xml` file format. An example of the format:
 <?xml version='1.0' encoding='UTF-8'?>
 <map>
   <name>demo</name>
-  <version>0.4.1</version>
+  <version>0.5.1</version>
 
   <!--all the tiles in the map.
   x and y is the 2D position of the tile-->
@@ -50,5 +50,27 @@ This map file is in the `xml` file format. An example of the format:
       <frame>2</frame>
     </prop>
   </props>
+
+  <!--A map of all controllers including: the bacteria enemy, player and dropped items-->
+  <controllers>
+    <bacteria pos="0 0.5">
+      <max-speed>0.8</max-speed>
+      <acceleration>1.5</acceleration>
+      <health>100</health>
+      <max-health>0.8</max-health>
+    </bacteria>
+    <player pos="1 0.5">
+      <max-speed>1</max-speed>
+      <acceleration>1.5</acceleration>
+      <health>100</health>
+      <max-health>100</max-health>
+    </player>
+  </controllers>
 </map>
 ```
+
+# Placing Controllers
+
+- `player`: the player (only one),
+- `bacteria`: the bacteria enemy (only one),
+- `item:`: any dropped item, following the colon the name of an item def is followed
