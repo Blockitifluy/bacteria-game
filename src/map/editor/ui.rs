@@ -21,18 +21,32 @@ pub fn load_ui(gui: &mut GUI) {
         .texture(get_texture("transparent"))
         .z_index(0.0);
 
-    let mut tile_id_textbox = Textbox::builder()
+    let style_textbox = Textbox::builder()
         .size(UDim2::from_offset(500.0, 30.0))
-        .pos(UDim2::new(1.0, -60.0, 0.0, 130.0))
         .z_index(0.0)
         .texture(get_texture("transparent"))
-        .text_scale(0.75)
+        .text_scale(0.75);
+    let mut tile_id_textbox = style_textbox
+        .clone()
+        .pos(UDim2::new(1.0, -80.0, 0.0, 130.0))
+        .placeholder_text("Tile ID")
         .build_u();
     "0".clone_into(&mut tile_id_textbox.input_text);
 
     gui.interfaces.insert(
         UIHandle::EditorTileID,
         UIType::Textbox(Box::new(tile_id_textbox)),
+    );
+
+    let controller_select = style_textbox
+        
+        .pos(UDim2::new(1.0, -100.0, 0.0, 180.0))
+        .placeholder_text("controller")
+        .build_u();
+
+    gui.interfaces.insert(
+        UIHandle::EditorControllerSelect,
+        UIType::Textbox(Box::new(controller_select)),
     );
 
     load_light_text(&editor_root, gui);
@@ -46,6 +60,7 @@ fn editor_icons(gui: &mut GUI) {
         (UIHandle::EditorLight, "editor-button-light"),
         (UIHandle::EditorProp, "editor-button-prop"),
         (UIHandle::EditorTile, "editor-button-tile"),
+        (UIHandle::EditorController, "editor-button-controller"),
         (UIHandle::EditorShading, "editor-button-shading"),
     ];
 

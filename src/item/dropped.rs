@@ -10,7 +10,7 @@ use crate::{
     graphics::Drawable,
     hitbox::Hitbox,
     item::{ItemDef, get_item_def},
-    sprite::{Directional, Sprite},
+    sprite::{Directional, Positional, Sprite},
 };
 
 /// A controller for dropped items.
@@ -89,15 +89,6 @@ impl Controller for DroppedItem {
         self.move_and_slide(&state.map.tile_manager, self.velocity * f_delta);
     }
 
-    fn set_position(&mut self, new: Vec2) {
-        self.sprite.position = new;
-        self.hitbox.set_center(new);
-    }
-
-    fn position(&self) -> Vec2 {
-        self.sprite.position
-    }
-
     fn id(&self) -> ControllerID {
         self.id
     }
@@ -126,6 +117,17 @@ impl Directional for DroppedItem {
 
     fn set_rotation(&mut self, rot: f32) {
         self.sprite.set_rotation(rot);
+    }
+}
+
+impl Positional for DroppedItem {
+    fn set_position(&mut self, pos: Vec2) {
+        self.sprite.set_position(pos);
+        self.hitbox.set_center(pos);
+    }
+
+    fn position(&self) -> Vec2 {
+        self.sprite.position()
     }
 }
 

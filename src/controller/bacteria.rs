@@ -13,7 +13,7 @@ use crate::{
     game::{GameMode, GameState},
     graphics::{Drawable, texture::get_texture},
     hitbox::Hitbox,
-    sprite::Sprite,
+    sprite::{Positional, Sprite},
 };
 
 /// Controls the player sprite.
@@ -48,7 +48,7 @@ impl BacteriaController {
         sprite.z_index = 3;
         sprite.position = Vec2::zero();
 
-        BacteriaController {
+        Self {
             max_speed: 0.8,
             current_speed: 0.0,
             acceleration: 1.5,
@@ -109,15 +109,6 @@ impl Controller for BacteriaController {
         }
     }
 
-    fn set_position(&mut self, new: Vec2) {
-        self.sprite.position = new;
-        self.hitbox.set_center(self.sprite.position);
-    }
-
-    fn position(&self) -> Vec2 {
-        self.sprite.position
-    }
-
     fn id(&self) -> super::ControllerID {
         ControllerID::Bacteria
     }
@@ -164,6 +155,23 @@ impl HealthController for BacteriaController {
 impl Drawable for BacteriaController {
     fn draw(&self, (): ()) {
         self.sprite.draw(());
+    }
+}
+
+impl Positional for BacteriaController {
+    fn position(&self) -> Vec2 {
+        self.sprite.position()
+    }
+
+    fn set_position(&mut self, pos: Vec2) {
+        self.sprite.position = pos;
+        self.hitbox.set_center(self.sprite.position);
+    }
+}
+
+impl Default for BacteriaController {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

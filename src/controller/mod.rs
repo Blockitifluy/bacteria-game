@@ -5,6 +5,7 @@ use crate::{
     hitbox::Hitbox,
     map,
     raycast::{Ray, raycast_vec},
+    sprite::Positional,
     tile::{manager::TileManager, pathfind::find_path},
 };
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,7 @@ use std::{
         hash_map::{self, Entry},
     },
     fmt,
+    ops::Deref,
 };
 use ultraviolet::Vec2;
 
@@ -84,19 +86,11 @@ where
 }
 
 /// A controller that updates every frame.
-pub trait Controller: Drawable + HealthController {
+pub trait Controller: Drawable + HealthController + Positional {
     /// Updates the controller.
     /// # Parameters
     /// - `context`: the unmutable game context
     fn update(&mut self, context: &GameContext, state: &mut GameState);
-
-    /// Sets the position of the [`Controller`].
-    /// # Parameters
-    /// - `new`: the new position that the [`Controller`] is set to
-    fn set_position(&mut self, new: Vec2);
-
-    /// The position of the [`Controller`].
-    fn position(&self) -> Vec2;
 
     /// The [`ControllerID`].
     fn id(&self) -> ControllerID;
@@ -138,6 +132,16 @@ pub trait Controller: Drawable + HealthController {
 
     /// As any mut dynamic cast
     fn as_mut_any(&mut self) -> &mut dyn Any;
+}
+
+impl Positional for Box<dyn Controller> {
+    fn position(&self) -> Vec2 {
+        self.as_ref().position()
+    }
+
+    fn set_position(&mut self, pos: Vec2) {
+        self.as_mut().set_position(pos);
+    }
 }
 
 /// A [`Controller`] in a `dyn Box`.
@@ -300,6 +304,14 @@ impl Controllers {
             writeln!(lock, "deleted controller: {id}").unwrap();
             self.map.remove(&id);
         }
+    }
+}
+
+impl Deref for Controllers {
+    type Target = HashMap<ControllerID, ControllerBox>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.map
     }
 }
 

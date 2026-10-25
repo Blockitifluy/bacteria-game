@@ -53,6 +53,8 @@ pub enum UIHandle {
     EditorTile,
     EditorShading,
     EditorTileID,
+    EditorController,
+    EditorControllerSelect,
 
     /// Other type of UI.
     Other(Arc<str>),

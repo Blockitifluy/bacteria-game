@@ -39,20 +39,14 @@ use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{
-    game::{GameContext, GameMode, GameState},
-    graphics::{
+    game::{GameContext, GameMode, GameState}, graphics::{
         Drawable,
         drawable::Mesh,
         gbuffer::GBuffer,
         shader::{Shaders, get_shaders},
         text::TextJustify,
         texture::{Texture, get_texture},
-    },
-    init::init_glfw,
-    input::InputManager,
-    map::editor::director::create_director,
-    tile::def::load_atlas,
-    ui::{
+    }, init::init_glfw, input::InputManager, map::editor::director::Director, tile::def::load_atlas, ui::{
         UDim2, UIType,
         gui::{GUI, UIHandle},
         label::Label,
@@ -186,8 +180,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (mut game_context, mut game_state) = context_and_state(gamemode, args.map.as_deref())?;
 
     if gamemode == GameMode::Editor {
-        let director = create_director();
-        let _ = game_state.map.controllers.insert(director);
+        let director = Director::new();
+        let _ = game_state.map.controllers.insert(Box::new(director));
 
         crate::map::editor::ui::load_ui(&mut game_state.gui);
     }

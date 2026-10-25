@@ -45,7 +45,7 @@ pub struct Map {
 }
 
 impl self::Map {
-    /// Creates one floor only tile, an single light.
+    /// Creates one floor only tile, and a single light.
     ///
     /// Used for editing mode.
     /// # Parameters

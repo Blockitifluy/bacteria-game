@@ -56,7 +56,7 @@ cargo clippy
 - [x] UI System
 - [x] Map Editor
   - [x] Light Placement
-  - [ ] Controller Placement
+  - [x] Controller Placement
   - [ ] Create Map
 - [x] Items
 - [x] Windows Compilation

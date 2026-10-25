@@ -1,9 +1,5 @@
 //! An editing player.
-use std::{
-    collections::HashSet,
-    fmt::{self, Debug},
-    sync::Arc,
-};
+use std::{collections::HashSet, sync::Arc};
 
 use bacteria_derive::SpeedCont;
 use glfw::{Key, MouseButton};
@@ -11,9 +7,13 @@ use ultraviolet::{IVec2, Mat4, Vec2, Vec3};
 
 use crate::{
     Camera,
-    controller::{Controller, ControllerID, HealthController, SpeedCont},
+    controller::{
+        Controller, ControllerBox, ControllerID, HealthController, SpeedCont,
+        bacteria::BacteriaController, player::PlayerController,
+    },
     game::{GameContext, GameState},
     graphics::{Drawable, Texture, texture::get_texture},
+    item::{DroppedItem, ItemDef, get_item_def},
     light::Light,
     map::Prop,
     sprite::{Positional, Sprite, SpriteTexture},
@@ -30,30 +30,6 @@ use crate::{
     },
 };
 
-/// Creates the [`Director`].
-/// # Returns
-/// Director editor
-#[must_use]
-pub fn create_director() -> Box<Director> {
-    let start_pos = Vec2::zero();
-
-    Box::new(Director {
-        max_speed: 2.0,
-        acceleration: 1.0,
-        position: start_pos,
-        brush_id: tile::def::NONE,
-        current_speed: 0.0,
-        lights_debugs: Vec::with_capacity(4),
-        light_added: true,
-        editing_object: None,
-
-        tool: Tool::default(),
-        tool_mod: ToolMod::default(),
-
-        hide_lights: false,
-    })
-}
-
 #[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
 enum Tool {
     #[default]
@@ -62,6 +38,7 @@ enum Tool {
     Light,
     Prop,
     Tile,
+    Controller,
 }
 
 #[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
@@ -70,50 +47,6 @@ enum ToolMod {
     Add,
     Remove,
     Modify,
-}
-
-/// Director ID
-/// The mode that the director is in.
-#[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
-pub enum DirectorMode {
-    /// Tile Brush
-    #[default]
-    Brush,
-    /// Tile Brush Bucket
-    Bucket,
-    /// Add Tile Mesh
-    MeshAdd,
-    /// Remove Tile Mesh
-    MeshRemove,
-    /// Add Light
-    LightAdd,
-    /// Remove Light
-    LightRemove,
-    /// Modify Light
-    LightModify,
-    /// Add Prop
-    PropAdd,
-    /// Remove Prop
-    PropRemove,
-    /// Modify Prop
-    PropModify,
-}
-
-impl fmt::Display for DirectorMode {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Brush => write!(f, "Brush"),
-            Self::Bucket => write!(f, "Bucket"),
-            Self::MeshAdd => write!(f, "Mesh Add"),
-            Self::MeshRemove => write!(f, "Mesh Remove"),
-            Self::LightAdd => write!(f, "Light Add"),
-            Self::LightRemove => write!(f, "Light Remove"),
-            Self::LightModify => write!(f, "Light Modify"),
-            Self::PropAdd => write!(f, "Prop Add"),
-            Self::PropRemove => write!(f, "Prop Remove"),
-            Self::PropModify => write!(f, "Prop Modify"),
-        }
-    }
 }
 
 #[derive(PartialEq, Eq, Clone, Copy)]
@@ -135,11 +68,15 @@ enum PropField {
     ZIndex,
 }
 
-fn nearest_object(
+fn nearest_object<'a, Iter, K, V>(
     context: &GameContext,
     camera: &Camera,
-    objects: &[impl Positional],
-) -> Option<usize> {
+    objects: Iter,
+) -> Option<K>
+where
+    Iter: Iterator<Item = (K, &'a V)> + 'a,
+    V: Positional + 'a,
+{
     const MARGIN: f32 = 0.075 * 0.075;
     let pos = context
         .input
@@ -147,7 +84,7 @@ fn nearest_object(
 
     let mut nearest_object = None;
     let mut nearest_distance = f32::MAX;
-    for (i, light) in objects.iter().enumerate() {
+    for (i, light) in objects {
         let distance = (light.position() - pos).mag_sq();
 
         if distance < nearest_distance {
@@ -276,8 +213,11 @@ impl Director {
     }
 
     fn modify_light(&mut self, context: &GameContext, state: &mut GameState) {
-        let Some(light_index) = nearest_object(context, &state.camera, state.map.get_lights())
-        else {
+        let Some(light_index) = nearest_object(
+            context,
+            &state.camera,
+            state.map.get_lights().iter().enumerate(),
+        ) else {
             self.editing_object = None;
             Self::hide_editing(&mut state.gui);
             return;
@@ -383,7 +323,9 @@ impl Director {
     }
 
     fn modify_prop(&mut self, context: &GameContext, state: &mut GameState) {
-        let Some(prop_index) = nearest_object(context, &state.camera, &state.map.props) else {
+        let Some(prop_index) =
+            nearest_object(context, &state.camera, state.map.props.iter().enumerate())
+        else {
             self.editing_object = None;
             Self::hide_editing(&mut state.gui);
             return;
@@ -474,14 +416,93 @@ impl Director {
     }
 }
 
+enum SpawnType {
+    Player,
+    Bacteria,
+    DroppedItem(&'static ItemDef),
+}
+
+impl SpawnType {
+    fn from_str(s: &str) -> Option<Self> {
+        let s = s.trim();
+
+        match s {
+            "player" => Some(Self::Player),
+            "bacteria" => Some(Self::Bacteria),
+            _ => {
+                let (type_, def_name) = s.split_once(':')?;
+
+                if type_ == "item" {
+                    let def = get_item_def(def_name)?;
+                    Some(Self::DroppedItem(def))
+                } else {
+                    None
+                }
+            }
+        }
+    }
+}
+
+// Controller
+impl Director {
+    fn add_controller(context: &GameContext, game_state: &mut GameState) {
+        let Some(input_ui) = game_state
+            .gui
+            .get_as::<Textbox>(&UIHandle::EditorControllerSelect)
+        else {
+            return;
+        };
+
+        let Some(spawn_type) = SpawnType::from_str(&input_ui.input_text) else {
+            eprintln!("{} is not a valid input", input_ui.input_text);
+            return;
+        };
+
+        let camera = &game_state.camera;
+        let pos = context
+            .input
+            .mouse_pos_to_world(camera.projection(), camera.view());
+
+        let mut controller: ControllerBox = match spawn_type {
+            SpawnType::Player => Box::new(PlayerController::new()),
+            SpawnType::Bacteria => Box::new(BacteriaController::new()),
+            SpawnType::DroppedItem(def) => Box::new(DroppedItem::new(def)),
+        };
+
+        controller.set_position(pos);
+
+        let _ = game_state.map.controllers.insert(controller);
+    }
+}
+
 // General
 impl Director {
+    /// Creates the [`Director`].
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            max_speed: 2.0,
+            acceleration: 1.0,
+            position: Vec2::zero(),
+            brush_id: tile::def::NONE,
+            current_speed: 0.0,
+            lights_debugs: Vec::with_capacity(4),
+            light_added: true,
+            editing_object: None,
+
+            tool: Tool::default(),
+            tool_mod: ToolMod::default(),
+
+            hide_lights: false,
+        }
+    }
+
     fn rm_obj_near_mouse(
         context: &GameContext,
         camera: &Camera,
         objects: &mut Vec<impl Positional>,
     ) {
-        let Some(index) = nearest_object(context, camera, objects) else {
+        let Some(index) = nearest_object(context, camera, objects.iter().enumerate()) else {
             return;
         };
 
@@ -519,7 +540,24 @@ impl Director {
 
             (Tool::Tile, ToolMod::Add) => Self::add_tile(context, tile_manager, camera),
             (Tool::Tile, ToolMod::Remove) => Self::rm_tile(context, tile_manager, camera),
-            (Tool::Tile, ToolMod::Modify) => (),
+
+            (Tool::Controller, ToolMod::Add) => Self::add_controller(context, state),
+            (Tool::Controller, ToolMod::Remove) => {
+                let Some(key) = nearest_object(
+                    context,
+                    camera,
+                    state
+                        .map
+                        .controllers
+                        .iter()
+                        .filter(|(id, _)| !id.is_director()),
+                ) else {
+                    return;
+                };
+
+                state.map.controllers.remove(*key);
+            }
+            (Tool::Controller | Tool::Tile, ToolMod::Modify) => (),
         }
     }
 
@@ -591,6 +629,16 @@ impl Director {
                 gui.disable_ui(&UIHandle::EditorModify);
                 gui.disable_ui(&UIHandle::EditorHidden);
             }
+            Some(UIHandle::EditorController) => {
+                self.tool = Tool::Controller;
+                self.tool_mod = ToolMod::Add;
+                Self::hide_editing(gui);
+
+                gui.enable_ui(&UIHandle::EditorAdd, None);
+                gui.enable_ui(&UIHandle::EditorMinus, None);
+                gui.disable_ui(&UIHandle::EditorModify);
+                gui.disable_ui(&UIHandle::EditorHidden);
+            }
             Some(UIHandle::EditorAdd) => {
                 self.tool_mod = ToolMod::Add;
                 Self::hide_editing(gui);
@@ -637,6 +685,12 @@ impl Director {
     }
 }
 
+impl Default for Director {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Controller for Director {
     fn update(&mut self, context: &GameContext, state: &mut GameState) {
         let move_dir = context
@@ -674,14 +728,6 @@ impl Controller for Director {
             .set_view(Mat4::identity().translated(&camera_pos));
     }
 
-    fn set_position(&mut self, new: Vec2) {
-        self.position = new;
-    }
-
-    fn position(&self) -> Vec2 {
-        self.position
-    }
-
     fn id(&self) -> ControllerID {
         ControllerID::Director
     }
@@ -696,6 +742,16 @@ impl Controller for Director {
 
     fn as_mut_any(&mut self) -> &mut dyn std::any::Any {
         self
+    }
+}
+
+impl Positional for Director {
+    fn set_position(&mut self, new: Vec2) {
+        self.position = new;
+    }
+
+    fn position(&self) -> Vec2 {
+        self.position
     }
 }
 

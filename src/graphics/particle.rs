@@ -10,6 +10,7 @@ use ultraviolet::{Mat4, Vec2};
 use crate::{
     controller::{Controller, ControllerID, HealthController},
     graphics::{Drawable, Texture, drawable::Mesh, shader::particle_shader},
+    sprite::Positional,
 };
 
 /// A description of how particles spawn from an [`Emitter`].
@@ -250,14 +251,6 @@ impl Controller for Emitter {
         self.id
     }
 
-    fn set_position(&mut self, new: Vec2) {
-        self.position = new;
-    }
-
-    fn position(&self) -> Vec2 {
-        self.position
-    }
-
     fn hitbox(&self) -> Option<&crate::hitbox::Hitbox> {
         None
     }
@@ -283,6 +276,16 @@ impl HealthController for Emitter {
     fn set_health(&mut self, _: f32) {}
 
     fn set_max_health(&mut self, _: f32) {}
+}
+
+impl Positional for Emitter {
+    fn position(&self) -> Vec2 {
+        self.position
+    }
+
+    fn set_position(&mut self, pos: Vec2) {
+        self.position = pos;
+    }
 }
 
 impl Drawable for Emitter {

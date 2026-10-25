@@ -9,7 +9,7 @@ use crate::{
     hitbox::Hitbox,
     item::{DroppedItem, active::ActiveItem},
     raycast::{Ray, RayTarget, raycast_vec},
-    sprite::{Directional, Sprite},
+    sprite::{Directional, Positional, Sprite},
     tile::manager::TileManager,
 };
 use bacteria_derive::SpeedCont;
@@ -37,7 +37,8 @@ pub struct PlayerController {
 
 impl PlayerController {
     /// Creates a new _Player_.
-    pub fn new() -> PlayerController {
+    #[must_use]
+    pub fn new() -> Self {
         let hitbox = Hitbox::from_center(Vec2::zero(), Vec2::one() * 0.125);
 
         let mut sprite = Sprite::new_from_texture(get_texture("test"), 64);
@@ -45,7 +46,7 @@ impl PlayerController {
         sprite.z_index = 3;
         sprite.position = Vec2::zero();
 
-        PlayerController {
+        Self {
             max_speed: 1.0,
             current_speed: 0.0,
             acceleration: 1.5,
@@ -166,16 +167,6 @@ impl Controller for PlayerController {
         }
     }
 
-    fn set_position(&mut self, new: Vec2) {
-        self.sprite.position = new;
-        self.hitbox.set_center(new);
-    }
-
-    #[inline]
-    fn position(&self) -> Vec2 {
-        self.sprite.position
-    }
-
     #[inline]
     fn id(&self) -> super::ControllerID {
         ControllerID::Player
@@ -224,6 +215,23 @@ impl HealthController for PlayerController {
 impl Drawable for PlayerController {
     fn draw(&self, (): ()) {
         self.sprite.draw(());
+    }
+}
+
+impl Positional for PlayerController {
+    fn position(&self) -> Vec2 {
+        self.sprite.position()
+    }
+
+    fn set_position(&mut self, pos: Vec2) {
+        self.sprite.set_position(pos);
+        self.hitbox.set_center(pos);
+    }
+}
+
+impl Default for PlayerController {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
