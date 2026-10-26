@@ -7,27 +7,13 @@ use ultraviolet::{IVec2, Mat4, Vec2, Vec3};
 
 use crate::{
     Camera,
-    controller::{
-        Controller, ControllerBox, ControllerID, HealthController, SpeedCont,
-        bacteria::BacteriaController, player::PlayerController,
-    },
+    controller::{bacteria::BacteriaController, player::PlayerController, prelude::*},
     game::{GameContext, GameState},
-    graphics::{Drawable, Texture, texture::get_texture},
-    item::{DroppedItem, ItemDef, get_item_def},
-    light::Light,
-    map::Prop,
-    sprite::{Positional, Sprite, SpriteTexture},
-    tile::{
-        self,
-        atlas::{TILEMESH_AREA, TileID},
-        def::METAL_FLOOR,
-        manager::TileManager,
-        util::{SCALE_LENGTH_RATIO, global_coord_minor_major, global_to_global_coord},
-    },
-    ui::{
-        Textbox,
-        gui::{GUI, UIHandle},
-    },
+    graphics::prelude::*,
+    item::prelude::*,
+    map::prelude::*,
+    tile::{def::types::METAL_FLOOR, prelude::*, util::SCALE_LENGTH_RATIO},
+    ui::prelude::*,
 };
 
 #[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
@@ -150,30 +136,32 @@ impl Director {
             return;
         };
 
-        state.map.edit_light(light_index, |light| {
-            let field = match editing {
-                UIHandle::LightRed => LightField::Red,
-                UIHandle::LightGreen => LightField::Green,
-                UIHandle::LightBlue => LightField::Blue,
-                UIHandle::LightRange => LightField::Range,
-                UIHandle::LightIntensity => LightField::Intensity,
-                _ => return,
-            };
+        let Some(mut light) = state.map.lights.get_mut(light_index) else {
+            return;
+        };
 
-            let textbox: &Textbox = state.gui.get_as(editing).unwrap();
-            let Ok(field_num) = textbox.input_text.parse::<f32>() else {
-                eprintln!("couldn't parse {}", textbox.input_text);
-                return;
-            };
+        let field = match editing {
+            UIHandle::LightRed => LightField::Red,
+            UIHandle::LightGreen => LightField::Green,
+            UIHandle::LightBlue => LightField::Blue,
+            UIHandle::LightRange => LightField::Range,
+            UIHandle::LightIntensity => LightField::Intensity,
+            _ => return,
+        };
 
-            match field {
-                LightField::Red => light.color.set_red(field_num),
-                LightField::Green => light.color.set_green(field_num),
-                LightField::Blue => light.color.set_blue(field_num),
-                LightField::Range => light.radius = field_num,
-                LightField::Intensity => light.intensity = field_num,
-            }
-        });
+        let textbox: &Textbox = state.gui.get_as(editing).unwrap();
+        let Ok(field_num) = textbox.input_text.parse::<f32>() else {
+            eprintln!("couldn't parse {}", textbox.input_text);
+            return;
+        };
+
+        match field {
+            LightField::Red => light.color.set_red(field_num),
+            LightField::Green => light.color.set_green(field_num),
+            LightField::Blue => light.color.set_blue(field_num),
+            LightField::Range => light.radius = field_num,
+            LightField::Intensity => light.intensity = field_num,
+        }
     }
 
     fn update_lights(&mut self, state: &GameState) {
@@ -181,7 +169,7 @@ impl Director {
 
         self.lights_debugs = state
             .map
-            .get_lights()
+            .lights
             .iter()
             .map(|light| Self::create_light_sprite(light, light_texture.clone()))
             .collect();
@@ -201,7 +189,7 @@ impl Director {
 
         let sprite = Self::create_light_sprite(&light, light_texture);
         self.lights_debugs.push(sprite);
-        state.map.add_light(light);
+        state.map.lights.insert(light);
     }
 
     fn show_light_editing(gui: &mut GUI, light: &Light) {
@@ -213,17 +201,15 @@ impl Director {
     }
 
     fn modify_light(&mut self, context: &GameContext, state: &mut GameState) {
-        let Some(light_index) = nearest_object(
-            context,
-            &state.camera,
-            state.map.get_lights().iter().enumerate(),
-        ) else {
+        let Some(light_index) =
+            nearest_object(context, &state.camera, state.map.lights.iter().enumerate())
+        else {
             self.editing_object = None;
             Self::hide_editing(&mut state.gui);
             return;
         };
 
-        let light = state.map.get_light(light_index).unwrap();
+        let light = state.map.lights.get(light_index).unwrap();
 
         Self::show_light_editing(&mut state.gui, light);
         self.editing_object = Some(light_index);
@@ -484,7 +470,7 @@ impl Director {
             max_speed: 2.0,
             acceleration: 1.0,
             position: Vec2::zero(),
-            brush_id: tile::def::NONE,
+            brush_id: crate::tile::def::types::NONE,
             current_speed: 0.0,
             lights_debugs: Vec::with_capacity(4),
             light_added: true,
@@ -528,7 +514,11 @@ impl Director {
 
             (Tool::Light, ToolMod::Add) => self.add_light(context, state),
             (Tool::Light, ToolMod::Remove) => {
-                Self::rm_obj_near_mouse(context, camera, &mut state.map.lights);
+                Self::rm_obj_near_mouse(context, camera, unsafe {
+                    state.map.lights.light_access()
+                });
+                state.map.lights.load_lights_to_uniform();
+                self.light_added = true;
             }
             (Tool::Light, ToolMod::Modify) => self.modify_light(context, state),
 
@@ -732,7 +722,7 @@ impl Controller for Director {
         ControllerID::Director
     }
 
-    fn hitbox(&self) -> Option<&crate::hitbox::Hitbox> {
+    fn hitbox(&self) -> Option<&crate::physics::Hitbox> {
         None
     }
 

@@ -1,8 +1,8 @@
 [package]
 name = "bacteria-game"
-version = "0.5.1"
+version = "0.5.2"
 description = "Bacteria is a single player top-down survival game, where you are on a mission to rescue a ship with an anomaly roaming the area. Your mission: eliminate it or take it with you."
-license = "GNU General Public License"
+license = "GPL-3.0"
 repository = "https://gitlab.com/bacteria-game/bacteria"
 keywords = ["survival", "horror", "space"]
 readme = "README.md"

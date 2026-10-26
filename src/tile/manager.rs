@@ -9,16 +9,7 @@ use std::{
 use smallvec::SmallVec;
 use ultraviolet::{IVec2, Vec2};
 
-use crate::{
-    graphics::{Drawable, drawable::Mesh, shader::tilemap_shader},
-    hitbox::Hitbox,
-    tile::{
-        atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH, TileID},
-        def::TileDef,
-        mesh::{TILEMESH_SCALE, TileMesh},
-        util::{TileCoordinate, TileError, global_coord_minor_major, xy_to_i},
-    },
-};
+use crate::{graphics::prelude::*, physics::prelude::*, tile::prelude::*};
 
 /// Describes how when rendering tiles connect to each other, to each corner.
 /// # Note

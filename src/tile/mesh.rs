@@ -3,14 +3,7 @@ use std::sync::Arc;
 
 use ultraviolet::{IVec2, Vec2};
 
-use crate::{
-    hitbox::Hitbox,
-    tile::{
-        atlas::{Atlas, TILEMESH_AREA, TILEMESH_LENGTH_F, TileID},
-        def::TileDef,
-        util::{TileCoordinate, TileError},
-    },
-};
+use crate::{physics::Hitbox, tile::prelude::*};
 
 /// The transform scale of the tile mesh.
 pub const TILEMESH_SCALE: f32 = 3.2;

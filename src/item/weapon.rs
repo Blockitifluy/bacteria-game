@@ -11,10 +11,10 @@ use crate::{
         particle::{Emitter, EmitterProperties},
         texture::get_texture,
     },
-    item::{InnerDef, ItemDef, active::ActiveItem},
-    map::{self, Map},
-    raycast::{Ray, RayResult, RayTarget, raycast},
-    tile::def::{GLASS, METAL_FLOOR},
+    item::prelude::*,
+    map::Map,
+    physics::prelude::*,
+    tile::def::types::{GLASS, METAL_FLOOR},
 };
 
 /// The definition for [`Weapon`].
@@ -75,7 +75,7 @@ impl Weapon {
         }
     }
 
-    fn on_hit(&self, res: RayResult, map: &mut map::Map) {
+    fn on_hit(&self, res: RayResult, map: &mut Map) {
         match res.target {
             RayTarget::Controller(hit_id) => {
                 let Some(hit) = map.controllers.get_mut(&hit_id) else {

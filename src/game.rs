@@ -12,7 +12,8 @@ use kira::{
 use ultraviolet::Vec2;
 
 use crate::{
-    Args, Camera,
+    Args,
+    graphics::Camera,
     input::InputManager,
     map,
     ui::{

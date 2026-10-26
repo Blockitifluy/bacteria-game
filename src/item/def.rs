@@ -5,13 +5,8 @@ use std::{
 };
 
 use crate::{
-    graphics::{Texture, texture::get_texture},
-    item::{
-        active::{ActiveItem, EmptyActive},
-        serialize::deserialize_def_collection,
-        weapon::{Weapon, WeaponDef},
-    },
-    sprite::SpriteTexture,
+    graphics::prelude::*,
+    item::{prelude::*, serialize::deserialize_def_collection},
 };
 use serde::Deserialize;
 use with_builtin_macros::with_eager_expansions;

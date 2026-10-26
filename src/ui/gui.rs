@@ -5,11 +5,7 @@ use glfw::{Key, MouseButton};
 use smallvec::SmallVec;
 use ultraviolet::Vec2;
 
-use crate::{
-    game::GameContext,
-    graphics::{Drawable, shader::ui_shader},
-    ui::{Interact, Text, UIType, Visibility},
-};
+use crate::{game::GameContext, graphics::prelude::*, ui::prelude::*};
 
 /// The keys used in [`GUI::interfaces`].
 #[derive(Eq, Hash, PartialEq, Clone, Debug)]

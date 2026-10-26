@@ -1,16 +1,18 @@
 //! A decorative object on the [`super::Map`].
-use std::{collections::HashMap, sync::OnceLock};
+use std::{
+    collections::HashMap,
+    ops::{Deref, DerefMut},
+    sync::OnceLock,
+};
 
 use ultraviolet::Vec2;
 
-use crate::{
-    graphics::{Drawable, texture::get_texture_none},
-    sprite::{Directional, Positional, Sprite, SpriteTexture},
-};
+use crate::graphics::{prelude::*, texture::get_texture_none};
 
 /// A decorative object on the [`super::Map`].
 ///
 /// This is a wrapper to [`Sprite`] as the `texture_name` is needed when saving.
+#[derive(Debug)]
 pub struct Prop {
     /// The exposed sprite
     pub inner: Sprite,
@@ -111,6 +113,29 @@ impl Positional for Prop {
 impl Drawable for Prop {
     fn draw(&self, (): ()) {
         self.inner.draw(());
+    }
+}
+
+/// The props collection
+#[derive(Debug, Default)]
+pub struct Props(Vec<Prop>);
+impl Deref for Props {
+    type Target = Vec<Prop>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for Props {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl From<Vec<Prop>> for Props {
+    fn from(value: Vec<Prop>) -> Self {
+        Self(value)
     }
 }
 

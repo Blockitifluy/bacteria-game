@@ -3,10 +3,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, de::Visitor};
 
-use crate::{
-    graphics::texture::get_texture,
-    item::{DefCollection, InnerDef, ItemDef},
-};
+use crate::{graphics::texture::get_texture, item::prelude::*};
 
 impl<'de> Deserialize<'de> for ItemDef {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>

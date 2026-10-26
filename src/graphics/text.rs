@@ -5,7 +5,7 @@ use freetype::{Face, FtResult, Library, face::LoadFlag};
 use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2, Vec4};
 
-use crate::graphics::{Texture, drawable::Mesh, shader::text_shader};
+use crate::graphics::{Texture, drawable::Mesh, shader::types::text_shader};
 
 /// A character glyph
 #[derive(Debug)]

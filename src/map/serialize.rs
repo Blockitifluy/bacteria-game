@@ -1,5 +1,4 @@
 //! Custom serialize and deserialize methods, to save and load maps to XML files.
-use super::Map;
 use prisma::Rgb;
 use serde::{
     Deserialize, Serialize,
@@ -8,75 +7,65 @@ use serde::{
 };
 use std::fmt::Write;
 use ultraviolet::{IVec2, Vec2};
-use with_builtin_macros::with_eager_expansions;
 
 use crate::{
-    controller::{Controller, Controllers, bacteria::BacteriaController, player::PlayerController},
-    graphics::texture::get_texture,
-    item::DroppedItem,
-    light::Light,
-    map::Prop,
-    sprite::Directional,
-    tile::{
-        atlas::{TILEMESH_AREA, TileID},
-        def::load_atlas,
-        manager::TileManager,
-    },
+    controller::{bacteria::BacteriaController, player::PlayerController, prelude::*},
+    graphics::{Directional, texture::get_texture},
+    item::dropped::DroppedItem,
+    load_atlas,
+    map::{Controllers, prelude::*, prop::Props},
+    tile::prelude::*,
 };
 
 // Map
 
 macro_rules! obj_collection {
     ($n:ident, $i:ty, $collection_name:literal, $field_name:literal, $field:ident) => {
-        struct $n<'a>(&'a [$i]);
-        impl Serialize for $n<'_> {
+        impl Serialize for $n {
             fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                let mut state = serializer.serialize_struct($collection_name, self.0.len())?;
-                for o in self.0 {
+                let mut state = serializer.serialize_struct($collection_name, self.len())?;
+                for o in self.iter() {
                     state.serialize_field($field_name, o)?;
                 }
                 state.end()
             }
         }
 
-        with_eager_expansions! {
-            struct #{ concat_idents!($n, Vec) }(Vec<$i>);
-            impl<'de> Deserialize<'de> for # { concat_idents!($n, Vec) } {
-                fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                    struct V;
+        impl<'de> Deserialize<'de> for $n {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                struct V;
 
-                    impl<'de> Visitor<'de> for V {
-                        type Value = Vec<$i>;
+                impl<'de> Visitor<'de> for V {
+                    type Value = Vec<$i>;
 
-                        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                            f.write_str(concat!("struct ", $collection_name))
-                        }
-
-                        fn visit_map<A: serde::de::MapAccess<'de>>(
-                            self,
-                            mut map: A,
-                        ) -> Result<Self::Value, A::Error> {
-                            #[derive(Deserialize)]
-                            #[serde(field_identifier, rename_all = "kebab-case")]
-                            enum Field {
-                                $field,
-                            }
-
-                            let mut objs: Option<Vec<$i>> = None;
-
-                            while map.next_key::<Field>()?.is_some() {
-                                objs = Some(map.next_value()?);
-                            }
-
-                            Ok(objs.unwrap_or_default())
-                        }
+                    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        f.write_str(concat!("struct ", $collection_name))
                     }
 
-                    const FIELDS: &[&str] = &[$field_name];
-                    deserializer
-                        .deserialize_struct($collection_name, FIELDS, V)
-                        .map(Self)
+                    fn visit_map<A: serde::de::MapAccess<'de>>(
+                        self,
+                        mut map: A,
+                    ) -> Result<Self::Value, A::Error> {
+                        #[derive(Deserialize)]
+                        #[serde(field_identifier, rename_all = "kebab-case")]
+                        enum Field {
+                            $field,
+                        }
+
+                        let mut objs: Option<Vec<$i>> = None;
+
+                        while map.next_key::<Field>()?.is_some() {
+                            objs = Some(map.next_value()?);
+                        }
+
+                        Ok(objs.unwrap_or_default())
+                    }
                 }
+
+                const FIELDS: &[&str] = &[$field_name];
+                deserializer
+                    .deserialize_struct($collection_name, FIELDS, V)
+                    .map(|x| x.into())
             }
         }
     };
@@ -85,7 +74,7 @@ macro_rules! obj_collection {
 obj_collection!(Lights, Light, "lights", "light", Light);
 obj_collection!(Props, Prop, "props", "prop", Prop);
 
-impl Serialize for self::Map {
+impl Serialize for GameMap {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
@@ -94,14 +83,14 @@ impl Serialize for self::Map {
         state.serialize_field("name", "export")?;
         state.serialize_field("version", env!("CARGO_PKG_VERSION"))?;
         state.serialize_field("tiles", &self.tile_manager)?;
-        state.serialize_field("lights", &Lights(&self.lights))?;
-        state.serialize_field("props", &Props(&self.props))?;
+        state.serialize_field("lights", &self.lights)?;
+        state.serialize_field("props", &self.props)?;
         state.serialize_field("controllers", &self.controllers)?;
         state.end()
     }
 }
 
-impl<'de> Deserialize<'de> for self::Map {
+impl<'de> Deserialize<'de> for GameMap {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
@@ -120,7 +109,7 @@ impl<'de> Deserialize<'de> for self::Map {
         struct MapVisitor;
 
         impl<'de> Visitor<'de> for MapVisitor {
-            type Value = self::Map;
+            type Value = GameMap;
 
             fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
                 f.write_str("struct map")
@@ -136,8 +125,8 @@ impl<'de> Deserialize<'de> for self::Map {
                 // let mut name: Option<String> = None;
                 // let mut version: Option<String> = None;
                 let mut tile_manager: Option<TileManager> = None;
-                let mut lights: Option<LightsVec> = None;
-                let mut props: Option<PropsVec> = None;
+                let mut lights: Option<Lights> = None;
+                let mut props: Option<Props> = None;
                 let mut controllers: Option<Controllers> = None;
 
                 while let Some(key) = map.next_key()? {
@@ -162,7 +151,7 @@ impl<'de> Deserialize<'de> for self::Map {
                 let props = props.ok_or_else(|| Error::missing_field("props"))?;
                 let controllers = controllers.ok_or_else(|| Error::missing_field("controllers"))?;
 
-                Ok(self::Map::new(tile_manager, lights.0, props.0, controllers))
+                Ok(GameMap::new(tile_manager, lights, props, controllers))
             }
         }
 

@@ -7,11 +7,7 @@ use std::{
 
 use ultraviolet::{Mat4, Vec2};
 
-use crate::{
-    controller::{Controller, ControllerID, HealthController},
-    graphics::{Drawable, Texture, drawable::Mesh, shader::particle_shader},
-    sprite::Positional,
-};
+use crate::{controller::prelude::*, graphics::prelude::*};
 
 /// A description of how particles spawn from an [`Emitter`].
 ///
@@ -251,7 +247,7 @@ impl Controller for Emitter {
         self.id
     }
 
-    fn hitbox(&self) -> Option<&crate::hitbox::Hitbox> {
+    fn hitbox(&self) -> Option<&crate::physics::Hitbox> {
         None
     }
 

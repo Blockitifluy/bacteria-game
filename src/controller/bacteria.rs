@@ -11,9 +11,8 @@ use crate::{
         SavableController, SpeedCont,
     },
     game::{GameMode, GameState},
-    graphics::{Drawable, texture::get_texture},
-    hitbox::Hitbox,
-    sprite::{Positional, Sprite},
+    graphics::prelude::*,
+    physics::Hitbox,
 };
 
 /// Controls the player sprite.

@@ -104,10 +104,13 @@ macro_rules! add_defs {
             Atlas::new(atlas_texture, transparency, defs)
         }
 
+        /// Has every type of tile.
+        pub mod types {
         $(
             #[doc = $doc]
-            pub const $name: TileID = $key;
+            pub const $name: super::TileID = $key;
         )*
+        }
     };
 }
 

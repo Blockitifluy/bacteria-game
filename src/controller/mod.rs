@@ -1,11 +1,9 @@
 //! Module relating controlling [`Sprite`]s
 use crate::{
     GameContext, GameState,
-    graphics::Drawable,
-    hitbox::Hitbox,
+    graphics::prelude::*,
     map,
-    raycast::{Ray, raycast_vec},
-    sprite::Positional,
+    physics::prelude::*,
     tile::{manager::TileManager, pathfind::find_path},
 };
 use serde::{Deserialize, Serialize};
@@ -22,6 +20,12 @@ use ultraviolet::Vec2;
 
 pub mod bacteria;
 pub mod player;
+/// Prelude exports for [`crate::controller`].
+pub mod prelude {
+    pub use super::{
+        Controller, ControllerBox, ControllerID, HealthController, SavableController, SpeedCont,
+    };
+}
 
 /// The ID of a [`Controller`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

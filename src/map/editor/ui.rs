@@ -4,11 +4,7 @@ use prisma::Rgb;
 
 use crate::{
     graphics::texture::get_texture,
-    ui::{
-        Image, Textbox, UDim2, UIType, Visibility,
-        gui::{GUI, UIHandle},
-        textbox::TextboxBuilder,
-    },
+    ui::{prelude::*, textbox::TextboxBuilder},
 };
 
 /// Loads the UI for the editor.
@@ -39,7 +35,6 @@ pub fn load_ui(gui: &mut GUI) {
     );
 
     let controller_select = style_textbox
-        
         .pos(UDim2::new(1.0, -100.0, 0.0, 180.0))
         .placeholder_text("controller")
         .build_u();

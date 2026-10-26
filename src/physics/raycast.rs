@@ -3,8 +3,8 @@ use ultraviolet::{IVec2, Vec2};
 
 use crate::{
     controller::ControllerID,
-    hitbox::Hitbox,
     map,
+    physics::Hitbox,
     tile::{
         atlas::TILEMESH_LENGTH_F,
         def::TileDef,

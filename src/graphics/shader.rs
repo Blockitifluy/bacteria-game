@@ -6,10 +6,8 @@ use std::{
 };
 
 use crate::tile::{atlas::TILEMESH_LENGTH, mesh::TILEMESH_SCALE};
-use gl::types;
 use prisma::Rgb;
 use ultraviolet::{IVec2, Mat3, Mat4, Vec2};
-use with_builtin_macros::with_eager_expansions;
 
 /// Errors when compiling shaders.
 #[derive(Debug)]
@@ -128,7 +126,7 @@ fn compile_particle_shader() -> Result<Shader, ShaderError> {
 pub struct Shader(pub u32);
 
 impl Shader {
-    fn compile_shader(source: &CStr, shader_type: types::GLenum) -> Result<u32, ShaderError> {
+    fn compile_shader(source: &CStr, shader_type: gl::types::GLenum) -> Result<u32, ShaderError> {
         let mut success = 0;
 
         unsafe {
@@ -354,12 +352,15 @@ macro_rules! shaders {
             }
         }
 
-        $(
-            with_eager_expansions! {
-                #[allow(missing_docs)]
-                pub fn #{ concat_idents!($shader, _shader)} () -> &'static Shader { &get_shaders().$shader }
-            }
-        )*
+        /// Different shaders for every renderable object.
+        pub mod types {
+            $(
+                with_builtin_macros::with_eager_expansions! {
+                    #[allow(missing_docs)]
+                    pub fn #{ concat_idents!($shader, _shader)} () -> &'static super::Shader { &super::get_shaders().$shader }
+                }
+            )*
+        }
    };
 }
 

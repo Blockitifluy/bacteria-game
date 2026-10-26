@@ -2,7 +2,7 @@
 use crate::{
     controller::ControllerID,
     game::{GameContext, GameState},
-    item::ItemDef,
+    item::prelude::*,
 };
 
 /// A weapon equipped by an `controller`.

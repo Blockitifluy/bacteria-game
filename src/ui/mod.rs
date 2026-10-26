@@ -1,17 +1,24 @@
 //! User interface
-pub use button::{Button, ImageButton, TextButton};
-pub use image::Image;
-pub use label::Label;
-pub use textbox::Textbox;
-pub use udim::*;
-
 pub mod button;
 pub mod gui;
 pub mod image;
 pub mod label;
 pub mod textbox;
+pub mod udim;
+/// Prelude exports for [`crate::ui`].
+pub mod prelude {
+    pub use super::{
+        Interact, Text, Texture as UITexture, Transform, UIType, Visibility,
+        button::{Button, ImageButton, TextButton},
+        gui::{GUI, UIHandle},
+        image::Image,
+        label::Label,
+        textbox::Textbox,
+        udim::*,
+    };
+}
 
-mod udim;
+use prelude::*;
 use std::sync::Arc;
 
 use ultraviolet::Vec2;
@@ -19,7 +26,7 @@ use ultraviolet::Vec2;
 use crate::{
     game::GameContext,
     graphics::{Drawable, texture},
-    hitbox::Hitbox,
+    physics::Hitbox,
 };
 
 /// The margin in a UI element.

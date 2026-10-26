@@ -3,14 +3,7 @@ use std::{ptr, sync::Arc};
 
 use ultraviolet::{Mat4, Vec2, Vec3};
 
-use crate::{
-    graphics::{
-        drawable::{Drawable, Mesh},
-        shader::sprite_shader,
-        texture::Texture,
-    },
-    map::Prop,
-};
+use crate::{graphics::prelude::*, map::prelude::*};
 
 /// Trait used for getting the directional values of a rotation.
 pub trait Directional {

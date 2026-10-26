@@ -5,12 +5,7 @@ use serde::{de::Visitor, ser::SerializeStruct};
 use ultraviolet::Vec2;
 
 use crate::{
-    controller::{Controller, ControllerID, HealthController, SavableController},
-    game::GameMode,
-    graphics::Drawable,
-    hitbox::Hitbox,
-    item::{ItemDef, get_item_def},
-    sprite::{Directional, Positional, Sprite},
+    controller::prelude::*, game::GameMode, graphics::prelude::*, item::prelude::*, physics::Hitbox,
 };
 
 /// A controller for dropped items.
@@ -93,7 +88,7 @@ impl Controller for DroppedItem {
         self.id
     }
 
-    fn hitbox(&self) -> Option<&crate::hitbox::Hitbox> {
+    fn hitbox(&self) -> Option<&crate::physics::Hitbox> {
         Some(&self.hitbox)
     }
 

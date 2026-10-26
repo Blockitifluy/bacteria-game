@@ -24,46 +24,27 @@ use ultraviolet::{IVec2, Vec2};
 
 use crate::{
     game::{GameContext, GameMode, GameState},
-    graphics::{
-        Drawable,
-        drawable::Mesh,
-        gbuffer::GBuffer,
-        shader::{Shaders, get_shaders},
-        text::TextJustify,
-        texture::{Texture, get_texture},
-    },
+    graphics::{Camera, GBuffer, prelude::*, text::TextJustify},
     init::init_glfw,
     input::InputManager,
     map::editor::director::Director,
     tile::def::load_atlas,
-    ui::{
-        UDim2, UIType,
-        gui::{GUI, UIHandle},
-        label::Label,
-    },
+    ui::prelude::*,
 };
 use bacteria_derive::load_sounds_macro;
 
-pub use camera::Camera;
-pub use graphics::texture::TextureCollection;
-
-pub mod camera;
 pub mod controller;
 pub mod game;
 pub mod graphics;
-pub mod hitbox;
 mod init;
 pub mod input;
 pub mod item;
-pub mod light;
 pub mod map;
-pub mod raycast;
-pub mod sprite;
+pub mod physics;
 pub mod tile;
 pub mod ui;
 
 load_sounds_macro!("resources/sounds");
-
 const WINDOW_SIZE: IVec2 = IVec2::new(900, 900);
 
 fn get_map_from_mode(
@@ -270,7 +251,7 @@ fn prep_shaders(game_state: &GameState, shaders: &Shaders) {
     shaders
         .lighting
         .set_uniform(c"ambient.light", &Rgb::new(0.05, 0.05, 0.05));
-    game_state.map.load_lights_to_uniform(&shaders.lighting);
+    game_state.map.lights.load_lights_to_uniform();
 }
 
 // Rendering
