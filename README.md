@@ -2,12 +2,12 @@
 
 > Bacteria is a single player top-down survival game, where you are on a mission to rescue a ship with an anomaly roaming the area. Your mission: eliminate it or take it with you.
 
-# Reference
+## Reference
 
 - [Map Editor](docs/editor.md)
-- [Texture](docs/texture.md)
+- [Texture](docs/textures.md)
 
-# Building
+## Building
 
 This project uses `cargo` for compiling, so for debug use:
 
@@ -23,7 +23,7 @@ cargo run
 
 To build it for release (which bring optimisation and reduces file size) append the `--release` flag to both of the commands.
 
-## Compiling from Linux to x86_64-pc-windows-gnu
+### Compiling from Linux to x86_64-pc-windows-gnu
 
 The reason why the project uses the `bundled` feature on `freetype-rs` is because of issues with cross compiling with pkg-config, this does cause an increase of file size to the executable.
 
@@ -35,7 +35,7 @@ For arch-based, use yay or any other AUR helper:
 yay -S mingw-w64-zlib
 ```
 
-## Contribution
+### Contribution
 
 Before committing or merging make sure to run the linter `clippy`:
 
@@ -43,7 +43,7 @@ Before committing or merging make sure to run the linter `clippy`:
 cargo clippy
 ```
 
-# TODOs
+## TODOs
 
 - [x] Collisions
 - [x] Pathfinding
@@ -62,8 +62,9 @@ cargo clippy
 - [x] Windows Compilation
 - [x] Use XML files for defs
 - [x] Particle Emittion
-- [ ] Scene System
 - [x] Custom serializers and deserializers
+- [ ] 3D Meshes
+- [ ] Lua Scripting
 
 ## Credits
 
