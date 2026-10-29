@@ -51,10 +51,12 @@ fn get_map_from_mode(
     gamemode: GameMode,
     map_path: Option<&str>,
 ) -> Result<map::Map, Box<dyn Error>> {
+    use std::convert::Into;
+
     match (map_path, gamemode) {
         (Some(path), _) => {
             let file = fs::File::open(path)?;
-            serde_xml_rs::from_reader(&file).map_err(std::convert::Into::into)
+            serde_xml_rs::from_reader(&file).map_err(Into::into)
         }
         (_, GameMode::Editor) => {
             let atlas = Arc::new(load_atlas(
@@ -62,17 +64,18 @@ fn get_map_from_mode(
                 get_texture("ship_atlas_transparency"),
             ));
 
-            Ok(map::Map::new_editor_map(atlas)?)
+            map::Map::new_editor_map(atlas).map_err(Into::into)
         }
-        (_, GameMode::Main) => serde_xml_rs::from_str(include_str!("resources/map.xml"))
-            .map_err(std::convert::Into::into),
+        (_, GameMode::Main) => {
+            serde_xml_rs::from_str(include_str!("resources/map.xml")).map_err(Into::into)
+        }
     }
 }
 
 fn context_and_state(
     gamemode: GameMode,
     map_path: Option<&str>,
-) -> Result<(GameContext, GameState), Box<dyn Error>> {
+) -> Result<(Box<GameContext>, Box<GameState>), Box<dyn Error>> {
     println!("loading font");
     let sounds = load_sounds();
     let game_context = GameContext {
@@ -98,7 +101,7 @@ fn context_and_state(
         .gamemode(gamemode)
         .build(game_context.input.window_size);
 
-    Ok((game_context, game_state))
+    Ok((Box::new(game_context), Box::new(game_state)))
 }
 
 /// Bacteria Game

@@ -8,6 +8,7 @@ keywords = ["survival", "horror", "space"]
 readme = "README.md"
 categories = ["game"]
 edition = "2024"
+include = ["/src/resources/**"]
 
 [dependencies]
 gl = "0.14.0"

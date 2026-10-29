@@ -22,11 +22,13 @@ use proc_macro::TokenStream;
 
 use crate::{
     load_sounds::load_sounds_impl, load_textures::load_textures_impl, speed_cont::speed_cont_impl,
+    tile_defs::add_defs_impl,
 };
 
 mod load_sounds;
 mod load_textures;
 mod speed_cont;
+mod tile_defs;
 mod common {
     pub mod file;
 }
@@ -71,4 +73,30 @@ pub fn speed_cont(stream: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn load_sounds_macro(stream: TokenStream) -> TokenStream {
     load_sounds_impl(stream)
+}
+
+/// Defines tile defs, and creates function `load_atlas` and a module `types` with every tile as a constant.
+///
+/// Has automatic connective spacing.
+/// # Example
+/// ```rust norun
+/// bacteria_derive::add_defs! {
+///     TEST {
+///         doc: "test doc",
+///         is_collidable: false,
+///         is_transparent: true,
+///     }
+/// }
+///
+/// fn main() {
+///     let atlas = load_atlas(unimplemented!(), unimplemented!()); // Load atlas
+///
+///     let test_id = types::TEST; // TEST as constant
+///
+///     assert_eq!(test_id, 0);
+/// }
+/// ```
+#[proc_macro]
+pub fn add_defs(stream: TokenStream) -> TokenStream {
+    add_defs_impl(stream)
 }

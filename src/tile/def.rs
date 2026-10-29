@@ -60,7 +60,7 @@ impl TileDef {
     /// # Note
     /// This function doesn't check if `self` is a connective tile.
     #[must_use]
-    pub const fn get_index_from_collective(&self, connective: Connective) -> u16 {
+    pub const fn get_index_from_connective(&self, connective: Connective) -> u16 {
         self.atlas_index as u16 + connective.as_u16()
     }
 }
@@ -79,47 +79,47 @@ impl Default for TileDef {
     }
 }
 
-/// A macro defining all tiles.
-/// # Example
-/// ```norun
-/// add_defs!(
-/// // ..
-/// // Name, unique ID, description, parameters;
-/// NEW_TILE, 10, "this is a new tile", /* for parameters, look at `TileDef` */;
-/// )
-/// ```
-macro_rules! add_defs {
-    ($($name:ident, $key: literal, $id:literal, $doc:literal, $($prop:ident: $value:expr),*);*;) => {
-        /// Creates a atlas from the parameter `atlas_texture`.
-        /// # Parameters
-        /// - `atlas_texture`: the atlas texture
-        /// # Returns
-        /// The atlas texture
-        #[must_use]
-        pub fn load_atlas(atlas_texture: Arc<Texture>, transparency: Arc<Texture>) -> Atlas {
-            let defs = HashMap::from([
-                $(($key, TileDef { atlas_index: $id, name: stringify!($name), $($prop: $value,)* ..Default::default() }),)*
-            ]);
-
-            Atlas::new(atlas_texture, transparency, defs)
-        }
-
-        /// Has every type of tile.
-        pub mod types {
-        $(
-            #[doc = $doc]
-            pub const $name: super::TileID = $key;
-        )*
-        }
-    };
+bacteria_derive::add_defs! {
+    NONE {
+        doc: "nothing",
+        is_collidable: false
+    },
+    METAL_WALL {
+        doc: "a metal wall",
+        is_collidable: true,
+        is_transparent: false,
+        connective: Some(0)
+    },
+    METAL_FLOOR {
+        doc: "a metal floor",
+        is_collidable: false,
+        tile_sound: Silent,
+    },
+    GLASS {
+        doc: "a glass wall",
+        is_collidable: true,
+        is_transparent: true,
+        connective: Some(0)
+    },
+    CARPET {
+        doc: "white carpet",
+        is_collidable: false,
+        tile_sound: Carpet
+    },
+    DIAMOND_PLATE {
+        doc: "diamond plate",
+        is_collidable: false,
+        tile_sound: Metal
+    },
+    FLOOR_VENT {
+        doc: "vent on the floor",
+        is_collidable: false,
+        tile_sound: MetalHollow
+    },
+    METAL_PATH {
+        doc: "connective metal floor",
+        is_collidable: false,
+        tile_sound: Metal,
+        connective: Some(1),
+    }
 }
-
-add_defs!(
-    NONE, 0, 0, "nothing", is_collidable: false;
-    METAL_WALL, 1, 1, "a metal wall", is_collidable: true, is_transparent: false, connective: Some(0);
-    METAL_FLOOR, 2, 17, "a metal floor", is_collidable: false, tile_sound: StepSound::Metal;
-    GLASS, 3, 18, "a glass wall", is_collidable: true, is_transparent: true;
-    CARPET, 4, 19, "white carpet", is_collidable: false, tile_sound: StepSound::Carpet;
-    DIAMOND_PLATE, 5, 20, "diamond plate", is_collidable: false, tile_sound: StepSound::Metal;
-    FLOOR_VENT, 6, 21, "vent on the floor", is_collidable: false, tile_sound: StepSound::MetalHollow;
-);

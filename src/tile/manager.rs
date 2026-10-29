@@ -83,6 +83,36 @@ impl Connective {
     }
 }
 
+impl Connective {
+    /// Does `self` faces upwards.
+    #[must_use]
+    #[inline]
+    pub const fn top(self) -> bool {
+        self.as_u16() & 1 == 1
+    }
+
+    /// Does `self` faces rightwards.
+    #[must_use]
+    #[inline]
+    pub const fn right(self) -> bool {
+        self.as_u16() & 2 == 2
+    }
+
+    /// Does `self` faces downwards.
+    #[must_use]
+    #[inline]
+    pub const fn bottom(self) -> bool {
+        self.as_u16() & 4 == 4
+    }
+
+    /// Does `self` faces leftwards.
+    #[must_use]
+    #[inline]
+    pub const fn left(self) -> bool {
+        self.as_u16() & 8 == 8
+    }
+}
+
 /// Handles the placement and rendering of [`TileMesh`].
 pub struct TileManager {
     tiles: HashMap<IVec2, TileMesh>,
@@ -264,7 +294,7 @@ impl TileManager {
     pub fn get_atlas_index_for_tile(&self, global_coord: IVec2) -> u16 {
         self.get_tile_def_at_global(global_coord).map_or(0, |def| {
             let connective = self.get_connective(def, global_coord);
-            def.get_index_from_collective(connective)
+            def.get_index_from_connective(connective)
         })
     }
 }
