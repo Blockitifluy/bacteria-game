@@ -124,7 +124,7 @@ impl Director {
             texture,
         };
 
-        Sprite::new(light.position, 0.0, Vec2::one() * 0.15, 1, sprite_texture)
+        Sprite::new(light.position(), 0.0, Vec2::one() * 0.15, 1, sprite_texture)
     }
 
     fn light_field_end(&self, state: &mut GameState) {
@@ -155,12 +155,21 @@ impl Director {
             return;
         };
 
-        match field {
-            LightField::Red => light.color.set_red(field_num),
-            LightField::Green => light.color.set_green(field_num),
-            LightField::Blue => light.color.set_blue(field_num),
-            LightField::Range => light.radius = field_num,
-            LightField::Intensity => light.intensity = field_num,
+        match &mut *light {
+            Light::Spot(spot) => match field {
+                LightField::Red => spot.color.set_red(field_num),
+                LightField::Green => spot.color.set_green(field_num),
+                LightField::Blue => spot.color.set_blue(field_num),
+                LightField::Range => spot.radius = field_num,
+                LightField::Intensity => spot.intensity = field_num,
+            },
+            Light::Point(point) => match field {
+                LightField::Red => point.color.set_red(field_num),
+                LightField::Green => point.color.set_green(field_num),
+                LightField::Blue => point.color.set_blue(field_num),
+                LightField::Range => point.radius = field_num,
+                LightField::Intensity => point.intensity = field_num,
+            },
         }
     }
 
@@ -180,10 +189,11 @@ impl Director {
             .input
             .mouse_pos_to_world(state.camera.projection(), state.camera.view());
 
-        let light = Light {
+        let light = PointLight {
             position: pos,
             ..Default::default()
-        };
+        }
+        .into();
 
         let light_texture = get_texture("light");
 
@@ -193,11 +203,17 @@ impl Director {
     }
 
     fn show_light_editing(gui: &mut GUI, light: &Light) {
-        gui.enable_ui(&UIHandle::LightRed, Some(light.color.red().to_string()));
-        gui.enable_ui(&UIHandle::LightGreen, Some(light.color.green().to_string()));
-        gui.enable_ui(&UIHandle::LightBlue, Some(light.color.blue().to_string()));
-        gui.enable_ui(&UIHandle::LightRange, Some(light.radius.to_string()));
-        gui.enable_ui(&UIHandle::LightIntensity, Some(light.intensity.to_string()));
+        gui.enable_ui(&UIHandle::LightRed, Some(light.color().red().to_string()));
+        gui.enable_ui(
+            &UIHandle::LightGreen,
+            Some(light.color().green().to_string()),
+        );
+        gui.enable_ui(&UIHandle::LightBlue, Some(light.color().blue().to_string()));
+        gui.enable_ui(&UIHandle::LightRange, Some(light.radius().to_string()));
+        gui.enable_ui(
+            &UIHandle::LightIntensity,
+            Some(light.intensity().to_string()),
+        );
     }
 
     fn modify_light(&mut self, context: &GameContext, state: &mut GameState) {

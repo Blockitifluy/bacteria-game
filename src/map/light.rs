@@ -8,13 +8,174 @@ use std::{
 };
 
 use prisma::Rgb;
+use serde::{Deserialize, Serialize};
 use ultraviolet::Vec2;
 
 use crate::{graphics::prelude::*, map::prelude::*};
 
-/// A light in the [`super::Map`].
+pub trait LightTrait: Positional {
+    fn load_to_uniform(&self, shader: &Shader, uniform_base: &str);
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename = "#content", rename_all = "kebab-case")]
+pub enum Light {
+    Spot(SpotLight),
+    Point(PointLight),
+}
+
+impl Light {
+    #[must_use]
+    pub fn point(self) -> Option<PointLight> {
+        match self {
+            Self::Point(point) => Some(point),
+            Self::Spot(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn spot(self) -> Option<SpotLight> {
+        match self {
+            Self::Spot(spot) => Some(spot),
+            Self::Point(_) => None,
+        }
+    }
+
+    pub fn color(self) -> Rgb<f32> {
+        match self {
+            Self::Spot(spot) => spot.color,
+            Self::Point(point) => point.color,
+        }
+    }
+
+    pub fn radius(self) -> f32 {
+        match self {
+            Self::Spot(spot) => spot.radius,
+            Self::Point(point) => point.radius,
+        }
+    }
+
+    pub fn intensity(self) -> f32 {
+        match self {
+            Self::Spot(spot) => spot.intensity,
+            Self::Point(point) => point.intensity,
+        }
+    }
+}
+
+impl LightTrait for Light {
+    fn load_to_uniform(&self, shader: &Shader, uniform_base: &str) {
+        match self {
+            Self::Spot(spot) => spot.load_to_uniform(shader, &uniform_base),
+            Self::Point(point) => point.load_to_uniform(shader, &uniform_base),
+        }
+    }
+}
+
+impl Positional for Light {
+    fn position(&self) -> Vec2 {
+        match self {
+            Self::Spot(spot) => spot.position(),
+            Self::Point(point) => point.position(),
+        }
+    }
+
+    fn set_position(&mut self, pos: Vec2) {
+        match self {
+            Self::Spot(spot) => spot.set_position(pos),
+            Self::Point(point) => point.set_position(pos),
+        }
+    }
+}
+
+impl From<SpotLight> for Light {
+    fn from(value: SpotLight) -> Self {
+        Self::Spot(value)
+    }
+}
+
+impl From<PointLight> for Light {
+    fn from(value: PointLight) -> Self {
+        Self::Point(value)
+    }
+}
+
+macro_rules! load_prop_to_uniform {
+    ($shader:expr, $base:expr, $name:expr, $($pname:literal: $value:expr),+) => {
+        $(
+        let _ = write!(&mut $name, "{}.{}\0", $base, $pname);
+        $shader.set_uniform(
+            CStr::from_bytes_with_nul_unchecked($name.as_bytes()),
+            &$value
+        );
+        $name.clear();
+        )+
+    };
+}
+
 #[derive(Debug, PartialEq, Clone, Copy)]
-pub struct Light {
+pub struct SpotLight {
+    pub position: Vec2,
+    pub color: Rgb<f32>,
+    pub radius: f32,
+    pub intensity: f32,
+    pub angle: f32,
+    pub spread: f32,
+}
+
+impl LightTrait for SpotLight {
+    fn load_to_uniform(&self, shader: &Shader, uniform_base: &str) {
+        let mut uniform_name = String::new();
+
+        unsafe {
+            load_prop_to_uniform!(shader, uniform_base, uniform_name,
+                "position": self.position,
+                "color": self.color,
+                "radius": self.radius,
+                "intensity": self.intensity,
+                "angle": self.angle,
+                "spread": self.spread
+            );
+        }
+    }
+}
+
+impl Positional for SpotLight {
+    fn position(&self) -> Vec2 {
+        self.position
+    }
+
+    fn set_position(&mut self, pos: Vec2) {
+        self.position = pos;
+    }
+}
+
+impl Directional for SpotLight {
+    fn rotation(&self) -> f32 {
+        self.angle
+    }
+
+    fn set_rotation(&mut self, rot: f32) {
+        self.angle = rot;
+    }
+}
+
+impl Default for SpotLight {
+    fn default() -> Self {
+        Self {
+            position: Vec2::zero(),
+            color: Rgb::new(1.0, 1.0, 1.0),
+            radius: 1.0,
+            intensity: 0.5,
+            angle: 0.0,
+            spread: std::f32::consts::FRAC_PI_2, // 90 degrees
+        }
+    }
+}
+
+/// A pointlight in the [`super::Map`].
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub struct PointLight {
     /// The global position of the light
     pub position: Vec2,
     /// The light color
@@ -25,7 +186,7 @@ pub struct Light {
     pub intensity: f32,
 }
 
-impl Light {
+impl PointLight {
     /// Creates a new [`Light`].
     /// # Parameters
     /// - `position`: light position,
@@ -49,36 +210,20 @@ impl Light {
     /// Uses unsafe [`CStr`] operations such as [`CStr::from_bytes_with_nul_unchecked`], however
     /// safety won't vary between calls.
     pub fn load_to_uniform(&self, shader: &Shader, uniform_base: &str) {
-        let mut uniform_name = format!("{uniform_base}.position\0");
+        let mut uniform_name = String::new();
 
         unsafe {
-            shader.set_uniform(
-                CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
-                &self.position,
-            );
-            uniform_name.clear();
-            let _ = write!(&mut uniform_name, "{uniform_base}.color\0");
-            shader.set_uniform(
-                CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
-                &self.color,
-            );
-            uniform_name.clear();
-            let _ = write!(&mut uniform_name, "{uniform_base}.radius\0");
-            shader.set_uniform(
-                CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
-                &self.radius,
-            );
-            uniform_name.clear();
-            let _ = write!(&mut uniform_name, "{uniform_base}.intensity\0");
-            shader.set_uniform(
-                CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
-                &self.intensity,
+            load_prop_to_uniform!(shader, uniform_base, uniform_name,
+                "position": self.position,
+                "color": self.color,
+                "radius": self.radius,
+                "intensity": self.intensity
             );
         }
     }
 }
 
-impl Default for Light {
+impl Default for PointLight {
     fn default() -> Self {
         Self {
             position: Vec2::zero(),
@@ -89,7 +234,7 @@ impl Default for Light {
     }
 }
 
-impl Positional for Light {
+impl Positional for PointLight {
     fn position(&self) -> Vec2 {
         self.position
     }
@@ -208,37 +353,19 @@ impl Lights {
     /// Uses unsafe [`CStr`] operations such as [`CStr::from_bytes_with_nul_unchecked`], however
     /// safety won't vary between calls.
     pub fn load_lights_to_uniform(&self) {
-        let mut uniform_name = String::with_capacity(32);
+        let points = self.iter().copied().filter_map(Light::point);
+        let spots = self.iter().copied().filter_map(Light::spot);
 
         let shader = lighting_shader();
         shader.use_prog();
-        for (i, light) in self.0.iter().enumerate().take(Self::MAX_LIGHTS) {
-            let _ = write!(&mut uniform_name, "lights[{i}].position\0");
-            unsafe {
-                shader.set_uniform(
-                    CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
-                    &light.position,
-                );
-                uniform_name.clear();
-                let _ = write!(&mut uniform_name, "lights[{i}].color\0");
-                shader.set_uniform(
-                    CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
-                    &light.color,
-                );
-                uniform_name.clear();
-                let _ = write!(&mut uniform_name, "lights[{i}].radius\0");
-                shader.set_uniform(
-                    CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
-                    &light.radius,
-                );
-                uniform_name.clear();
-                let _ = write!(&mut uniform_name, "lights[{i}].intensity\0");
-                shader.set_uniform(
-                    CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
-                    &light.intensity,
-                );
-                uniform_name.clear();
-            }
+        for (i, light) in points.enumerate().take(Self::MAX_LIGHTS) {
+            let base = format!("point_lights[{i}]");
+            light.load_to_uniform(shader, &base);
+        }
+
+        for (i, light) in spots.enumerate().take(Self::MAX_LIGHTS) {
+            let base = format!("spot_lights[{i}]");
+            light.load_to_uniform(shader, &base);
         }
 
         Self::set_active_lights(shader, self.0.len());
@@ -258,35 +385,11 @@ impl Lights {
             return Err(MapError::LightOutRange(index));
         }
 
-        let mut uniform_name = String::with_capacity(32);
         let shader = lighting_shader();
-        let _ = write!(&mut uniform_name, "lights[{index}].position\0");
+        let base = format!("lights[{index}]");
         shader.use_prog();
-        unsafe {
-            shader.set_uniform(
-                CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
-                &light.position,
-            );
-            uniform_name.clear();
-            let _ = write!(&mut uniform_name, "lights[{index}].color\0");
-            shader.set_uniform(
-                CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
-                &light.color,
-            );
-            uniform_name.clear();
-            let _ = write!(&mut uniform_name, "lights[{index}].radius\0");
-            shader.set_uniform(
-                CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
-                &light.radius,
-            );
-            uniform_name.clear();
-            let _ = write!(&mut uniform_name, "lights[{index}].intensity\0");
-            shader.set_uniform(
-                CStr::from_bytes_with_nul_unchecked(uniform_name.as_bytes()),
-                &light.intensity,
-            );
-            uniform_name.clear();
-        }
+
+        light.load_to_uniform(shader, &base);
 
         Ok(())
     }

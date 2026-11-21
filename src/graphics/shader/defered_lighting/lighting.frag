@@ -30,7 +30,7 @@ layout(std140) uniform Camera {
 };
 
 uniform Ambient ambient;
-uniform Light lights[NUM_LIGHTS];
+uniform Light point_lights[NUM_LIGHTS];
 uniform int active_lights;
 
 vec2 world_to_coord(vec2 world) {
@@ -95,7 +95,7 @@ vec3 get_light_color(Light light, vec2 at) {
 vec3 light_influence(vec2 position) {
   vec3 final_light = ambient.light;
   for (int i = 0; i < active_lights; i++) {
-    Light light = lights[i];
+    Light light = point_lights[i];
 
     final_light += get_light_color(light, position.xy);
   }

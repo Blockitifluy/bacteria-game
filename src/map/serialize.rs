@@ -10,9 +10,8 @@ use ultraviolet::{IVec2, Vec2};
 
 use crate::{
     controller::{bacteria::BacteriaController, player::PlayerController, prelude::*},
-    graphics::{Directional, texture::get_texture},
+    graphics::Directional,
     item::dropped::DroppedItem,
-    load_atlas,
     map::{Controllers, prelude::*, prop::Props},
     tile::prelude::*,
 };
@@ -20,7 +19,7 @@ use crate::{
 // Map
 
 macro_rules! obj_collection {
-    ($n:ident, $i:ty, $collection_name:literal, $field_name:literal, $field:ident) => {
+    ($n:ident, $i:ty, $collection_name:literal, $field_name:literal) => {
         impl Serialize for $n {
             fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
                 let mut state = serializer.serialize_struct($collection_name, self.len())?;
@@ -47,9 +46,9 @@ macro_rules! obj_collection {
                         mut map: A,
                     ) -> Result<Self::Value, A::Error> {
                         #[derive(Deserialize)]
-                        #[serde(field_identifier, rename_all = "kebab-case")]
                         enum Field {
-                            $field,
+                            #[serde(rename = $field_name)]
+                            F,
                         }
 
                         let mut objs: Option<Vec<$i>> = None;
@@ -71,8 +70,8 @@ macro_rules! obj_collection {
     };
 }
 
-obj_collection!(Lights, Light, "lights", "light", Light);
-obj_collection!(Props, Prop, "props", "prop", Prop);
+obj_collection!(Lights, Light, "lights", "#content");
+obj_collection!(Props, Prop, "props", "prop");
 
 impl Serialize for GameMap {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -107,7 +106,6 @@ impl<'de> Deserialize<'de> for GameMap {
         }
 
         struct MapVisitor;
-
         impl<'de> Visitor<'de> for MapVisitor {
             type Value = GameMap;
 
@@ -235,12 +233,7 @@ impl<'de> Deserialize<'de> for TileManager {
 
                 let entries = entries.unwrap_or_default();
 
-                let atlas = std::sync::Arc::new(load_atlas(
-                    get_texture("ship_atlas"),
-                    get_texture("ship_atlas_transparency"),
-                ));
-
-                let mut tile_manager = TileManager::new(atlas);
+                let mut tile_manager = TileManager::new();
 
                 for entry in entries {
                     let mut pos_iter = entry.pos.split_whitespace();
@@ -442,12 +435,139 @@ impl<'de> Deserialize<'de> for Prop {
 
 // Light
 
-impl Serialize for Light {
+impl Serialize for SpotLight {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
     {
-        let mut state = serializer.serialize_struct("light", 4)?;
+        let mut state = serializer.serialize_struct("spot", 6)?;
+
+        let mut form = format!("{} {}", self.position.x, self.position.y);
+        state.serialize_field("pos", &form)?;
+
+        form.clear();
+        let _ = write!(
+            &mut form,
+            "{} {} {}",
+            self.color.red(),
+            self.color.green(),
+            self.color.blue()
+        );
+
+        state.serialize_field("color", &form)?;
+        state.serialize_field("radius", &self.radius)?;
+        state.serialize_field("intensity", &self.intensity)?;
+        state.serialize_field("angle", &self.angle.to_degrees())?;
+        state.serialize_field("spread", &self.spread.to_degrees())?;
+        state.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for SpotLight {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct V;
+        impl<'de> Visitor<'de> for V {
+            type Value = SpotLight;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("struct spot")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                use serde::de::Error;
+                let mut pos: Option<String> = None;
+                let mut color: Option<String> = None;
+                let mut radius = None;
+                let mut intensity = None;
+                let mut angle = None;
+                let mut spread = None;
+
+                #[derive(Deserialize)]
+                #[serde(field_identifier, rename_all = "kebab-case")]
+                enum Field {
+                    Pos,
+                    Color,
+                    Radius,
+                    Intensity,
+                    Angle,
+                    Spread,
+                }
+
+                while let Some(field) = map.next_key()? {
+                    match field {
+                        Field::Pos => pos = Some(map.next_value()?),
+                        Field::Color => color = Some(map.next_value()?),
+                        Field::Radius => radius = Some(map.next_value()?),
+                        Field::Intensity => intensity = Some(map.next_value()?),
+                        Field::Angle => angle = Some(map.next_value()?),
+                        Field::Spread => spread = Some(map.next_value()?),
+                    }
+                }
+
+                let pos_iter = pos.ok_or_else(|| Error::missing_field("pos"))?;
+                let mut pos_iter = pos_iter.split_whitespace();
+                let x: f32 = pos_iter
+                    .next()
+                    .ok_or_else(|| Error::missing_field("pos.x"))?
+                    .parse()
+                    .map_err(Error::custom)?;
+                let y: f32 = pos_iter
+                    .next()
+                    .ok_or_else(|| Error::missing_field("pos.y"))?
+                    .parse()
+                    .map_err(Error::custom)?;
+
+                let color_iter = color.ok_or_else(|| Error::missing_field("color"))?;
+                let mut color_iter = color_iter.split_whitespace();
+                let r: f32 = color_iter
+                    .next()
+                    .ok_or_else(|| Error::missing_field("color.r"))?
+                    .parse()
+                    .map_err(Error::custom)?;
+                let g: f32 = color_iter
+                    .next()
+                    .ok_or_else(|| Error::missing_field("color.g"))?
+                    .parse()
+                    .map_err(Error::custom)?;
+                let b: f32 = color_iter
+                    .next()
+                    .ok_or_else(|| Error::missing_field("color.b"))?
+                    .parse()
+                    .map_err(Error::custom)?;
+
+                let radius = radius.ok_or_else(|| Error::missing_field("b"))?;
+                let intensity = intensity.ok_or_else(|| Error::missing_field("b"))?;
+                let angle: f32 = angle.ok_or_else(|| Error::missing_field("angle"))?;
+                let spread: f32 = spread.ok_or_else(|| Error::missing_field("spread"))?;
+
+                Ok(SpotLight {
+                    position: Vec2::new(x, y),
+                    color: Rgb::new(r, g, b),
+                    radius,
+                    intensity,
+                    angle: angle.to_radians(),
+                    spread: angle.to_radians(),
+                })
+            }
+        }
+
+        const FIELDS: &[&str] = &["pos", "color", "radius", "intensity", "angle", "spread"];
+        deserializer.deserialize_struct("spot", FIELDS, V)
+    }
+}
+
+impl Serialize for PointLight {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let mut state = serializer.serialize_struct("point", 4)?;
 
         let mut form = format!("{} {}", self.position.x, self.position.y);
         state.serialize_field("pos", &form)?;
@@ -469,56 +589,90 @@ impl Serialize for Light {
     }
 }
 
-#[derive(Deserialize)]
-struct LightHelper {
-    pos: String,
-    color: String,
-    radius: f32,
-    intensity: f32,
-}
-
-impl<'de> Deserialize<'de> for Light {
+impl<'de> Deserialize<'de> for PointLight {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
-        use serde::de::Error;
-        let helper = LightHelper::deserialize(deserializer)?;
+        struct V;
+        impl<'de> Visitor<'de> for V {
+            type Value = PointLight;
 
-        let mut pos_iter = helper.pos.split_whitespace();
-        let x: f32 = pos_iter
-            .next()
-            .ok_or_else(|| Error::missing_field("position x"))?
-            .parse()
-            .map_err(Error::custom)?;
-        let y: f32 = pos_iter
-            .next()
-            .ok_or_else(|| Error::missing_field("position y"))?
-            .parse()
-            .map_err(Error::custom)?;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("struct point")
+            }
 
-        let mut color_iter = helper.color.split_whitespace();
-        let red: f32 = color_iter
-            .next()
-            .ok_or_else(|| Error::missing_field("color red"))?
-            .parse()
-            .map_err(Error::custom)?;
-        let green: f32 = color_iter
-            .next()
-            .ok_or_else(|| Error::missing_field("color green"))?
-            .parse()
-            .map_err(Error::custom)?;
-        let blue: f32 = color_iter
-            .next()
-            .ok_or_else(|| Error::missing_field("color blue"))?
-            .parse()
-            .map_err(Error::custom)?;
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                use serde::de::Error;
+                let mut pos: Option<String> = None;
+                let mut color: Option<String> = None;
+                let mut radius = None;
+                let mut intensity = None;
 
-        Ok(Self {
-            position: Vec2::new(x, y),
-            color: Rgb::new(red, green, blue),
-            radius: helper.radius,
-            intensity: helper.intensity,
-        })
+                #[derive(Deserialize)]
+                #[serde(field_identifier, rename_all = "kebab-case")]
+                enum Field {
+                    Pos,
+                    Color,
+                    Radius,
+                    Intensity,
+                }
+
+                while let Some(field) = map.next_key()? {
+                    match field {
+                        Field::Pos => pos = Some(map.next_value()?),
+                        Field::Color => color = Some(map.next_value()?),
+                        Field::Radius => radius = Some(map.next_value()?),
+                        Field::Intensity => intensity = Some(map.next_value()?),
+                    }
+                }
+
+                let pos_iter = pos.ok_or_else(|| Error::missing_field("pos"))?;
+                let mut pos_iter = pos_iter.split_whitespace();
+                let x: f32 = pos_iter
+                    .next()
+                    .ok_or_else(|| Error::missing_field("pos.x"))?
+                    .parse()
+                    .map_err(Error::custom)?;
+                let y: f32 = pos_iter
+                    .next()
+                    .ok_or_else(|| Error::missing_field("pos.y"))?
+                    .parse()
+                    .map_err(Error::custom)?;
+
+                let color_iter = color.ok_or_else(|| Error::missing_field("color"))?;
+                let mut color_iter = color_iter.split_whitespace();
+                let r: f32 = color_iter
+                    .next()
+                    .ok_or_else(|| Error::missing_field("color.r"))?
+                    .parse()
+                    .map_err(Error::custom)?;
+                let g: f32 = color_iter
+                    .next()
+                    .ok_or_else(|| Error::missing_field("color.g"))?
+                    .parse()
+                    .map_err(Error::custom)?;
+                let b: f32 = color_iter
+                    .next()
+                    .ok_or_else(|| Error::missing_field("color.b"))?
+                    .parse()
+                    .map_err(Error::custom)?;
+                let radius = radius.ok_or_else(|| Error::missing_field("radius"))?;
+                let intensity = intensity.ok_or_else(|| Error::missing_field("intensity"))?;
+
+                Ok(PointLight::new(
+                    Vec2::new(x, y),
+                    Rgb::new(r, g, b),
+                    radius,
+                    intensity,
+                ))
+            }
+        }
+
+        const FIELDS: &[&str] = &["pos", "color", "radius", "intensity"];
+        deserializer.deserialize_struct("point", FIELDS, V)
     }
 }

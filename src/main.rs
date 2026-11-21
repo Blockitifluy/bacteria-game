@@ -13,7 +13,6 @@ use std::{
     fs,
     io::{Cursor, Write as IOWrite},
     ptr,
-    sync::Arc,
 };
 
 use clap::Parser;
@@ -28,7 +27,7 @@ use crate::{
     init::init_glfw,
     input::InputManager,
     map::editor::director::Director,
-    tile::def::load_atlas,
+    tile::atlas::Atlas,
     ui::prelude::*,
 };
 use bacteria_derive::load_sounds_macro;
@@ -58,14 +57,7 @@ fn get_map_from_mode(
             let file = fs::File::open(path)?;
             serde_xml_rs::from_reader(&file).map_err(Into::into)
         }
-        (_, GameMode::Editor) => {
-            let atlas = Arc::new(load_atlas(
-                get_texture("ship_atlas"),
-                get_texture("ship_atlas_transparency"),
-            ));
-
-            map::Map::new_editor_map(atlas).map_err(Into::into)
-        }
+        (_, GameMode::Editor) => map::Map::new_editor_map().map_err(Into::into),
         (_, GameMode::Main) => {
             serde_xml_rs::from_str(include_str!("resources/map.xml")).map_err(Into::into)
         }
@@ -151,6 +143,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let gamemode = GameMode::mode_from_args(&args);
 
     let mut last_time = glfw.get_time();
+
+    Atlas::init();
+
     let (mut game_context, mut game_state) = context_and_state(gamemode, args.map.as_deref())?;
 
     if gamemode == GameMode::Editor {

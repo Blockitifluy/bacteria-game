@@ -1,5 +1,5 @@
 //! Map handling
-use std::{error::Error, fmt::Display, sync::Arc};
+use std::{error::Error, fmt::Display};
 
 use prisma::Rgb;
 use ultraviolet::{IVec2, Vec2};
@@ -23,7 +23,7 @@ pub mod serialize;
 pub mod prelude {
     pub use super::{
         Map as GameMap, MapError,
-        light::{Light, Lights},
+        light::{Light, Lights, PointLight, SpotLight},
         prop::Prop,
     };
 }
@@ -52,15 +52,20 @@ impl self::Map {
     /// - [`TileError`]
     /// # Returns
     /// `self`
-    pub fn new_editor_map(atlas: Arc<Atlas>) -> Result<Self, TileError> {
-        let mut tile_manager = TileManager::new(atlas);
+    pub fn new_editor_map() -> Result<Self, TileError> {
+        let mut tile_manager = TileManager::new();
         tile_manager.create_mesh(
             IVec2::zero(),
             vec![crate::tile::def::types::METAL_FLOOR; TILEMESH_AREA as usize],
         )?;
 
-        let lights: Lights =
-            vec![Light::new(Vec2::zero(), Rgb::new(1.0, 1.0, 1.0), 2.0, 2.0)].into();
+        let lights: Lights = vec![Light::Point(PointLight::new(
+            Vec2::zero(),
+            Rgb::new(1.0, 1.0, 1.0),
+            2.0,
+            2.0,
+        ))]
+        .into();
 
         Ok(Self {
             tile_manager,
@@ -72,14 +77,12 @@ impl self::Map {
     }
 
     /// Creates an empty map with no lights or map.
-    /// # Parameters
-    /// - `atlas`: tile atlas
     /// # Returns
     /// `self`
     #[must_use]
-    pub fn new_empty(atlas: Arc<Atlas>) -> Self {
+    pub fn new_empty() -> Self {
         Self {
-            tile_manager: TileManager::new(atlas),
+            tile_manager: TileManager::new(),
             lights: Lights::default(),
             controllers: Controllers::default(),
             props: Props::default(),

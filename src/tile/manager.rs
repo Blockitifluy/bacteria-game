@@ -3,7 +3,6 @@ use std::{
     collections::{HashMap, hash_map::Entry},
     ptr,
     slice::from_raw_parts_mut,
-    sync::Arc,
 };
 
 use smallvec::SmallVec;
@@ -116,23 +115,18 @@ impl Connective {
 /// Handles the placement and rendering of [`TileMesh`].
 pub struct TileManager {
     tiles: HashMap<IVec2, TileMesh>,
-    atlas: Arc<Atlas>,
-
     tile_mesh: Mesh,
 }
 
 // Constructor
 impl TileManager {
     /// Creates a new [`TileManager`].
-    /// # Parameters
-    /// - `atlas`: atlas texture
     /// # Returns
     /// `self`
     #[must_use]
-    pub fn new(atlas: Arc<Atlas>) -> Self {
+    pub fn new() -> Self {
         Self {
             tiles: HashMap::new(),
-            atlas,
             tile_mesh: Mesh::create_quad(Vec2::one() * TILEMESH_SCALE),
         }
     }
@@ -208,7 +202,7 @@ impl TileManager {
             return Err(TileError::TileMeshOverwrite { at });
         };
 
-        let mesh = TileMesh::new(self.atlas.clone(), at, tile_data)?;
+        let mesh = TileMesh::new(at, tile_data)?;
 
         let insert = ptr::from_mut(e.insert(mesh));
 
@@ -511,18 +505,26 @@ impl TileManager {
     }
 }
 
+impl Default for TileManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Drawable for TileManager {
     fn draw(&self, (): ()) {
         let tilemap_shader = tilemap_shader();
         tilemap_shader.use_prog();
 
+        let atlas = Atlas::get();
+
         unsafe {
             // Atlas Texture
             gl::ActiveTexture(gl::TEXTURE0);
-            gl::BindTexture(gl::TEXTURE_2D, self.atlas.texture.0);
+            gl::BindTexture(gl::TEXTURE_2D, atlas.texture.0);
             // Transparency Texture
             gl::ActiveTexture(gl::TEXTURE1);
-            gl::BindTexture(gl::TEXTURE_2D, self.atlas.transparency_texture.0);
+            gl::BindTexture(gl::TEXTURE_2D, atlas.transparency_texture.0);
 
             gl::BindVertexArray(self.tile_mesh.vao);
             for tile in self.tiles.values() {

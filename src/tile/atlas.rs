@@ -2,13 +2,13 @@
 //!
 //! This improves performance by not loading a texture for every tile, so only one texture is
 //! binded to the tile mesh shader.
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use ultraviolet::IVec2;
 
 use crate::{
-    graphics::Texture,
-    tile::def::{DefMap, TileDef},
+    graphics::{Texture, texture::get_texture},
+    tile::def::{DefMap, TileDef, load_atlas},
 };
 
 /// The integer type used for storing tile's IDs.
@@ -33,6 +33,39 @@ pub struct Atlas {
     pub transparency_texture: Arc<Texture>,
     /// The definitions to all tiles.
     pub defs: DefMap,
+}
+
+impl Atlas {
+    #[must_use]
+    fn get_lock() -> &'static OnceLock<Self> {
+        static ATLAS: OnceLock<Atlas> = OnceLock::new();
+
+        &ATLAS
+    }
+
+    /// Gets the current atlas.
+    /// # Panics
+    /// Panics when atlas isn't initalizated
+    #[must_use]
+    pub fn get() -> &'static Self {
+        Self::get_none().expect("atlas not initalisated")
+    }
+
+    /// Gets the current atlas.
+    #[must_use]
+    pub fn get_none() -> Option<&'static Self> {
+        Self::get_lock().get()
+    }
+
+    /// Initalizates the atlas.
+    pub fn init() {
+        let atlas = load_atlas(
+            get_texture("ship_atlas"),
+            get_texture("ship_atlas_transparency"),
+        );
+
+        let _ = Self::get_lock().set(atlas);
+    }
 }
 
 impl Atlas {

@@ -1,6 +1,4 @@
 //! The tilemesh. Used to render tiles.
-use std::sync::Arc;
-
 use ultraviolet::{IVec2, Vec2};
 
 use crate::{physics::Hitbox, tile::prelude::*};
@@ -20,8 +18,6 @@ pub struct Tile<'a> {
 
 /// A mesh rendering tiles from an [`TileMesh::atlas`] texture.
 pub struct TileMesh {
-    /// The atlas for the tiles
-    pub atlas: Arc<Atlas>,
     /// The grid position of the [`TileMesh`].
     pub position: IVec2,
     pub(super) tile_texture: u32,
@@ -45,17 +41,12 @@ impl TileMesh {
     /// # Errors
     /// - [`TileMeshError::InvalidSize`]: when `tile_data`'s length is not equal to
     ///   [`TILEMESH_AREA`].
-    pub fn new(
-        atlas: Arc<Atlas>,
-        position: IVec2,
-        tile_data: Vec<TileID>,
-    ) -> Result<Self, TileError> {
+    pub fn new(position: IVec2, tile_data: Vec<TileID>) -> Result<Self, TileError> {
         if tile_data.len() != TILEMESH_AREA as usize {
             return Err(TileError::InvalidSize);
         }
 
         let mut mesh = Self {
-            atlas,
             position,
             tile_texture: 0,
             tile_buffer: 0,
@@ -118,7 +109,7 @@ impl TileMesh {
             .iter()
             .copied()
             .map(|t| {
-                self.atlas
+                Atlas::get()
                     .get_def_from_id(t)
                     .is_some_and(|x| x.is_collidable)
             })
@@ -214,7 +205,7 @@ impl TileMesh {
     /// The [`TileDef`] at `coord`, returns [`None`] when the tile or coordinate is invalid.
     pub fn get_def<C: TileCoordinate>(&self, coord: C) -> Option<&TileDef> {
         let id = self.get_tile_data()[coord.to_index_checked()?];
-        self.atlas.get_def_from_id(id)
+        Atlas::get().get_def_from_id(id)
     }
 
     /// Gets the world position of the mesh.
