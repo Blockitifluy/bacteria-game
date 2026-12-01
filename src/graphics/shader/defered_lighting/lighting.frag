@@ -1,5 +1,4 @@
-#version 400 core
-#define NUM_LIGHTS 32
+#version 430 core
 
 out vec4 FragColor;
 
@@ -16,11 +15,20 @@ struct Ambient {
   vec3 light;
 };
 
-struct Light {
+struct PointLight {
   vec2 position;
   vec3 color;
   float radius;
   float intensity;
+};
+
+struct SpotLight {
+  vec2 position;
+  vec3 color;
+  float radius;
+  float intensity;
+  float angle;
+  float spread;
 };
 
 layout(std140) uniform Camera {
@@ -30,8 +38,16 @@ layout(std140) uniform Camera {
 };
 
 uniform Ambient ambient;
-uniform Light point_lights[NUM_LIGHTS];
-uniform int active_lights;
+
+layout(std430, binding = 1) buffer SpotLightBuffer {
+  uint spot_length;
+  SpotLight spot_data[];
+};
+
+layout(std430, binding = 2) buffer PointLightBuffer {
+  uint point_length;
+  PointLight point_data[];
+};
 
 vec2 world_to_coord(vec2 world) {
   vec4 clip_pos = proj * view * vec4(world, 0.0, 1.0);
@@ -75,7 +91,7 @@ float get_transparency_factor(vec2 from, vec2 to) {
   return transparency;
 }
 
-vec3 get_light_color(Light light, vec2 at) {
+vec3 get_light_color(PointLight light, vec2 at) {
   float distance = distance(light.position, at);
   if (distance > light.radius) {
     return vec3(0.0);
@@ -92,12 +108,39 @@ vec3 get_light_color(Light light, vec2 at) {
   return light.color * ratio * t_factor;
 }
 
+PointLight spot_to_point(SpotLight spot) {
+  PointLight point = PointLight(spot.position, spot.color, spot.radius, spot.intensity);
+
+  return point;
+}
+
+vec3 get_light_color_spot(SpotLight light, vec2 at) {
+  // TODO: get angle
+  float angle = atan(at.y, at.x);
+
+  float min_a = light.angle - light.spread / 2.0;
+  float max_a = light.angle + light.spread / 2.0;
+  if (min_a > angle || angle > max_a) {
+    return vec3(0.0);
+  }
+
+  PointLight point = spot_to_point(light);
+
+  return get_light_color(point, at);
+}
+
 vec3 light_influence(vec2 position) {
   vec3 final_light = ambient.light;
-  for (int i = 0; i < active_lights; i++) {
-    Light light = point_lights[i];
+  for (int i = 0; i < point_length; i++) {
+    PointLight light = point_data[i];
 
     final_light += get_light_color(light, position.xy);
+  }
+
+  for (int i = 0; i < spot_length; i++) {
+    SpotLight light = spot_data[i];
+
+    final_light += get_light_color_spot(light, position.xy);
   }
   return final_light;
 }
@@ -132,7 +175,6 @@ vec3 fog_of_war(vec2 view_pos, vec2 position) {
 void main()
 {
   vec3 color = texture(gColor, TexCoords).rgb;
-  float transparency = texture(gTransparency, TexCoords).r;
 
   vec3 view_pos = extract_pos(view);
 

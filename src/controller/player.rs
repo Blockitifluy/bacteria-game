@@ -160,7 +160,7 @@ impl Controller for PlayerController {
             .set_view(Mat4::identity().translated(&camera_pos));
 
         let id = self.id();
-        if let Some(ref mut equipped) = self.equipped {
+        if let Some(equipped) = self.equipped.as_mut() {
             equipped.on_update(id, context, state);
         }
     }

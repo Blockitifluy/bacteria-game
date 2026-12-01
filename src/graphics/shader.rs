@@ -22,12 +22,13 @@ impl fmt::Display for ShaderError {
 impl From<*mut std::ffi::c_char> for ShaderError {
     #[allow(clippy::not_unsafe_ptr_arg_deref)]
     fn from(value: *mut std::ffi::c_char) -> Self {
-        Self(unsafe { CString::from_raw(value).to_string_lossy().to_string() })
+        Self(unsafe { CStr::from_ptr(value).to_string_lossy().to_string() })
     }
 }
 
 impl From<String> for ShaderError {
     fn from(value: String) -> Self {
+        println!("BEEP");
         Self(value)
     }
 }

@@ -552,7 +552,7 @@ impl<'de> Deserialize<'de> for SpotLight {
                     radius,
                     intensity,
                     angle: angle.to_radians(),
-                    spread: angle.to_radians(),
+                    spread: spread.to_radians(),
                 })
             }
         }

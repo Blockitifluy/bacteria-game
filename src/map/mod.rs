@@ -17,6 +17,7 @@ pub mod editor {
     pub mod ui;
 }
 pub mod light;
+pub mod light_load;
 pub mod prop;
 pub mod serialize;
 /// Prelude exports for [`crate::map`].

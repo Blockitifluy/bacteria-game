@@ -11,7 +11,9 @@ use prisma::Rgb;
 use serde::{Deserialize, Serialize};
 use ultraviolet::Vec2;
 
-use crate::{graphics::prelude::*, map::prelude::*};
+use crate::{
+    graphics::prelude::*, map::light_load::{LightUniform, MAX_LIGHTS, POINTLIGHT_SIZE, SPOTLIGHT_SIZE},
+}
 
 pub trait LightTrait: Positional {
     fn load_to_uniform(&self, shader: &Shader, uniform_base: &str);
@@ -35,6 +37,20 @@ impl Light {
 
     #[must_use]
     pub fn spot(self) -> Option<SpotLight> {
+        match self {
+            Self::Spot(spot) => Some(spot),
+            Self::Point(_) => None,
+        }
+    }
+
+    pub fn point_ref(&self) -> Option<&PointLight> {
+        match self {
+            Self::Point(point) => Some(point),
+            Self::Spot(_) => None,
+        }
+    }
+
+    pub fn spot_ref(&self) -> Option<&SpotLight> {
         match self {
             Self::Spot(spot) => Some(spot),
             Self::Point(_) => None,
@@ -102,6 +118,7 @@ impl From<PointLight> for Light {
 
 macro_rules! load_prop_to_uniform {
     ($shader:expr, $base:expr, $name:expr, $($pname:literal: $value:expr),+) => {
+        $shader.use_prog();
         $(
         let _ = write!(&mut $name, "{}.{}\0", $base, $pname);
         $shader.set_uniform(
@@ -114,6 +131,7 @@ macro_rules! load_prop_to_uniform {
 }
 
 #[derive(Debug, PartialEq, Clone, Copy)]
+#[repr(C)]
 pub struct SpotLight {
     pub position: Vec2,
     pub color: Rgb<f32>,
@@ -121,6 +139,12 @@ pub struct SpotLight {
     pub intensity: f32,
     pub angle: f32,
     pub spread: f32,
+}
+
+impl SpotLight {
+    pub fn to_gpu_data(self) -> [u8; SPOTLIGHT_SIZE] {
+        todo!()
+    }
 }
 
 impl LightTrait for SpotLight {
@@ -175,6 +199,7 @@ impl Default for SpotLight {
 
 /// A pointlight in the [`super::Map`].
 #[derive(Debug, PartialEq, Clone, Copy)]
+#[repr(C)]
 pub struct PointLight {
     /// The global position of the light
     pub position: Vec2,
@@ -221,6 +246,10 @@ impl PointLight {
             );
         }
     }
+
+    pub fn to_gpu_data(self) -> [u8; POINTLIGHT_SIZE] {
+        todo!()
+    }
 }
 
 impl Default for PointLight {
@@ -246,13 +275,13 @@ impl Positional for PointLight {
 
 /// A mutable smart borrow with [`Light`].
 pub struct LightRef<'a> {
-    light: &'a mut Light,
+    lights: &'a mut Lights,
     index: usize,
 }
 
 impl Drop for LightRef<'_> {
     fn drop(&mut self) {
-        let _ = Lights::load_light_to_uniform(self.index, self.light);
+        let _ = self.lights.load_lights_to_uniform();
     }
 }
 
@@ -260,28 +289,31 @@ impl Deref for LightRef<'_> {
     type Target = Light;
 
     fn deref(&self) -> &Self::Target {
-        self.light
+        &self.lights[self.index]
     }
 }
 
 impl DerefMut for LightRef<'_> {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        self.light
+        self.lights.lights.get_mut(self.index).unwrap()
     }
 }
 
 /// The lights collection
 #[derive(Debug, Default)]
-pub struct Lights(Vec<Light>);
+pub struct Lights {
+    pub(super) lights: Vec<Light>,
+    uniform: LightUniform,
+}
 impl Lights {
     /// Removes light at `index`.
     /// # Returns
     /// The light removed
     pub fn remove(&mut self, index: usize) -> Option<Light> {
-        if !(0..self.0.len()).contains(&index) {
+        if !(0..self.len()).contains(&index) {
             return None;
         }
-        let light = self.0.swap_remove(index);
+        let light = self.lights.swap_remove(index);
         self.load_lights_to_uniform();
         Some(light)
     }
@@ -290,7 +322,7 @@ impl Lights {
     /// # Parameters
     /// - `light`: the added light
     pub fn insert(&mut self, light: Light) {
-        self.0.push(light);
+        self.lights.push(light);
         self.load_lights_to_uniform();
     }
 
@@ -300,7 +332,7 @@ impl Lights {
     #[inline]
     #[must_use]
     pub fn get_lights(&self) -> &[Light] {
-        &self.0
+        &self.lights
     }
 
     /// Gets a light at `index`.
@@ -322,7 +354,14 @@ impl Lights {
     #[inline]
     #[must_use]
     pub fn get_mut(&mut self, index: usize) -> Option<LightRef<'_>> {
-        self.0.get_mut(index).map(|light| LightRef { light, index })
+        if !(0..self.len()).contains(&index) {
+            return None;
+        }
+
+        Some(LightRef {
+            lights: self,
+            index,
+        })
     }
 
     /// Mutable and unrestricted access the light vector.
@@ -332,17 +371,11 @@ impl Lights {
     /// A vector of [`Light`].
     #[must_use]
     pub const unsafe fn light_access(&mut self) -> &mut Vec<Light> {
-        &mut self.0
+        &mut self.lights
     }
 
     /// The maximum of lights that can be loaded into the `lighting` shader.
     pub const MAX_LIGHTS: usize = 32;
-
-    #[inline]
-    fn set_active_lights(shader: &Shader, active: usize) {
-        let len = active.min(Self::MAX_LIGHTS);
-        shader.set_uniform(c"active_lights", &(len as i32));
-    }
 
     /// Loads all lights in the map into the lights array, and loads the size into `active_lights`.
     /// # Parameters
@@ -353,51 +386,23 @@ impl Lights {
     /// Uses unsafe [`CStr`] operations such as [`CStr::from_bytes_with_nul_unchecked`], however
     /// safety won't vary between calls.
     pub fn load_lights_to_uniform(&self) {
-        let points = self.iter().copied().filter_map(Light::point);
-        let spots = self.iter().copied().filter_map(Light::spot);
+        let points = self.iter().filter_map(Light::point_ref).copied();
+        let spots = self.iter().filter_map(Light::spot_ref).copied();
 
         let shader = lighting_shader();
         shader.use_prog();
-        for (i, light) in points.enumerate().take(Self::MAX_LIGHTS) {
-            let base = format!("point_lights[{i}]");
-            light.load_to_uniform(shader, &base);
-        }
-
-        for (i, light) in spots.enumerate().take(Self::MAX_LIGHTS) {
-            let base = format!("spot_lights[{i}]");
-            light.load_to_uniform(shader, &base);
-        }
-
-        Self::set_active_lights(shader, self.0.len());
-    }
-
-    /// Loads a `light` to the GPU to `index`.
-    /// # Parameters
-    /// - `shader`: the shader loaded to, in most cases it's [`lighting_shader`],
-    /// - `index`: the index to,
-    /// - `light`: the light reference
-    /// # Errors
-    /// Returns [`MapError::LightOutRange`] if the `index` >= [`Self::MAX_LIGHTS`].
-    /// # Returns
-    /// `()`
-    pub fn load_light_to_uniform(index: usize, light: &Light) -> Result<(), MapError> {
-        if !(0..Self::MAX_LIGHTS).contains(&index) {
-            return Err(MapError::LightOutRange(index));
-        }
-
-        let shader = lighting_shader();
-        let base = format!("lights[{index}]");
-        shader.use_prog();
-
-        light.load_to_uniform(shader, &base);
-
-        Ok(())
+        dbg!(&points);
+        self.uniform.set_pointlights(points);
+        self.uniform.set_spotlights(&spots);
     }
 }
 
 impl From<Vec<Light>> for Lights {
-    fn from(value: Vec<Light>) -> Self {
-        Self(value)
+    fn from(lights: Vec<Light>) -> Self {
+        Self {
+            lights,
+            uniform: LightUniform::new(),
+        }
     }
 }
 
@@ -405,6 +410,6 @@ impl Deref for Lights {
     type Target = [Light];
 
     fn deref(&self) -> &Self::Target {
-        &self.0
+        &self.lights
     }
 }

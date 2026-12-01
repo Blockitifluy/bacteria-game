@@ -239,6 +239,7 @@ name = "bacteria-game"
 version = "0.5.2"
 dependencies = [
  "bacteria-derive",
+ "bytemuck",
  "clap",
  "erased-serde",
  "freetype-rs",
