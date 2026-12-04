@@ -435,6 +435,45 @@ impl<'de> Deserialize<'de> for Prop {
 
 // Light
 
+fn parse_pos<Error: serde::de::Error>(pos: Option<&str>) -> Result<Vec2, Error> {
+    let pos_iter = pos.ok_or_else(|| Error::missing_field("pos"))?;
+    let mut pos_iter = pos_iter.split_whitespace();
+    let x: f32 = pos_iter
+        .next()
+        .ok_or_else(|| Error::missing_field("pos.x"))?
+        .parse()
+        .map_err(Error::custom)?;
+    let y: f32 = pos_iter
+        .next()
+        .ok_or_else(|| Error::missing_field("pos.y"))?
+        .parse()
+        .map_err(Error::custom)?;
+
+    Ok(Vec2::new(x, y))
+}
+
+fn parse_color<Error: serde::de::Error>(color: Option<&str>) -> Result<Rgb<f32>, Error> {
+    let color_iter = color.ok_or_else(|| Error::missing_field("color"))?;
+    let mut color_iter = color_iter.split_whitespace();
+    let red: f32 = color_iter
+        .next()
+        .ok_or_else(|| Error::missing_field("color.r"))?
+        .parse()
+        .map_err(Error::custom)?;
+    let green: f32 = color_iter
+        .next()
+        .ok_or_else(|| Error::missing_field("color.g"))?
+        .parse()
+        .map_err(Error::custom)?;
+    let blue: f32 = color_iter
+        .next()
+        .ok_or_else(|| Error::missing_field("color.b"))?
+        .parse()
+        .map_err(Error::custom)?;
+
+    Ok(Rgb::new(red, green, blue))
+}
+
 impl Serialize for SpotLight {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -481,12 +520,6 @@ impl<'de> Deserialize<'de> for SpotLight {
                 A: serde::de::MapAccess<'de>,
             {
                 use serde::de::Error;
-                let mut pos: Option<String> = None;
-                let mut color: Option<String> = None;
-                let mut radius = None;
-                let mut intensity = None;
-                let mut angle = None;
-                let mut spread = None;
 
                 #[derive(Deserialize)]
                 #[serde(field_identifier, rename_all = "kebab-case")]
@@ -499,6 +532,13 @@ impl<'de> Deserialize<'de> for SpotLight {
                     Spread,
                 }
 
+                let mut pos: Option<String> = None;
+                let mut color: Option<String> = None;
+                let mut radius = None;
+                let mut intensity = None;
+                let mut angle = None;
+                let mut spread = None;
+
                 while let Some(field) = map.next_key()? {
                     match field {
                         Field::Pos => pos = Some(map.next_value()?),
@@ -510,45 +550,16 @@ impl<'de> Deserialize<'de> for SpotLight {
                     }
                 }
 
-                let pos_iter = pos.ok_or_else(|| Error::missing_field("pos"))?;
-                let mut pos_iter = pos_iter.split_whitespace();
-                let x: f32 = pos_iter
-                    .next()
-                    .ok_or_else(|| Error::missing_field("pos.x"))?
-                    .parse()
-                    .map_err(Error::custom)?;
-                let y: f32 = pos_iter
-                    .next()
-                    .ok_or_else(|| Error::missing_field("pos.y"))?
-                    .parse()
-                    .map_err(Error::custom)?;
-
-                let color_iter = color.ok_or_else(|| Error::missing_field("color"))?;
-                let mut color_iter = color_iter.split_whitespace();
-                let r: f32 = color_iter
-                    .next()
-                    .ok_or_else(|| Error::missing_field("color.r"))?
-                    .parse()
-                    .map_err(Error::custom)?;
-                let g: f32 = color_iter
-                    .next()
-                    .ok_or_else(|| Error::missing_field("color.g"))?
-                    .parse()
-                    .map_err(Error::custom)?;
-                let b: f32 = color_iter
-                    .next()
-                    .ok_or_else(|| Error::missing_field("color.b"))?
-                    .parse()
-                    .map_err(Error::custom)?;
-
+                let position = parse_pos(pos.as_deref())?;
+                let color = parse_color(color.as_deref())?;
                 let radius = radius.ok_or_else(|| Error::missing_field("b"))?;
                 let intensity = intensity.ok_or_else(|| Error::missing_field("b"))?;
                 let angle: f32 = angle.ok_or_else(|| Error::missing_field("angle"))?;
                 let spread: f32 = spread.ok_or_else(|| Error::missing_field("spread"))?;
 
                 Ok(SpotLight {
-                    position: Vec2::new(x, y),
-                    color: Rgb::new(r, g, b),
+                    position,
+                    color,
                     radius,
                     intensity,
                     angle: angle.to_radians(),
@@ -607,10 +618,6 @@ impl<'de> Deserialize<'de> for PointLight {
                 A: serde::de::MapAccess<'de>,
             {
                 use serde::de::Error;
-                let mut pos: Option<String> = None;
-                let mut color: Option<String> = None;
-                let mut radius = None;
-                let mut intensity = None;
 
                 #[derive(Deserialize)]
                 #[serde(field_identifier, rename_all = "kebab-case")]
@@ -621,6 +628,11 @@ impl<'de> Deserialize<'de> for PointLight {
                     Intensity,
                 }
 
+                let mut pos: Option<String> = None;
+                let mut color: Option<String> = None;
+                let mut radius = None;
+                let mut intensity = None;
+
                 while let Some(field) = map.next_key()? {
                     match field {
                         Field::Pos => pos = Some(map.next_value()?),
@@ -630,45 +642,17 @@ impl<'de> Deserialize<'de> for PointLight {
                     }
                 }
 
-                let pos_iter = pos.ok_or_else(|| Error::missing_field("pos"))?;
-                let mut pos_iter = pos_iter.split_whitespace();
-                let x: f32 = pos_iter
-                    .next()
-                    .ok_or_else(|| Error::missing_field("pos.x"))?
-                    .parse()
-                    .map_err(Error::custom)?;
-                let y: f32 = pos_iter
-                    .next()
-                    .ok_or_else(|| Error::missing_field("pos.y"))?
-                    .parse()
-                    .map_err(Error::custom)?;
-
-                let color_iter = color.ok_or_else(|| Error::missing_field("color"))?;
-                let mut color_iter = color_iter.split_whitespace();
-                let r: f32 = color_iter
-                    .next()
-                    .ok_or_else(|| Error::missing_field("color.r"))?
-                    .parse()
-                    .map_err(Error::custom)?;
-                let g: f32 = color_iter
-                    .next()
-                    .ok_or_else(|| Error::missing_field("color.g"))?
-                    .parse()
-                    .map_err(Error::custom)?;
-                let b: f32 = color_iter
-                    .next()
-                    .ok_or_else(|| Error::missing_field("color.b"))?
-                    .parse()
-                    .map_err(Error::custom)?;
+                let position = parse_pos(pos.as_deref())?;
+                let color = parse_color(color.as_deref())?;
                 let radius = radius.ok_or_else(|| Error::missing_field("radius"))?;
                 let intensity = intensity.ok_or_else(|| Error::missing_field("intensity"))?;
 
-                Ok(PointLight::new(
-                    Vec2::new(x, y),
-                    Rgb::new(r, g, b),
+                Ok(PointLight {
+                    position,
+                    color,
                     radius,
                     intensity,
-                ))
+                })
             }
         }
 

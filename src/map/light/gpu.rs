@@ -1,5 +1,7 @@
 use std::ptr;
 
+use bytemuck::{Pod, Zeroable};
+
 use crate::map::light::{PointLight, SpotLight};
 
 // Pointlight GPU layout:
@@ -11,7 +13,6 @@ use crate::map::light::{PointLight, SpotLight};
 // 36-39: float angle
 // 40-43: float spread
 pub const SPOTLIGHT_UNIFORM_BIND: u32 = 1;
-pub const SPOTLIGHT_SIZE: usize = 43;
 
 // Pointlight GPU layout:
 // 0-7: vec2 position
@@ -20,9 +21,63 @@ pub const SPOTLIGHT_SIZE: usize = 43;
 // 28-31: float radius
 // 32-35: float intensity
 pub const POINTLIGHT_UNIFORM_BIND: u32 = 2;
-pub const POINTLIGHT_SIZE: usize = 35;
+pub const MAX_LIGHTS: usize = 256;
 
-pub const MAX_LIGHTS: isize = 1024;
+#[repr(C, align(16))]
+#[derive(Pod, Zeroable, Clone, Copy)]
+struct PointLightGPU {
+    /// The global position of the light
+    pub position: ultraviolet::Vec2,
+    _pad0: [u32; 2],
+    /// Color of the light
+    pub color: [f32; 3],
+    /// The radius of the light
+    pub radius: f32,
+    /// How bright the light is.
+    pub intensity: f32,
+    _pad1: [u32; 3],
+}
+
+impl From<PointLight> for PointLightGPU {
+    fn from(value: PointLight) -> Self {
+        Self {
+            position: value.position,
+            color: [value.color.red(), value.color.green(), value.color.blue()],
+            _pad0: Default::default(),
+            _pad1: Default::default(),
+            radius: value.radius,
+            intensity: value.intensity,
+        }
+    }
+}
+
+#[repr(C, align(16))]
+#[derive(Pod, Zeroable, Clone, Copy)]
+struct SpotLightGPU {
+    position: ultraviolet::Vec2,
+    _pad0: [u32; 2],
+    color: [f32; 3],
+    radius: f32,
+    intensity: f32,
+    angle: f32,
+    spread: f32,
+    _pad1: [u32; 1],
+}
+
+impl From<SpotLight> for SpotLightGPU {
+    fn from(value: SpotLight) -> Self {
+        Self {
+            position: value.position,
+            color: [value.color.red(), value.color.green(), value.color.blue()],
+            radius: value.radius,
+            intensity: value.intensity,
+            angle: value.angle,
+            spread: value.spread,
+            _pad0: Default::default(),
+            _pad1: Default::default(),
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct LightUniform {
@@ -31,6 +86,8 @@ pub struct LightUniform {
 }
 
 impl LightUniform {
+    const DATA_OFFSET: isize = 16;
+
     #[must_use]
     pub fn new() -> Self {
         let (mut spot_ssbo, mut point_ssbo) = (0u32, 0u32);
@@ -45,7 +102,7 @@ impl LightUniform {
             gl::BindBuffer(gl::SHADER_STORAGE_BUFFER, spot_ssbo);
             gl::BufferData(
                 gl::SHADER_STORAGE_BUFFER,
-                MAX_LIGHTS,
+                (MAX_LIGHTS * size_of::<SpotLightGPU>()).cast_signed() + Self::DATA_OFFSET,
                 ptr::null(),
                 gl::DYNAMIC_DRAW,
             );
@@ -55,7 +112,7 @@ impl LightUniform {
             gl::BindBuffer(gl::SHADER_STORAGE_BUFFER, point_ssbo);
             gl::BufferData(
                 gl::SHADER_STORAGE_BUFFER,
-                MAX_LIGHTS,
+                (MAX_LIGHTS * size_of::<PointLightGPU>()).cast_signed() + Self::DATA_OFFSET,
                 ptr::null(),
                 gl::DYNAMIC_DRAW,
             );
@@ -78,8 +135,7 @@ impl LightUniform {
     where
         Iter: Iterator<Item = PointLight>,
     {
-        let gpu_data: Vec<_> = point_lights.map(PointLight::to_gpu_data).collect();
-
+        let gpu_data: Vec<PointLightGPU> = point_lights.take(MAX_LIGHTS).map(Into::into).collect();
         unsafe {
             gl::BindBuffer(gl::SHADER_STORAGE_BUFFER, self.pointlight_ssbo);
             let len = gpu_data.len() as u32;
@@ -93,18 +149,25 @@ impl LightUniform {
             // Load lights
             gl::BufferSubData(
                 gl::SHADER_STORAGE_BUFFER,
-                size_of::<u32>().cast_signed(),
+                Self::DATA_OFFSET,
                 size_of_val(gpu_data.as_slice()).cast_signed(),
-                gpu_data.as_ptr().cast(),
+                bytemuck::cast_slice::<PointLightGPU, u8>(&gpu_data)
+                    .as_ptr()
+                    .cast(),
             );
             gl::BindBuffer(gl::SHADER_STORAGE_BUFFER, 0);
         }
     }
 
-    pub fn set_spotlights(&self, spot_lights: &[SpotLight]) {
+    pub fn set_spotlights<Iter>(&self, spot_lights: Iter)
+    where
+        Iter: Iterator<Item = SpotLight>,
+    {
+        let gpu_data: Vec<SpotLightGPU> = spot_lights.take(MAX_LIGHTS).map(Into::into).collect();
+
         unsafe {
             gl::BindBuffer(gl::SHADER_STORAGE_BUFFER, self.spotlight_ssbo);
-            let len = spot_lights.len() as u32;
+            let len = gpu_data.len() as u32;
             // Load amount
             gl::BufferSubData(
                 gl::SHADER_STORAGE_BUFFER,
@@ -115,9 +178,11 @@ impl LightUniform {
             // Load lights
             gl::BufferSubData(
                 gl::SHADER_STORAGE_BUFFER,
-                size_of::<u32>().cast_signed(),
-                size_of_val(spot_lights).cast_signed(),
-                spot_lights.as_ptr().cast(),
+                Self::DATA_OFFSET,
+                size_of_val(gpu_data.as_slice()).cast_signed(),
+                bytemuck::cast_slice::<SpotLightGPU, u8>(&gpu_data)
+                    .as_ptr()
+                    .cast(),
             );
             gl::BindBuffer(gl::SHADER_STORAGE_BUFFER, 0);
         }

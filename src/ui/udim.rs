@@ -52,7 +52,7 @@ impl UDim {
     /// `self` scaled on the screen.
     #[must_use]
     pub const fn absolute_axis(&self, screen_axis: f32) -> f32 {
-        screen_axis * self.scale + self.offset
+        screen_axis.mul_add(self.scale, self.offset)
     }
 
     /// `self` scaled on the viewport.

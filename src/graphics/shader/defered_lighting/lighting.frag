@@ -115,7 +115,6 @@ PointLight spot_to_point(SpotLight spot) {
 }
 
 vec3 get_light_color_spot(SpotLight light, vec2 at) {
-  // TODO: get angle
   float angle = atan(at.y, at.x);
 
   float min_a = light.angle - light.spread / 2.0;
@@ -176,12 +175,12 @@ void main()
 {
   vec3 color = texture(gColor, TexCoords).rgb;
 
-  vec3 view_pos = extract_pos(view);
-
   if (flatlight) {
     FragColor = vec4(color, 1.0);
   } else {
+    vec3 view_pos = extract_pos(view);
     vec3 light_color = light_influence(WorldPos.xy);
+
     FragColor = vec4(color * light_color * fog_of_war(view_pos.xy, WorldPos.xy), 1.0);
   }
 }

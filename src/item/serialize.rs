@@ -108,8 +108,7 @@ where
             }
 
             Ok(collection
-                .map(|defs| defs.into_iter().map(|d| (d.id.clone(), d)).collect())
-                .unwrap_or_default())
+                .map_or_default(|defs| defs.into_iter().map(|d| (d.id.clone(), d)).collect()))
         }
     }
 

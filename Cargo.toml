@@ -1,6 +1,6 @@
 [package]
 name = "bacteria-game"
-version = "0.5.2"
+version = "0.5.3"
 description = "Bacteria is a single player top-down survival game, where you are on a mission to rescue a ship with an anomaly roaming the area. Your mission: eliminate it or take it with you."
 license = "GPL-3.0"
 repository = "https://gitlab.com/bacteria-game/bacteria"
@@ -14,7 +14,7 @@ include = ["/src/resources/**"]
 gl = "0.14.0"
 glfw = { version = "0.62.0", features = ["raw-window-handle-v0-6", "wayland", "x11", "prebuilt-libs" ] }
 imagine = { version = "0.5.3", features = ["png", "alloc"] }
-ultraviolet = { version = "0.10.0", features = ["int"] }
+ultraviolet = { version = "0.10.0", features = ["int", "bytemuck"] }
 bacteria-derive = { version = "0.1.0", path = "bacteria-derive" }
 smallvec = "1.15.2"
 serde-xml-rs = "0.8.2"
@@ -28,7 +28,7 @@ rfd = "0.17.2"
 with_builtin_macros = "0.1.0"
 rand = "0.10.3"
 erased-serde = "0.4.10"
-bytemuck = "1.25.2"
+bytemuck = { version = "1.25.2", features = ["must_cast"] }
 
 [lints.clippy]
 cast_possible_truncation = "allow" 
